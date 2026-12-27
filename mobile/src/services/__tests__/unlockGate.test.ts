@@ -1,0 +1,162 @@
+import { offset } from '@/core/geo';
+
+import { saveMemory } from '../saveMemory';
+import { fakes, START } from '../testing';
+import { createUnlockGate, LockedError } from '../unlockGate';
+
+const park = { latitude: 40.8, longitude: -73.97 };
+
+async function setup() {
+  const f = fakes();
+  const gate = createUnlockGate(f);
+  const fixAt = (metres: number, accuracy = 10) => {
+    f.clock.at += 1000;
+    gate.onFix({ ...offset(park, metres, 90), accuracy, timestamp: f.clock.at });
+  };
+  const save = (at = park, note = 'secret') =>
+    saveMemory(f, {
+      kind: 'photo', capturedAt: START - 5000, at, locationSource: 'photoMetadata', note,
+      media: { kind: 'photo', uri: 'x' },
+    });
+  gate.begin();
+  return { f, gate, fixAt, save };
+}
+
+test('a locked place carries no content', async () => {
+  const { gate, save, fixAt } = await setup();
+  await save();
+  fixAt(500);
+  const [place] = gate.getSnapshot().places;
+  expect(Object.keys(place!).sort()).toEqual(['coordinate', 'distance', 'id', 'memoryCount', 'name', 'open']);
+  expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
+});
+
+test('content comes out only while the place is open', async () => {
+  const { gate, save, fixAt } = await setup();
+  const { placeID, memoryID } = await save();
+  fixAt(500);
+  expect(() => gate.memories(placeID)).toThrow(LockedError);
+  expect(() => gate.setNote(memoryID, 'x')).toThrow(LockedError);
+  expect(() => gate.deleteMemory(memoryID)).toThrow(LockedError);
+  fixAt(20);
+  expect(gate.memories(placeID)[0]!.note).toBe('secret');
+  fixAt(200);
+  expect(gate.isOpen(placeID)).toBe(true);
+  fixAt(200);
+  expect(() => gate.memories(placeID)).toThrow(LockedError);
+});
+
+test('going to the background locks, and coming back checks again', async () => {
+  const { gate, save, fixAt } = await setup();
+  const { placeID } = await save();
+  fixAt(0);
+  expect(gate.isOpen(placeID)).toBe(true);
+  gate.end();
+  expect(gate.isOpen(placeID)).toBe(false);
+  fixAt(0);
+  expect(gate.isOpen(placeID)).toBe(false);
+  gate.begin();
+  expect(gate.isOpen(placeID)).toBe(false);
+  fixAt(0);
+  expect(gate.isOpen(placeID)).toBe(true);
+});
+
+test('approximate location opens nothing', async () => {
+  const { gate, save, fixAt } = await setup();
+  const { placeID } = await save();
+  gate.setPrecise(false);
+  fixAt(0);
+  expect(gate.isOpen(placeID)).toBe(false);
+  expect(gate.getSnapshot().status).toBe('approximate');
+});
+
+test('a memory saved where you stand opens at once, without counting as a return', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  const returns: string[][] = [];
+  gate.onReturn((ids) => returns.push(ids));
+  fixAt(0);
+  const { placeID } = await save();
+  gate.reload();
+  expect(gate.isOpen(placeID)).toBe(true);
+  expect(returns).toEqual([]);
+  fixAt(300);
+  fixAt(300);
+  fixAt(10);
+  expect(returns).toEqual([[placeID]]);
+  expect(f.db.first('SELECT firstReturnAt FROM place')).toMatchObject({ firstReturnAt: f.clock.at });
+});
+
+test('reports why nothing opens', async () => {
+  const { f, gate, fixAt } = await setup();
+  expect(gate.getSnapshot().status).toBe('searching');
+  fixAt(0, 300);
+  expect(gate.getSnapshot().status).toBe('searching');
+  f.clock.at += 15_000;
+  fixAt(0, 300);
+  expect(gate.getSnapshot().status).toBe('inaccurate');
+  fixAt(0, 10);
+  expect(gate.getSnapshot().status).toBe('ready');
+  f.clock.at += 20_000;
+  gate.tick();
+  expect(gate.getSnapshot().status).toBe('searching');
+});
+
+test('deleting the last memory removes the place and its files', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  const { memoryID } = await save();
+  fixAt(0);
+  gate.deleteMemory(memoryID);
+  expect(gate.getSnapshot().places).toEqual([]);
+  expect(f.media.files.size).toBe(0);
+});
+
+test('a locked place can be deleted unseen', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  const { placeID } = await save();
+  await save();
+  fixAt(900);
+  gate.deletePlace(placeID);
+  expect(gate.getSnapshot().places).toEqual([]);
+  expect(f.media.files.size).toBe(0);
+  expect(f.db.first<{ n: number }>('SELECT COUNT(*) AS n FROM memory')!.n).toBe(0);
+});
+
+describe('correcting a location', () => {
+  test('from anywhere for 24 hours, without showing content', async () => {
+    const { f, gate, save, fixAt } = await setup();
+    const { memoryID } = await save();
+    fixAt(5000);
+    expect(gate.correctable()).toHaveLength(1);
+    expect(JSON.stringify(gate.correctable())).not.toContain('secret');
+    gate.moveMemories([memoryID], offset(park, 30, 0), 'New spot');
+    // The old place held only this memory, so it is replaced rather than joined.
+    const [place] = gate.getSnapshot().places;
+    expect(gate.getSnapshot().places).toHaveLength(1);
+    expect(place!.name).toBe('New spot');
+    f.clock.at += 86_400_001;
+    expect(gate.correctable()).toEqual([]);
+    expect(() => gate.moveMemories([memoryID], park, null)).toThrow(LockedError);
+  });
+  test('memories saved together are corrected together', async () => {
+    const { f, gate, save } = await setup();
+    await save();
+    await save();
+    f.clock.at += 3_600_000;
+    await save();
+    const groups = gate.correctable();
+    expect(groups.map((g) => g.ids.length)).toEqual([1, 2]);
+    // One memory stays, so a small move joins its place again and a big one doesn't.
+    gate.moveMemories(groups[1]!.ids, offset(park, 200, 0), null);
+    expect(gate.getSnapshot().places.map((p) => p.memoryCount).sort()).toEqual([1, 2]);
+    // The whole place moves a little: nothing stays to pull it back.
+    gate.moveMemories(groups[0]!.ids, offset(park, 20, 0), 'Moved');
+    expect(gate.getSnapshot().places.map((p) => p.name)).toContain('Moved');
+  });
+  test('moving next to another place joins it', async () => {
+    const { gate, save } = await setup();
+    const a = await save();
+    const b = await save(offset(park, 500, 0));
+    gate.moveMemories([b.memoryID], offset(park, 10, 0), null);
+    expect(gate.getSnapshot().places).toMatchObject([{ id: a.placeID, memoryCount: 2 }]);
+  });
+});

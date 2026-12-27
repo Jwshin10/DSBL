@@ -1,8 +1,9 @@
-# DSBL
+# Linger
 
-App idea: TBD.
+A private iPhone app that ties your memories to the places they happened. [`SPEC.md`](SPEC.md) describes it.
 
-Built with Next.js, TypeScript and Tailwind CSS.
+- **The app** is in [`mobile/`](mobile/README.md), built with Expo.
+- **The website** is everything else, built with Next.js, TypeScript and Tailwind CSS. The rest of this page is about the website.
 
 ## Getting started
 

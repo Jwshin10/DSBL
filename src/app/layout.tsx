@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DSBL",
+  title: "Linger",
   description: "Work in progress",
 };
 

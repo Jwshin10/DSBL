@@ -1,0 +1,49 @@
+import { saveMemory, type SaveInput } from '../saveMemory';
+import { fakes, START } from '../testing';
+import { deleteEverything, fillPlaceNames, removeStrayFiles } from '../upkeep';
+
+const photo: SaveInput = {
+  kind: 'photo', capturedAt: START - 1000, at: { latitude: 40.8, longitude: -73.97 },
+  locationSource: 'photoMetadata', media: { kind: 'photo', uri: 'file:///a.heic' },
+  sourceAssetID: 'asset-1',
+};
+
+test('removes only files no memory uses', async () => {
+  const f = fakes();
+  await saveMemory(f, photo);
+  const kept = [...f.media.files];
+  f.media.files.add('half-saved.mov');
+  removeStrayFiles(f.db, f.media);
+  expect([...f.media.files]).toEqual(kept);
+});
+
+test('names places saved offline once there is a connection', async () => {
+  const f = fakes();
+  f.geocoder.online = false;
+  await saveMemory(f, photo);
+  expect(await fillPlaceNames(f.db, f.geocoder)).toBe(false);
+  f.geocoder.online = true;
+  expect(await fillPlaceNames(f.db, f.geocoder)).toBe(true);
+  expect(f.db.first('SELECT name FROM place')).toMatchObject({ name: 'Riverside Park' });
+});
+
+test('delete everything leaves no records, files, geofences or notifications', async () => {
+  const f = fakes();
+  await saveMemory(f, photo);
+  const stop = jest.fn(async () => undefined);
+  const cancelAll = jest.fn(async () => undefined);
+  await deleteEverything({
+    db: f.db,
+    media: f.media,
+    monitor: { supported: true, hasPermission: async () => true, start: async () => undefined, stop },
+    notifier: { arrival: async () => undefined, cancelAll },
+  });
+  for (const { name } of f.db.all<{ name: string }>(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+  )) {
+    expect([name, f.db.first(`SELECT COUNT(*) AS n FROM ${name}`)]).toEqual([name, { n: 0 }]);
+  }
+  expect(f.media.files.size).toBe(0);
+  expect(stop).toHaveBeenCalled();
+  expect(cancelAll).toHaveBeenCalled();
+});
