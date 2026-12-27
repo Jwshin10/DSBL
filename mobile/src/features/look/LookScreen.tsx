@@ -1,0 +1,126 @@
+import { useCameraPermissions } from 'expo-camera';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { tuning } from '@/core/tuning';
+import { useAppActive, useData, useScreenReader } from '@/features/hooks';
+import { settings } from '@/services/app';
+import { aimAvailable } from '@/services/native/aim';
+import type { OpenMemory } from '@/services/unlockGate';
+import { strings } from '@/strings';
+import { Button, darkTheme, Message, RoundButton, Screen, space } from '@/ui';
+
+import { CameraCards } from './CameraCards';
+import { Gallery } from './Gallery';
+import { useOpenMemories } from './useOpenMemories';
+import { Viewer } from './Viewer';
+
+/** Seeing open memories where they happened, or as a gallery without the camera. */
+export function LookScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const active = useAppActive();
+  const screenReader = useScreenReader();
+  const preferGallery = useData(() => settings.get('preferGallery'));
+  const memories = useOpenMemories();
+  const [camera, askForCamera] = useCameraPermissions();
+  const [sensors, setSensors] = useState<boolean | null>(null);
+  /** The user's choice on this visit. */
+  const [chosen, setChosen] = useState<'camera' | 'gallery' | null>(null);
+  const [set, setSet] = useState(0);
+  const [viewing, setViewing] = useState<OpenMemory | null>(null);
+
+  const wantsGallery = chosen ? chosen === 'gallery' : preferGallery || screenReader;
+  const cameraOn = camera?.granted ?? false;
+  useEffect(() => {
+    if (!wantsGallery && cameraOn && sensors === null) void aimAvailable().then(setSensors);
+  }, [cameraOn, sensors, wantsGallery]);
+
+  // Walking away lets you finish what you're watching. Leaving the app doesn't.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') setViewing(null);
+    });
+    return () => subscription.remove();
+  }, []);
+
+  const sets = Math.max(1, Math.ceil(memories.length / tuning.cardsPerSet));
+  const page = Math.min(set, sets - 1);
+  const from = page * tuning.cardsPerSet;
+  const shown = useMemo(() => memories.slice(from, from + tuning.cardsPerSet), [from, memories]);
+
+  const gallery = wantsGallery || camera?.canAskAgain === false && !cameraOn || sensors === false;
+  const locked = memories.length === 0;
+  const asking = !gallery && camera !== null && !cameraOn;
+
+  function body() {
+    if (locked) {
+      return (
+        <Screen center>
+          <Message title={strings.look.lockedTitle} body={strings.look.lockedBody}>
+            <Button kind="primary" label={strings.common.done} onPress={() => router.back()} />
+          </Message>
+        </Screen>
+      );
+    }
+    if (asking) {
+      return (
+        <Screen center>
+          <Message title={strings.look.askTitle} body={strings.look.askBody}>
+            <Button kind="primary" icon="camera.fill" label={strings.look.allowCamera} onPress={() => void askForCamera()} />
+            <Button label={strings.look.useGallery} onPress={() => setChosen('gallery')} />
+          </Message>
+        </Screen>
+      );
+    }
+    if (gallery) return <Gallery memories={memories} />;
+    if (!camera || sensors === null) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+    // Leaving the app stops the camera and the sensors.
+    if (!active) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
+    return <CameraCards memories={shown} paused={viewing !== null} onOpen={setViewing} />;
+  }
+
+  const canSwitch = !locked && !asking && cameraOn && sensors !== false && !screenReader;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      {body()}
+      {!asking && !locked && (
+        <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
+          <RoundButton
+            icon="xmark" size={44} tint="#fff" background={darkTheme.raised}
+            label={strings.common.close} onPress={() => router.back()}
+          />
+          {canSwitch && (
+            <RoundButton
+              icon={gallery ? 'camera.viewfinder' : 'square.stack'}
+              size={44}
+              tint="#fff"
+              background={darkTheme.raised}
+              label={gallery ? strings.look.camera : strings.look.gallery}
+              onPress={() => setChosen(gallery ? 'camera' : 'gallery')}
+            />
+          )}
+        </View>
+      )}
+      {!gallery && !asking && !locked && sets > 1 && (
+        <View style={[styles.next, { bottom: insets.bottom + space.m }]} pointerEvents="box-none">
+          <Button
+            theme={darkTheme}
+            icon="arrow.right.circle"
+            hint={strings.look.showNext}
+            label={strings.look.nextSet(from + 1, from + shown.length, memories.length)}
+            onPress={() => setSet((page + 1) % sets)}
+          />
+        </View>
+      )}
+      {viewing && <Viewer memory={viewing} onClose={() => setViewing(null)} />}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between' },
+  next: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+});

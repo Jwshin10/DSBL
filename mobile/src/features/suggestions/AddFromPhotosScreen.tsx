@@ -1,0 +1,191 @@
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, TextInput, View } from 'react-native';
+
+import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
+import type { Coordinate } from '@/core/types';
+import { previewUri, type Draft } from '@/features/saving/drafts';
+import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
+import { WhenStep } from '@/features/saving/WhenStep';
+import { makeID } from '@/services/native/system';
+import { normalizeAssetID } from '@/services/native/photos';
+import { photos } from '@/services/app';
+import { strings } from '@/strings';
+import { Button, inputStyle, Message, Screen, space, T, useTheme } from '@/ui';
+import { formatDateTime } from '@/ui/format';
+
+import { Tile } from './MomentCard';
+
+/** The system picker, which needs no permission. Works even when access to Photos is denied. */
+export function AddFromPhotosScreen() {
+  const theme = useTheme();
+  const router = useRouter();
+  const headerHeight = useHeaderHeight();
+  const [drafts, setDrafts] = useState<Draft[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState<Draft[] | null>(null);
+  const [dating, setDating] = useState(false);
+  const opened = useRef(false);
+
+  const pick = useCallback(async () => {
+    setFailed(false);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsMultipleSelection: true,
+        orderedSelection: true,
+        exif: true,
+        quality: 1,
+        videoExportPreset: ImagePicker.VideoExportPreset.Passthrough,
+        shouldDownloadFromNetwork: true,
+      });
+      if (result.canceled) return router.back();
+      const next = await Promise.all(result.assets.map(toDraft));
+      setDrafts(next);
+      setChosen(new Set(next.map((d) => d.key)));
+    } catch {
+      setFailed(true);
+    }
+  }, [router]);
+
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    // iOS refuses to show the picker while this screen is still sliding in.
+    setTimeout(() => void pick(), 450);
+  }, [pick]);
+
+  const onFinish = useCallback(
+    ({ saved, left }: SaveOutcome) => {
+      setSaving(null);
+      if (left.length === 0 || saved.length > 0) router.dismissAll();
+    },
+    [router],
+  );
+
+  if (failed) {
+    return (
+      <Screen center>
+        <Message title={strings.common.somethingWrong}>
+          <Button kind="primary" label={strings.add.fromPhotos} onPress={() => void pick()} />
+        </Message>
+      </Screen>
+    );
+  }
+  if (!drafts) {
+    return (
+      <Screen center>
+        <ActivityIndicator size="large" />
+        <T dim center>{strings.add.loading}</T>
+      </Screen>
+    );
+  }
+
+  const picked = drafts.filter((d) => chosen.has(d.key));
+  const first = drafts.find((d) => d.capturedAt !== null)?.capturedAt ?? null;
+  if (dating) {
+    return (
+      <WhenStep
+        body={drafts.length > 1 ? strings.when.change : ''}
+        initial={first}
+        onPick={(at) => {
+          setDrafts(
+            drafts.map((d) => ({
+              ...d,
+              capturedAt: first === null || d.capturedAt === null ? at : at + (d.capturedAt - first),
+            })),
+          );
+          setDating(false);
+        }}
+        onClose={() => setDating(false)}
+      />
+    );
+  }
+
+  return (
+    <Screen
+      headerHeight={headerHeight}
+      footer={
+        <Button
+          kind="primary"
+          disabled={picked.length === 0}
+          label={strings.suggestions.save(picked.length)}
+          onPress={() => setSaving(picked.map((d) => ({ ...d, note: note.trim() || null })))}
+        />
+      }
+    >
+      <T dim>{first === null ? strings.suggestions.unknownDate : formatDateTime(first)}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {drafts.map((d, i) => (
+          <Tile
+            key={d.key}
+            asset={{ assetID: d.key, kind: d.kind === 'video' ? 'video' : 'photo', durationMs: d.durationMs }}
+            uri={previewUri(d) ?? undefined}
+            selected={chosen.has(d.key)}
+            missing={d.at === null}
+            label={strings.suggestions.item(d.kind === 'video' ? 'video' : 'photo', i + 1, drafts.length, d.at === null)}
+            onPress={() => {
+              const next = new Set(chosen);
+              if (!next.delete(d.key)) next.add(d.key);
+              setChosen(next);
+            }}
+          />
+        ))}
+      </View>
+      <Button kind="plain" icon="calendar" label={strings.suggestions.changeDate} onPress={() => setDating(true)} />
+      <TextInput
+        style={[inputStyle(theme), { marginTop: space.s }]}
+        value={note}
+        onChangeText={setNote}
+        multiline
+        placeholder={strings.suggestions.notePlaceholder}
+        placeholderTextColor={theme.secondary}
+        accessibilityLabel={strings.suggestions.notePlaceholder}
+      />
+      {saving && <SaveFlow drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}
+    </Screen>
+  );
+}
+
+async function toDraft(asset: ImagePicker.ImagePickerAsset): Promise<Draft> {
+  const exif = asset.exif as Exif | null | undefined;
+  const assetID = asset.assetId ? normalizeAssetID(asset.assetId) : null;
+  const known = assetID ? await fromLibrary(assetID) : null;
+  return {
+    key: assetID ?? makeID(),
+    kind: asset.type === 'video' ? 'video' : 'photo',
+    assetID,
+    fileUri: asset.uri,
+    capturedAt: exifDate(exif) ?? known?.capturedAt ?? null,
+    at: exifCoordinate(exif) ?? known?.at ?? null,
+    accuracy: null,
+    locationSource: 'photoMetadata',
+    heading: exifHeading(exif),
+    note: null,
+    durationMs: asset.duration ?? null,
+    pixelWidth: asset.width,
+    pixelHeight: asset.height,
+    isCapture: false,
+  };
+}
+
+/** Videos carry little metadata of their own, but the library knows more if we have access. */
+async function fromLibrary(
+  assetID: string,
+): Promise<{ at: Coordinate | null; capturedAt: number | null } | null> {
+  const access = await photos.access();
+  if (access !== 'full' && access !== 'limited') return null;
+  try {
+    const [at, capturedAt] = await Promise.all([
+      photos.location(assetID),
+      photos.capturedAt(assetID),
+    ]);
+    return { at, capturedAt };
+  } catch {
+    return null;
+  }
+}

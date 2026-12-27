@@ -1,0 +1,44 @@
+import { allFiles } from '@/db/memories';
+import { allPlaces, setPlaceName } from '@/db/places';
+import type { Db } from '@/db/types';
+
+import type { Geocoder, MediaFiles, Notifier, RegionMonitor } from './ports';
+
+/** Removes files left by a save that was interrupted, for example by the app being closed. */
+export function removeStrayFiles(db: Db, media: Pick<MediaFiles, 'list' | 'remove'>): void {
+  const known = new Set(allFiles(db));
+  const strays = media.list().filter((file) => !known.has(file));
+  if (strays.length > 0) media.remove(strays);
+}
+
+/** Names places that were saved offline. Returns whether any changed. */
+export async function fillPlaceNames(db: Db, geocoder: Geocoder): Promise<boolean> {
+  let changed = false;
+  for (const place of allPlaces(db).filter((p) => p.name === null)) {
+    const area = await geocoder.describe(place);
+    // Most likely offline; try again next time instead of asking for every place.
+    if (!area) break;
+    if (!area.name) continue;
+    setPlaceName(db, place.id, area.name);
+    changed = true;
+  }
+  return changed;
+}
+
+/** Removes everything the app has stored. Never touches the photo library. */
+export async function deleteEverything(deps: {
+  db: Db;
+  media: Pick<MediaFiles, 'removeAll'>;
+  monitor: RegionMonitor;
+  notifier: Notifier;
+}): Promise<void> {
+  deps.db.transaction(() => {
+    for (const table of ['memory', 'place', 'assetDecision', 'ignoredArea', 'setting']) {
+      deps.db.run(`DELETE FROM ${table}`);
+    }
+  });
+  // Don't leave deleted text behind in the database file.
+  deps.db.exec('VACUUM');
+  deps.media.removeAll();
+  await Promise.allSettled([deps.monitor.stop(), deps.notifier.cancelAll()]);
+}

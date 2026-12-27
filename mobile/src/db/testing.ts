@@ -1,0 +1,29 @@
+import { DatabaseSync } from 'node:sqlite';
+
+import { migrate } from './migrations';
+import type { Db, SqlValue } from './types';
+
+/** An in-memory database with the same interface, for tests only. */
+export function memoryDb(options: { migrated?: boolean } = {}): Db {
+  const sqlite = new DatabaseSync(':memory:');
+  const db: Db = {
+    exec: (sql) => sqlite.exec(sql),
+    run: (sql, params: SqlValue[] = []) => Number(sqlite.prepare(sql).run(...params).changes),
+    all: <T>(sql: string, params: SqlValue[] = []) => sqlite.prepare(sql).all(...params) as T[],
+    first: <T>(sql: string, params: SqlValue[] = []) =>
+      (sqlite.prepare(sql).get(...params) as T | undefined) ?? null,
+    transaction: <T>(work: () => T): T => {
+      sqlite.exec('BEGIN');
+      try {
+        const result = work();
+        sqlite.exec('COMMIT');
+        return result;
+      } catch (error) {
+        sqlite.exec('ROLLBACK');
+        throw error;
+      }
+    },
+  };
+  if (options.migrated !== false) migrate(db);
+  return db;
+}

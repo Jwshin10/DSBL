@@ -1,0 +1,12 @@
+{
+  "cli": { "version": ">=16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "development": {
+      "distribution": "internal",
+      "env": { "EXPO_PUBLIC_DEVELOPER": "1" }
+    },
+    "preview": { "distribution": "internal" },
+    "production": { "autoIncrement": true }
+  },
+  "submit": { "production": {} }
+}

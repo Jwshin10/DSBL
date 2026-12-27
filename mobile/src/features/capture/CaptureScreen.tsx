@@ -1,0 +1,331 @@
+import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
+import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { tuning } from '@/core/tuning';
+import type { Fix } from '@/core/types';
+import { useAppActive } from '@/features/hooks';
+import type { Draft } from '@/features/saving/drafts';
+import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
+import { clock, refreshArrivals } from '@/services/app';
+import { aimAvailable, trueHeading, watchAim, type AimReading } from '@/services/native/aim';
+import { location } from '@/services/native/location';
+import { makeID, openPhoneSettings } from '@/services/native/system';
+import { strings } from '@/strings';
+import { Button, darkTheme, inputStyle, Message, radius, RoundButton, Screen, space, T, useTheme } from '@/ui';
+import { formatDuration } from '@/ui/format';
+
+type Mode = 'photo' | 'video' | 'note';
+
+/** Making a memory on the spot, with the current time, location and direction. */
+export function CaptureScreen() {
+  const { mode = 'photo' } = useLocalSearchParams<{ mode?: Mode }>();
+  const router = useRouter();
+  const [taken, setTaken] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState<Draft[] | null>(null);
+
+  useEffect(() => {
+    // So "I'm here now" and the current location work when this is the first thing used.
+    if (location.getSnapshot().permission !== 'undetermined') return;
+    void location.request().then(() => location.start()).then(refreshArrivals);
+  }, []);
+
+  const onFinish = useCallback(
+    ({ saved, skipped }: SaveOutcome) => {
+      setSaving(null);
+      // After a failure the capture is still here to try again.
+      if (saved.length > 0 || skipped.length > 0) router.dismissAll();
+    },
+    [router],
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      {mode === 'note' ? (
+        <NoteForm onSave={(d) => setSaving([d])} onClose={() => router.back()} />
+      ) : taken ? (
+        <Review draft={taken} onRetake={() => setTaken(null)} onSave={(d) => { setTaken(d); setSaving([d]); }} />
+      ) : (
+        <Camera mode={mode} onTaken={setTaken} onClose={() => router.back()} />
+      )}
+      {saving && <SaveFlow inline drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}
+    </View>
+  );
+}
+
+function draftHere(kind: Mode, fix: Fix | null, extra: Partial<Draft>): Draft {
+  return {
+    key: makeID(),
+    kind,
+    assetID: null,
+    fileUri: null,
+    capturedAt: clock.now(),
+    // Without an accurate location the save asks "Where was this?"
+    at: fix && { latitude: fix.latitude, longitude: fix.longitude },
+    accuracy: fix?.accuracy ?? null,
+    locationSource: 'currentLocation',
+    heading: null,
+    note: null,
+    durationMs: null,
+    pixelWidth: null,
+    pixelHeight: null,
+    isCapture: true,
+    ...extra,
+  };
+}
+
+function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: (d: Draft) => void; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const active = useAppActive();
+  const [camera, askForCamera] = useCameraPermissions();
+  const [microphone, askForMicrophone] = useMicrophonePermissions();
+  const view = useRef<CameraView>(null);
+  const aim = useRef<AimReading | null>(null);
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [recordingSince, setRecordingSince] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void aimAvailable().then((ok) => {
+      if (ok && !gone) stop = watchAim((reading) => (aim.current = reading));
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'video' && camera?.granted && microphone?.status === 'undetermined') void askForMicrophone();
+  }, [askForMicrophone, camera?.granted, microphone?.status, mode]);
+
+  // The front camera faces the other way, so its direction isn't what the picture shows.
+  const heading = () => (facing === 'back' ? trueHeading(aim.current) : null);
+
+  async function takePhoto() {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    const fix = location.currentFix();
+    const direction = heading();
+    try {
+      const picture = await view.current!.takePictureAsync({
+        quality: 1,
+        exif: true,
+        // Kept when the photo is also saved to Photos.
+        additionalExif: {
+          ...(fix && { GPSLatitude: fix.latitude, GPSLongitude: fix.longitude }),
+          ...(direction !== null && { GPSImgDirection: direction, GPSImgDirectionRef: 'T' }),
+        },
+      });
+      onTaken(
+        draftHere('photo', fix, {
+          fileUri: picture.uri, heading: direction, pixelWidth: picture.width, pixelHeight: picture.height,
+        }),
+      );
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+
+  async function record() {
+    if (recordingSince !== null) return view.current?.stopRecording();
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    const fix = location.currentFix();
+    const direction = heading();
+    const startedAt = clock.now();
+    setRecordingSince(startedAt);
+    void Haptics.impactAsync();
+    try {
+      const video = await view.current!.recordAsync({ maxDuration: tuning.maxVideoSeconds });
+      if (!video) throw new Error('Nothing was recorded');
+      onTaken(
+        draftHere('video', fix, {
+          fileUri: video.uri, heading: direction, capturedAt: startedAt, durationMs: clock.now() - startedAt,
+        }),
+      );
+    } catch {
+      setFailed(true);
+      setRecordingSince(null);
+      setBusy(false);
+    }
+  }
+
+  if (!camera) return <View style={styles.camera} />;
+  if (!camera.granted) {
+    return (
+      <Screen center>
+        <Message
+          title={strings.capture.cameraTitle}
+          body={camera.canAskAgain ? strings.capture.cameraBody : strings.capture.cameraDenied}
+        >
+          {camera.canAskAgain ? (
+            <Button kind="primary" icon="camera.fill" label={strings.capture.allowCamera} onPress={() => void askForCamera()} />
+          ) : (
+            <>
+              <Button icon="note.text" label={strings.add.note} onPress={() => router.replace('/capture?mode=note')} />
+              <Button icon="photo.on.rectangle" label={strings.add.fromPhotos} onPress={() => router.replace('/add')} />
+              <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
+            </>
+          )}
+          <Button kind="plain" label={strings.common.cancel} onPress={onClose} />
+        </Message>
+      </Screen>
+    );
+  }
+  const muted = mode === 'video' && !microphone?.granted;
+  // Wait for the microphone answer: changing sound mid-session restarts the camera.
+  if (mode === 'video' && (!microphone || microphone.status === 'undetermined')) return <View style={styles.camera} />;
+
+  return (
+    <View style={styles.camera}>
+      <CameraView
+        ref={view}
+        style={StyleSheet.absoluteFill}
+        mode={mode === 'video' ? 'video' : 'picture'}
+        facing={facing}
+        mute={muted}
+        active={active}
+        onCameraReady={() => setReady(true)}
+        onMountError={() => setFailed(true)}
+      />
+      <View style={[styles.top, { top: insets.top + space.s }]}>
+        <RoundButton icon="xmark" size={44} tint="#fff" background={darkTheme.raised} label={strings.common.close} onPress={onClose} />
+        {recordingSince !== null && <Elapsed since={recordingSince} />}
+        <RoundButton
+          icon="arrow.triangle.2.circlepath.camera" size={44} tint="#fff" background={darkTheme.raised}
+          label={strings.capture.flip} disabled={busy}
+          onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
+        />
+      </View>
+      <View style={[styles.bottom, { bottom: insets.bottom + space.l }]}>
+        {failed && <T color="#fff" center>{strings.capture.failed}</T>}
+        {muted && <T variant="small" color="#fff" center>{strings.capture.microphoneDenied}</T>}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            mode === 'photo' ? strings.capture.takePhoto : recordingSince !== null ? strings.capture.stop : strings.capture.record
+          }
+          disabled={!ready || (busy && recordingSince === null)}
+          onPress={() => void (mode === 'photo' ? takePhoto() : record())}
+          style={({ pressed }) => [styles.shutter, { opacity: !ready || pressed ? 0.6 : 1 }]}
+        >
+          <View
+            style={[
+              styles.shutterInner,
+              mode === 'video' && { backgroundColor: '#E5342B' },
+              recordingSince !== null && { borderRadius: 8, width: 32, height: 32 },
+            ]}
+          />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(clock.now()), 500);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <View style={styles.elapsed}>
+      <T color="#fff" style={{ fontVariant: ['tabular-nums'] }}>
+        {formatDuration(now - since)} / {formatDuration(tuning.maxVideoSeconds * 1000)}
+      </T>
+    </View>
+  );
+}
+
+function Review({ draft, onRetake, onSave }: { draft: Draft; onRetake: () => void; onSave: (d: Draft) => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [note, setNote] = useState(draft.note ?? '');
+  return (
+    <Screen
+      footer={
+        <>
+          <Button kind="primary" label={strings.common.save} onPress={() => onSave({ ...draft, note: note.trim() || null })} />
+          <Button kind="plain" label={strings.capture.retake} onPress={onRetake} />
+        </>
+      }
+    >
+      <View style={{ height: insets.top }} />
+      {draft.kind === 'photo' ? (
+        <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
+      ) : (
+        <View style={[styles.preview, styles.videoPreview, { backgroundColor: theme.raised }]}>
+          <T variant="title">{formatDuration(draft.durationMs ?? 0)}</T>
+          <T dim>{strings.look.video}</T>
+        </View>
+      )}
+      <TextInput
+        style={inputStyle(theme)}
+        value={note}
+        onChangeText={setNote}
+        multiline
+        placeholder={strings.capture.noteOptional}
+        placeholderTextColor={theme.secondary}
+        accessibilityLabel={strings.capture.noteOptional}
+      />
+    </Screen>
+  );
+}
+
+function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: () => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const [note, setNote] = useState('');
+  return (
+    <Screen
+      footer={
+        <>
+          <Button
+            kind="primary"
+            label={strings.common.save}
+            disabled={!note.trim()}
+            onPress={() => onSave(draftHere('note', location.currentFix(), { note: note.trim() }))}
+          />
+          <Button kind="plain" label={strings.common.cancel} onPress={onClose} />
+        </>
+      }
+    >
+      <View style={{ height: insets.top }} />
+      <T variant="title">{strings.capture.noteTitle}</T>
+      <TextInput
+        autoFocus
+        multiline
+        style={[inputStyle(theme), { minHeight: 180, textAlignVertical: 'top' }]}
+        value={note}
+        onChangeText={setNote}
+        placeholder={strings.capture.notePlaceholder}
+        placeholderTextColor={theme.secondary}
+        accessibilityLabel={strings.capture.noteTitle}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  camera: { flex: 1, backgroundColor: '#000' },
+  top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
+  shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
+  elapsed: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
+  preview: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.l },
+  videoPreview: { alignItems: 'center', justifyContent: 'center', gap: space.s },
+});
