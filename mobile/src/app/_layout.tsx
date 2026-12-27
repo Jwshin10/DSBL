@@ -24,7 +24,14 @@ export default function RootLayout() {
       }}
     >
       <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+      <Stack
+        screenOptions={{
+          headerShadowVisible: false,
+          headerBackButtonDisplayMode: 'minimal',
+          // On iOS 26 the bar is see-through unless told otherwise, and screens start underneath it.
+          headerTransparent: false,
+        }}
+      >
         <Stack.Screen name="index" options={{ headerShown: false, title: strings.map.title }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="suggestions" options={{ title: strings.suggestions.title }} />
