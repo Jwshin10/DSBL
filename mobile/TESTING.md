@@ -32,6 +32,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] With the camera denied, the gallery opens instead.
 
 **Capture**
+- [ ] In Photo and Video, the switch-camera button sits just right of the shutter and is easy to reach. It dims while recording.
 - [ ] A photo taken in the app shows up in Photos **with its location**, once, and is never suggested back.
 - [ ] A video records with sound, and without it when the microphone is denied. It stops at 3 minutes.
 
