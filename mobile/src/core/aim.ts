@@ -128,11 +128,12 @@ const ROW_TILT = 24;
 const ROWS = [0, ROW_TILT, -ROW_TILT, 2 * ROW_TILT, -2 * ROW_TILT];
 
 /**
- * Gives every card a direction. Cards with a saved heading keep it, moving up or down a row if
- * they would overlap. The rest fill an arc in front of where the user first faced.
+ * Gives every card a direction. Cards go back to the spot they had before, then ones with a saved
+ * heading go there, moving up or down a row if they would overlap. The rest fill an arc in front
+ * of where the user first faced.
  */
 export function layoutCards(
-  cards: readonly { id: string; heading: number | null }[],
+  cards: readonly { id: string; heading: number | null; spot?: Direction | null }[],
   facing: number,
   compassReliable: boolean,
 ): Map<string, Direction> {
@@ -147,17 +148,18 @@ export function layoutCards(
     result.set(id, d);
   };
 
-  const arc: string[] = [];
-  for (const card of cards) {
-    if (!compassReliable || card.heading === null) {
-      arc.push(card.id);
-      continue;
+  if (compassReliable) {
+    for (const { id, spot } of cards) if (spot && free(spot)) put(id, spot);
+    for (const card of cards) {
+      const saved = card.spot?.heading ?? card.heading;
+      if (result.has(card.id) || saved === null) continue;
+      const heading = normalizeDegrees(saved);
+      const tilt = ROWS.find((t) => free({ heading, tilt: t })) ?? 0;
+      put(card.id, { heading, tilt });
     }
-    const heading = normalizeDegrees(card.heading);
-    const tilt = ROWS.find((t) => free({ heading, tilt: t })) ?? 0;
-    put(card.id, { heading, tilt });
   }
-  for (const id of arc) {
+  for (const { id } of cards) {
+    if (result.has(id)) continue;
     let chosen: Direction = { heading: normalizeDegrees(facing), tilt: 0 };
     // 0, right, left, further right, further left, all the way round.
     for (let step = 0; step * CARD_SPACING <= 360; step++) {

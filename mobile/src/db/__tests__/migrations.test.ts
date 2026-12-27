@@ -9,7 +9,7 @@ test('an empty database reaches the latest version', () => {
   expect(version(db)).toBe(migrations.length);
   const tables = db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`);
   expect(tables.map((t) => t.name).sort()).toEqual([
-    'assetDecision', 'friendPlace', 'ignoredArea', 'memory', 'place', 'setting', 'share',
+    'assetDecision', 'cardSpot', 'friendPlace', 'ignoredArea', 'memory', 'place', 'setting', 'share',
   ]);
 });
 

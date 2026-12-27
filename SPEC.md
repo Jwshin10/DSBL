@@ -302,7 +302,7 @@ This is the heart of the app. When a place is open, the main button becomes **Lo
 
 1. The camera opens full screen.
 2. Memories float as cards over the view, roughly at eye level.
-3. A memory with a saved direction appears that way, so you face the same view as when you took it. Others are spread in an arc in front of you.
+3. A memory with a saved direction appears that way, so you face the same view as when you took it. Others are spread in an arc in front of you the first time, and stay there from then on.
 4. Small arrows at the screen edge point toward cards out of view.
 5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
 6. Show at most 8 cards at once, with a control for the next set.
@@ -313,7 +313,7 @@ This is the heart of the app. When a place is open, the main button becomes **Lo
 - Work out where the camera points from `DeviceMotion` rotation, which on iPhone is measured from magnetic north. Correct it to true north using the difference between `trueHeading` and `magHeading` from `watchHeadingAsync`. Don't use compass heading alone: it becomes unreliable when the phone is held upright, which is exactly how it's held here.
 - Put that maths in `core/` as a plain function from rotation to direction and tilt, and from there to a screen position. Test it with recorded readings. Check on a phone facing north, east, south and west, tilted up and down, and across the 359° to 0° change.
 - Smooth the movement, and animate it off the JavaScript thread with Reanimated so cards don't stutter.
-- If the compass reports poor accuracy, use the arc for everything.
+- If the compass is poor when the view opens, use the arc for everything and say how to improve it. Move cards to their own places once it gets better, but never back: the gyroscope holds the view steady.
 - Show thumbnails on cards and load full media only when tapped. Play one video at a time.
 - Stop the camera and sensors when the view closes, the app leaves the foreground, or the place locks. If the user is watching a memory when it locks, let them finish it.
 - **Without the camera:** if permission is denied, sensors are unavailable, or the user prefers it, show the open memories as a simple full-screen gallery. VoiceOver users get this by default.
