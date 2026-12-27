@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
@@ -6,6 +5,7 @@ import type { Moment } from '@/core/moments';
 import { tuning } from '@/core/tuning';
 import type { FoundAsset } from '@/core/types';
 import { useAreaName } from '@/features/hooks';
+import { Preview } from '@/features/saving/Preview';
 import { strings } from '@/strings';
 import { Button, Card, Icon, inputStyle, radius, space, T, useTheme } from '@/ui';
 import { formatDateTime, formatDuration } from '@/ui/format';
@@ -126,7 +126,7 @@ export function Tile({
       onPress={onPress}
       style={[styles.tile, { backgroundColor: theme.raised }, selected && { borderColor: theme.sea, borderWidth: 3 }]}
     >
-      <Image source={uri} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={asset.assetID} />
+      <Preview uri={uri} kind={asset.kind} style={StyleSheet.absoluteFill} />
       <View style={[styles.check, { backgroundColor: selected ? theme.sea : 'rgba(0,0,0,0.35)' }]}>
         {selected && <Icon name="checkmark" size={14} color={theme.onSea} />}
       </View>

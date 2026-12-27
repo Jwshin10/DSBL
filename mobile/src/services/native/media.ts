@@ -52,22 +52,27 @@ function whenReady(player: VideoPlayer): Promise<void> {
   });
 }
 
-async function writeVideoThumbnail(video: string, to: string): Promise<boolean> {
-  const player = createVideoPlayer(fileNamed(video).uri);
+/** The first picture of a video file. */
+export async function videoFrame(uri: string, maxSide: number) {
+  const player = createVideoPlayer(uri);
   try {
     await whenReady(player);
-    const [frame] = await player.generateThumbnailsAsync(0, {
-      maxWidth: tuning.thumbnailMaxSide,
-      maxHeight: tuning.thumbnailMaxSide,
-    });
-    if (!frame) return false;
+    const [frame] = await player.generateThumbnailsAsync(0, { maxWidth: maxSide, maxHeight: maxSide });
+    if (!frame) throw new Error('Video has no picture');
+    return frame;
+  } finally {
+    player.release();
+  }
+}
+
+async function writeVideoThumbnail(video: string, to: string): Promise<boolean> {
+  try {
+    const frame = await videoFrame(fileNamed(video).uri, tuning.thumbnailMaxSide);
     await writeJpeg(frame, to, tuning.thumbnailMaxSide, 0.8);
     return true;
   } catch {
     // A video without a thumbnail is still a memory.
     return false;
-  } finally {
-    player.release();
   }
 }
 
@@ -128,7 +133,7 @@ export const mediaFiles: MediaFiles = {
     if (folder().exists) folder().delete();
     // Copies the camera and the system picker made on the way in.
     for (const item of Paths.cache.list()) {
-      if (['Camera', 'ImagePicker', 'ImageManipulator'].includes(item.name)) item.delete();
+      if (['Camera', 'ImagePicker', 'ImageManipulator', 'previews'].includes(item.name)) item.delete();
     }
   },
 };

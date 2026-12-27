@@ -51,6 +51,8 @@ export const tuning = {
 
   photoMaxSide: 2560,
   thumbnailMaxSide: 640,
+  /** Longest side of the pictures in suggestions, in pixels. */
+  previewMaxSide: 480,
   maxVideoSeconds: 180,
   /** Ask before a batch needing more than this (bytes). */
   bigBatchBytes: 500 * 1024 * 1024,

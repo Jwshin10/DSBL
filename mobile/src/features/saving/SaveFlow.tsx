@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -14,6 +13,7 @@ import { strings } from '@/strings';
 import { Button, Message, radius, Screen, space, T, TopBar, useTheme } from '@/ui';
 import { formatBytes } from '@/ui/format';
 
+import { Preview } from './Preview';
 import { needsDate, needsPlace, previewUri, saveDraft, type Draft } from './drafts';
 import { Sealed } from './Sealed';
 import { WhenStep } from './WhenStep';
@@ -240,10 +240,10 @@ function AskWhere({
     >
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         {asked.map((d) => (
-          <Image
+          <Preview
             key={d.key}
-            source={previewUri(d)}
-            contentFit="cover"
+            uri={previewUri(d)}
+            kind={d.kind === 'video' ? 'video' : 'photo'}
             style={{ width: 120, height: 120, borderRadius: radius.m, marginRight: space.s }}
           />
         ))}

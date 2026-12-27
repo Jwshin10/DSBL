@@ -1,0 +1,59 @@
+import { createPreviews } from '../previews';
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Previews that finish when told to. */
+function setup(options?: { limit?: number; timeout?: number }) {
+  const started: string[] = [];
+  const finish = new Map<string, (preview: string | Error) => void>();
+  const previews = createPreviews((uri) => {
+    started.push(uri);
+    return new Promise((resolve, reject) =>
+      finish.set(uri, (p) => (typeof p === 'string' ? resolve(p) : reject(p))));
+  }, options);
+  return { previews, started, finish };
+}
+
+beforeEach(() => jest.spyOn(console, 'warn').mockImplementation(() => undefined));
+
+test('makes a few at a time, each once, and remembers them', async () => {
+  const { previews, started, finish } = setup({ limit: 2 });
+  const got: (string | null)[] = [];
+  for (const uri of ['a', 'b', 'c', 'a']) previews.request(uri, 'photo', (p) => got.push(p));
+  expect(started).toEqual(['a', 'b']);
+  finish.get('a')!('small-a');
+  await settle();
+  expect(got).toEqual(['small-a', 'small-a']);
+  expect(previews.ready('a')).toBe('small-a');
+  expect(started).toEqual(['a', 'b', 'c']);
+});
+
+test('skips ones nobody is waiting for any more', async () => {
+  const { previews, started, finish } = setup({ limit: 1 });
+  previews.request('a', 'photo', () => undefined);
+  const stop = previews.request('b', 'photo', () => undefined);
+  previews.request('c', 'photo', () => undefined);
+  stop();
+  finish.get('a')!('small-a');
+  await settle();
+  expect(started).toEqual(['a', 'c']);
+  previews.request('b', 'photo', () => undefined);
+  finish.get('c')!('small-c');
+  await settle();
+  expect(started).toEqual(['a', 'c', 'b']);
+});
+
+test('one that fails or gets stuck lets the rest through, and can be tried again', async () => {
+  jest.useFakeTimers();
+  const { previews, started, finish } = setup({ limit: 1, timeout: 20 });
+  const got: [string, string | null][] = [];
+  for (const uri of ['broken', 'stuck', 'fine']) previews.request(uri, 'photo', (p) => got.push([uri, p]));
+  finish.get('broken')!(new Error('no'));
+  await jest.advanceTimersByTimeAsync(20);
+  finish.get('fine')!('small');
+  await jest.advanceTimersByTimeAsync(0);
+  jest.useRealTimers();
+  expect(got).toEqual([['broken', null], ['stuck', null], ['fine', 'small']]);
+  previews.request('broken', 'photo', () => undefined);
+  expect(started.at(-1)).toBe('broken');
+});
