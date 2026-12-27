@@ -2,7 +2,6 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Marker } from 'react-native-maps';
 
-import type { Coordinate } from '@/core/types';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Icon, useTheme } from '@/ui';
@@ -65,20 +64,9 @@ export const Pin = memo(
     a.place.coordinate.longitude === b.place.coordinate.longitude,
 );
 
-export function FakeMarker({ at }: { at: Coordinate }) {
-  return (
-    <Marker coordinate={at} accessibilityLabel={strings.map.you} tracksViewChanges={false}>
-      <View style={styles.fake} />
-    </Marker>
-  );
-}
-
 const styles = StyleSheet.create({
   area: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, opacity: 0.3 },
   pin: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, flexDirection: 'row', gap: 2 },
   count: { fontSize: 12, fontWeight: '700' },
-  fake: {
-    width: 20, height: 20, borderRadius: 10, backgroundColor: '#3478F6', borderWidth: 3, borderColor: '#fff',
-  },
 });

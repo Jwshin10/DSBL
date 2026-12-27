@@ -17,6 +17,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] "Add from Photos" works with Photos access denied, and finds the photo's date and location.
 
 **Location and lock**
+- [ ] A blue dot shows where you are, above the pins, and follows you as you walk. The arrow button moves the map to it.
+- [ ] Standing at a place, tapping the dot opens that place.
+- [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
 - [ ] With a faked location: locked at 90 m, opens when you go there, locks at 500 m.
 - [ ] Outside: walk away from a saved place and back. It opens at about 75 m and doesn't flicker.
 - [ ] Turning Precise Location off shows the explanation and nothing opens.

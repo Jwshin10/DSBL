@@ -16,9 +16,10 @@ import { formatDistance } from '@/ui/format';
 
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
-import { FakeMarker, Pin } from './Pin';
+import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
 import { ReturnOverlay } from './ReturnOverlay';
+import { usePhoneMarker, YouAreHere } from './YouAreHere';
 
 const CLOSE_UP = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
 /** Within this, the card counts down the last stretch. */
@@ -29,7 +30,7 @@ export function MapScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { places, fix } = useGate();
-  const { fake } = useLocationState();
+  const phoneMarker = usePhoneMarker();
   const moments = useMoments();
   const map = useRef<MapView>(null);
   const centred = useRef(false);
@@ -73,6 +74,11 @@ export function MapScreen() {
   );
 
   const select = useCallback((id: string) => setSelected(id), []);
+  // The marker can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
+  const here = places[0];
+  const selectHere = () => {
+    if (here && here.distance !== null && here.distance <= tuning.unlockRadius) select(here.id);
+  };
   const next = useRef<Href | null>(null);
   const go = (to: Href) => {
     next.current = to;
@@ -86,7 +92,7 @@ export function MapScreen() {
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
         userInterfaceStyle={theme.dark ? 'dark' : 'light'}
-        showsUserLocation={fake === null}
+        showsUserLocation={phoneMarker}
         showsCompass={false}
         mapPadding={{ top: insets.top + 60, left: 0, right: 0, bottom: 200 }}
         accessibilityLabel={strings.map.title}
@@ -94,7 +100,7 @@ export function MapScreen() {
         {places.map((place) => (
           <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
         ))}
-        {fake && <FakeMarker at={fake} />}
+        <YouAreHere onPress={selectHere} />
       </MapView>
 
       <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
@@ -113,7 +119,7 @@ export function MapScreen() {
           <RoundButton
             icon="location.fill"
             size={46}
-            label={strings.where.hereNow}
+            label={strings.map.showMe}
             disabled={!fix}
             onPress={() =>
               fix && map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...CLOSE_UP })

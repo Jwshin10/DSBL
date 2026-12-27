@@ -80,7 +80,8 @@ export const strings = {
     deniedTitle: 'Location is off',
     deniedBody: 'You can still save memories, but none can open until Linger can use your location.',
     returnTitle: 'You’re back',
-    you: 'You (faked location)',
+    you: 'You are here',
+    showMe: 'Show where I am',
     pin: (name: string, count: number, open: boolean, distance: string | null) =>
       [name, open ? 'open' : 'locked', plural(count, 'memory', 'memories'), distance && `${distance} away`]
         .filter(Boolean)

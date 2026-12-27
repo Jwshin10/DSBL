@@ -7,6 +7,7 @@ import { locationHint } from '@/core/moments';
 import { time } from '@/core/tuning';
 import type { Coordinate, LocationSource } from '@/core/types';
 import { useAreaName, useLocationState } from '@/features/hooks';
+import { usePhoneMarker, YouAreHere } from '@/features/map/YouAreHere';
 import { geocoder, suggestions } from '@/services/app';
 import { location } from '@/services/native/location';
 import { strings } from '@/strings';
@@ -168,6 +169,7 @@ function PinMap({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const center = useRef<Coordinate | null>(start);
+  const phoneMarker = usePhoneMarker();
   const [ready, setReady] = useState(start !== null);
   const initial: Region | undefined = start
     ? { ...start, latitudeDelta: 0.005, longitudeDelta: 0.005 }
@@ -179,13 +181,15 @@ function PinMap({
         <MapView
           style={StyleSheet.absoluteFill}
           initialRegion={initial}
-          showsUserLocation
+          showsUserLocation={phoneMarker}
           onRegionChangeComplete={(region, details) => {
             center.current = { latitude: region.latitude, longitude: region.longitude };
             // Without a start, the first region is a whole country, not a choice.
             if (details?.isGesture || region.latitudeDelta < 0.1) setReady(true);
           }}
-        />
+        >
+          <YouAreHere />
+        </MapView>
         <View pointerEvents="none" style={styles.pin}>
           <Icon name="mappin" size={40} color={theme.danger} />
           {/* The tip of the pin, not its middle, marks the spot. */}
