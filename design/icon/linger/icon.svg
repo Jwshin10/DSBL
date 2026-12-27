@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
 <linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="724"><stop offset="0" stop-color="#BC7F88"/><stop offset=".5" stop-color="#E08F82"/><stop offset="1" stop-color="#F2A47F"/></linearGradient>
-<linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="724" x2="0" y2="1024"><stop offset="0" stop-color="#5AA39B"/><stop offset="1" stop-color="#2B6A72"/></linearGradient>
+<linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="724" x2="0" y2="1024"><stop offset="0" stop-color="#E39279"/><stop offset="1" stop-color="#AC6A67"/></linearGradient>
 <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="384" x2="0" y2="724"><stop offset="0" stop-color="#FFF7E0"/><stop offset="1" stop-color="#FDECC6"/></linearGradient>
 <pattern id="scan" width="1024" height="12" patternUnits="userSpaceOnUse"><rect y="7" width="1024" height="5" fill="#1A0A0C" opacity="0.1"/></pattern>
 <filter id="g" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="72"/></filter><filter id="w" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="52"/></filter>
