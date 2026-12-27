@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="sky" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="714"><stop offset="0" stop-color="#17293C"/><stop offset="0.32" stop-color="#34415A"/><stop offset="0.62" stop-color="#74484F"/><stop offset="1" stop-color="#A85F48"/></linearGradient>
+<linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="0" y1="714" x2="0" y2="1024"><stop offset="0" stop-color="#24595C"/><stop offset="1" stop-color="#0E2730"/></linearGradient>
+<linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="340" x2="0" y2="714"><stop offset="0" stop-color="#FFF3D2"/><stop offset="1" stop-color="#FFD698"/></linearGradient>
+<filter id="g" x="-150%" y="-150%" width="400%" height="400%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="78"/></filter><filter id="c" x="-150%" y="-150%" width="400%" height="400%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="44"/></filter><filter id="w" x="-150%" y="-150%" width="400%" height="400%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="50"/></filter><filter id="m" x="-150%" y="-150%" width="400%" height="400%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="1.5"/></filter>
+<clipPath id="up"><rect width="1024" height="714"/></clipPath><clipPath id="dn"><rect y="714" width="1024" height="310"/></clipPath>
+</defs>
+<rect width="1024" height="1024" fill="url(#sky)"/>
+<g clip-path="url(#up)"><circle cx="512" cy="610" r="360" fill="#C06A50" opacity="0.8" filter="url(#g)"/><circle cx="512" cy="600" r="280" fill="#F0A862" opacity="0.8" filter="url(#c)"/><circle cx="512" cy="600" r="260" fill="url(#sun)" filter="url(#m)"/></g>
+<rect y="714" width="1024" height="310" fill="url(#sea)"/>
+<g clip-path="url(#dn)"><ellipse cx="512" cy="714" rx="330" ry="120" fill="#C06A50" opacity="0.6400000000000001" filter="url(#w)"/><ellipse cx="512" cy="714" rx="200" ry="66" fill="#F0A862" opacity="0.6400000000000001" filter="url(#w)"/></g>
+</svg>
