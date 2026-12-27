@@ -29,6 +29,7 @@ export function SettingsScreen() {
   const showPins = useData(() => settings.get('showPins'));
   const preferGallery = useData(() => settings.get('preferGallery'));
   const lookBackFrom = useData(() => settings.get('lookBackFrom'));
+  const oldPhotosHere = useData(() => settings.get('oldPhotosHere'));
   const areas = useData(ignored.all);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,6 +96,15 @@ export function SettingsScreen() {
             : formatDate(lookBackFrom)
           }
           onPress={() => setChoosing(true)}
+        />
+        <Toggle
+          label={s.oldPhotos}
+          body={s.oldPhotosBody}
+          value={oldPhotosHere}
+          onChange={(v) => {
+            settings.set('oldPhotosHere', v);
+            if (v) scan();
+          }}
         />
         <Row label={s.correct} onPress={() => router.push('/correct')} />
       </Section>

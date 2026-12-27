@@ -31,6 +31,22 @@ export function offset(from: Coordinate, metres: number, bearing: number): Coord
   return { latitude: lat2 / RAD, longitude: ((lng2 / RAD + 540) % 360) - 180 };
 }
 
+/**
+ * A box around everything within `metres`, for a quick database search before measuring. The
+ * longitudes are null where a simple range doesn't work: near the poles and the 180° meridian.
+ */
+export function boxAround(at: Coordinate, metres: number) {
+  const lat = (metres / EARTH_RADIUS / RAD) * 1.01;
+  const lng = lat / Math.max(Math.cos(at.latitude * RAD), 0.01);
+  const simple = Math.abs(at.latitude) < 85 && Math.abs(at.longitude) + lng < 180;
+  return {
+    south: at.latitude - lat,
+    north: at.latitude + lat,
+    west: simple ? at.longitude - lng : null,
+    east: simple ? at.longitude + lng : null,
+  };
+}
+
 /** Rejects missing or impossible coordinates, and exactly 0,0 which means "unknown". */
 export function validCoordinate(
   latitude: unknown,

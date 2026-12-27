@@ -1,4 +1,5 @@
-import type { Decision, FoundAsset } from '@/core/types';
+import { boxAround, distance } from '@/core/geo';
+import type { Coordinate, Decision, FoundAsset } from '@/core/types';
 
 import type { Db } from './types';
 
@@ -24,9 +25,33 @@ export function addPending(db: Db, assets: readonly FoundAsset[], now: number): 
   );
 }
 
-export function pendingAssets(db: Db): FoundAsset[] {
+/** Waiting photos taken since `from`, and undated ones. Newest first. */
+export function pendingAssets(db: Db, from = 0): FoundAsset[] {
   return db.all<FoundAsset>(
-    `SELECT ${FIELDS} FROM assetDecision WHERE decision = 'pending' ORDER BY capturedAt DESC`,
+    `SELECT ${FIELDS} FROM assetDecision
+     WHERE decision = 'pending' AND (capturedAt IS NULL OR capturedAt >= ?)
+     ORDER BY capturedAt DESC`,
+    [from],
+  );
+}
+
+/** Waiting photos taken before `before`, within `metres` of a spot. */
+export function pendingNear(db: Db, at: Coordinate, metres: number, before: number): FoundAsset[] {
+  const box = boxAround(at, metres);
+  return db
+    .all<FoundAsset & Coordinate>(
+      `SELECT ${FIELDS} FROM assetDecision
+       WHERE decision = 'pending' AND latitude BETWEEN ? AND ?
+         AND (? IS NULL OR longitude BETWEEN ? AND ?) AND capturedAt < ?`,
+      [box.south, box.north, box.west, box.west, box.east, before],
+    )
+    .filter((a) => distance(a, at) <= metres);
+}
+
+/** Which of these are still waiting for an answer. */
+export function stillPending(db: Db, ids: readonly string[]): string[] {
+  return ids.filter((id) =>
+    db.first(`SELECT 1 AS yes FROM assetDecision WHERE assetID = ? AND decision = 'pending'`, [id]),
   );
 }
 

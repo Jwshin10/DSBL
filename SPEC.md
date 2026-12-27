@@ -135,6 +135,8 @@ Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to
 | `arrivalRadius` | 150 m | Background geofence size |
 | `momentGap` | 2 hours | A longer gap between photos starts a new moment |
 | `momentDistance` | 150 m | A bigger move between photos starts a new moment |
+| `everydayDays` | 10 | Old photos from this many days make a place look like home, school or work |
+| `preselected` | 4 | Old photos chosen to start with, for each past visit |
 | `placeNotifyCooldown` | 30 days | Minimum time between arrival notifications for one place |
 | `dailyNotifyLimit` | 2 | Most arrival notifications per day, all places |
 
@@ -235,11 +237,11 @@ Apps are not woken up when a photo is taken. So the app looks for new photos **w
 
 ### First scan
 
-After permission is granted, ask how far back to look: **only new photos from now on**, **the last 30 days**, **the last year**, or **everything**. Default to 30 days. Scan in batches off the main thread and show results as they arrive.
+After permission is granted, ask how far back to look: **only new photos from now on**, **the last 30 days**, **the last year**, or **everything**. Default to 30 days. This only sets what the Suggestions screen lists; older photos are recorded too, for "Old photos" below. Scan in batches off the main thread and show results as they arrive.
 
 ### Later scans
 
-Each time the app opens or returns to the foreground, ask the library for photos **modified** since the last successful scan, minus one day of overlap. Skip any that are already recorded, and any taken before the look-back date the user chose. Store new finds as `pending`, then save the new scan time. Suggestions are built from pending photos, so a moment left for later is still there next time. Drop pending photos that have since been deleted from the library.
+Each time the app opens or returns to the foreground, ask the library for photos **modified** since the last successful scan, minus one day of overlap. Skip any that are already recorded. Store new finds as `pending`, then save the new scan time. Suggestions are built from pending photos, so a moment left for later is still there next time. Drop pending photos that have since been deleted from the library.
 
 While the app is open, also listen for library changes and scan again shortly after one.
 
@@ -269,6 +271,18 @@ One card per moment, newest first: place name, date and time, and a grid of its 
 Skipped photos can still be added through "Add from Photos".
 
 After saving, a short animation shows the memories being sealed at the place. If the user is standing there now, the place stays open until they leave.
+
+### Old photos
+
+Importing nothing wastes years of photos, and importing everything leaves too much to choose from. So older photos wait, and Linger asks about them **only when the user is back where they were taken**.
+
+- "Older" means taken before the look-back date. The scan records their ID, date and location, and copies nothing. They are not in Suggestions or its badge.
+- When the location is good enough to open a place and there are waiting old photos within 75 m, the map's bottom card says **You've been here before**, with how many and from when. If a place is open there, it is a second button under **Look around**.
+- It opens a list with one card per past visit, 5 at a time. Up to 4 photos of each visit are chosen to start with, spread evenly over it. This is the one exception to "Nothing is preselected", and nothing is saved until the user taps Save.
+- **Not now** hides them until the app is started again.
+- If they were taken on 10 or more different days, the place is probably home, school or work. Ask **Are you here often?** first. Yes makes it an ignored area; no is remembered.
+- Photos without a location never come up this way. "Add from Photos" works for those, and for places the user won't go back to.
+- It can be turned off in Settings. There is no notification for it yet.
 
 ### When the location is missing
 
@@ -367,6 +381,7 @@ Without these limits, a memory saved at home would notify every evening.
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
 | **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button hides every pin and the nearest place; memories still open on arrival |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
+| **You've been here before** | Old photos from where the user is standing |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
 | **Settings** | Permissions and their status, notifications, showing memories on the map, ignored areas, save captures to Photos, storage used, delete everything |

@@ -98,6 +98,7 @@ export function OnboardingScreen() {
     >
       {top}
       <T variant="title" center>{strings.onboarding.lookBackTitle}</T>
+      <T dim center>{strings.onboarding.lookBackBody}</T>
       <LookBackChoice value={lookBack} onChange={setLookBack} />
     </Screen>
   );

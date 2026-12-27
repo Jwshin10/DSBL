@@ -1,7 +1,8 @@
 import { AppState } from 'react-native';
 
 import { inIgnoredArea } from '@/core/scan';
-import type { FoundAsset, IgnoredArea } from '@/core/types';
+import { tuning } from '@/core/tuning';
+import type { Coordinate, FoundAsset, IgnoredArea } from '@/core/types';
 import * as areas from '@/db/areas';
 import * as decisions from '@/db/decisions';
 import { openAppDatabase } from '@/db/open';
@@ -81,12 +82,26 @@ export const suggestions = {
   /** Photos waiting for an answer. Ignored areas only hide them, so removing one brings them back. */
   pending(): FoundAsset[] {
     const here = areas.ignoredAreas(db);
-    return decisions.pendingAssets(db).filter((a) => !inIgnoredArea(a, here));
+    const from = getSetting(db, 'lookBackFrom') ?? 0;
+    return decisions.pendingAssets(db, from).filter((a) => !inIgnoredArea(a, here));
+  },
+  /** Photos from before the period above, taken where the user is now. */
+  old(at: Coordinate): FoundAsset[] {
+    const before = getSetting(db, 'lookBackFrom');
+    if (!before || !getSetting(db, 'oldPhotosHere')) return [];
+    const here = areas.ignoredAreas(db);
+    return decisions
+      .pendingNear(db, at, tuning.unlockRadius, before)
+      .filter((a) => !inIgnoredArea(a, here));
   },
   near: (from: number, to: number) => decisions.assetsBetween(db, from, to),
   skip(ids: readonly string[]) {
     decisions.decide(db, ids, 'skipped', clock.now());
     dataChanged.emit();
+  },
+  /** Skips those that haven't been answered. */
+  skipRest(ids: readonly string[]) {
+    this.skip(decisions.stillPending(db, ids));
   },
   /** Undoes a skip. */
   restore(ids: readonly string[]) {

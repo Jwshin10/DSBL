@@ -1,20 +1,22 @@
 import { distance } from '@/core/geo';
 import { groupMoments, type Moment } from '@/core/moments';
 import { tuning } from '@/core/tuning';
-import type { Coordinate } from '@/core/types';
+import type { Coordinate, FoundAsset } from '@/core/types';
 import { useData } from '@/features/hooks';
 import { dataChanged, ignored, settings, suggestions } from '@/services/app';
 
 /** Moments put off with "Not now". They come back the next time the app starts. */
 const later = new Set<string>();
 
-export function putOff(moment: Moment) {
-  moment.assets.forEach((a) => later.add(a.assetID));
+export function putOff(assets: readonly FoundAsset[]) {
+  assets.forEach((a) => later.add(a.assetID));
   dataChanged.emit();
 }
 
+export const isPutOff = (asset: FoundAsset) => later.has(asset.assetID);
+
 export function useMoments(): Moment[] {
-  return useData(() => groupMoments(suggestions.pending().filter((a) => !later.has(a.assetID))));
+  return useData(() => groupMoments(suggestions.pending().filter((a) => !isPutOff(a))));
 }
 
 const REMEMBERED_SKIPS = 100;

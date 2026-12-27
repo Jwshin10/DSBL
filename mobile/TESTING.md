@@ -16,6 +16,14 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] A Live Photo saves as a photo. A long video and a slow-motion video save and play.
 - [ ] "Add from Photos" works with Photos access denied, and finds the photo's date and location.
 
+**Old photos** (with Photos access, and "The last 30 days" chosen in Settings)
+- [ ] Photos older than that are not in Suggestions or its badge.
+- [ ] The first scan of a big library finishes, and the app stays smooth meanwhile. Note how many photos and how long.
+- [ ] Back where an old photo was taken (or with a faked location), the map shows "You've been here before". It goes away when you leave.
+- [ ] A few photos are already chosen. Saving opens the place, and other visits are offered under "Look around".
+- [ ] At home, "Are you here often?" appears instead. "Yes" stops it, and the place is listed in Settings. "No" shows the photos, and it isn't asked again.
+- [ ] "Not now" hides the card until the app is restarted. The switch in Settings turns all of it off.
+
 **Location and lock**
 - [ ] A blue dot shows where you are, above the pins, and follows you as you walk. The arrow button moves the map to it.
 - [ ] The eye button hides and shows every pin, and Settings has the same switch. Hidden, the card names no place, the choice survives a restart, and a memory still opens when you arrive.

@@ -7,6 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tuning } from '@/core/tuning';
 import { useData, useGate, useLocationState } from '@/features/hooks';
 import { useMoments } from '@/features/suggestions/moments';
+import { useOldPhotosHere } from '@/features/suggestions/oldPhotos';
+import { OldPhotosCard, useOpenOldPhotos } from '@/features/suggestions/OldPhotosCard';
 import { gate, refreshArrivals, settings } from '@/services/app';
 import { location } from '@/services/native/location';
 import { inExpoGo, openPhoneSettings } from '@/services/native/system';
@@ -178,6 +180,8 @@ function StatusCard() {
   const offered = useData(() => settings.get('arrivalOffered') || settings.get('arrivalAlerts'));
   const showPins = useData(() => settings.get('showPins'));
   const open = useMemo(() => places.filter((p) => p.open), [places]);
+  const oldPhotos = useOldPhotosHere();
+  const openOldPhotos = useOpenOldPhotos();
 
   if (open.length > 0) {
     return (
@@ -189,6 +193,13 @@ function StatusCard() {
           <T dim>{strings.map.openHint}</T>
         </View>
         <Button kind="primary" icon="sparkles" label={strings.map.lookAround} onPress={() => router.push('/look')} />
+        {oldPhotos && !oldPhotos.everyday && (
+          <Button
+            icon="photo.on.rectangle.angled"
+            label={strings.oldPhotos.alsoHere(oldPhotos.assets.length)}
+            onPress={() => openOldPhotos(oldPhotos)}
+          />
+        )}
       </Card>
     );
   }
@@ -210,6 +221,7 @@ function StatusCard() {
       </Card>
     );
   }
+  if (oldPhotos) return <OldPhotosCard here={oldPhotos} />;
   if (places.length === 0) {
     return (
       <Card>

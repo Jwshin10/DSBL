@@ -29,6 +29,12 @@ export function formatDate(ms: number, timeZone?: string): string {
   return format(ms, { dateStyle: 'long' }, timeZone);
 }
 
+/** "May 2023", or "May 2019 – June 2023". */
+export function formatMonths(from: number, to: number): string {
+  const [a, b] = [from, to].map((ms) => format(ms, { month: 'long', year: 'numeric' }));
+  return a === b ? a! : `${a} – ${b}`;
+}
+
 export function formatDateTime(ms: number, timeZone?: string): string {
   return format(ms, { dateStyle: 'medium', timeStyle: 'short' }, timeZone);
 }

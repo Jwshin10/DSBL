@@ -28,6 +28,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ headerShown: false, title: strings.map.title }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="suggestions" options={{ title: strings.suggestions.title }} />
+        <Stack.Screen name="here" options={{ title: strings.oldPhotos.title }} />
         <Stack.Screen name="add" options={{ title: strings.add.reviewTitle }} />
         <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="look" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />

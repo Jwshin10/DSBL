@@ -63,6 +63,8 @@ export const migrations: readonly string[] = [
     value TEXT NOT NULL
   );
   `,
+  // 2: find old photos taken near a spot
+  'CREATE INDEX decision_where ON assetDecision(decision, latitude)',
 ];
 
 export function migrate(db: Db, steps: readonly string[] = migrations): void {

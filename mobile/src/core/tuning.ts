@@ -47,6 +47,15 @@ export const tuning = {
   /** Skips at one place before offering "Don't suggest from here". */
   skipsBeforeIgnoreOffer: 2,
 
+  /** Old photos are offered within `unlockRadius`. Moving this far looks again (metres). */
+  hereDrift: 35,
+  /** Old photos from this many different days make a place look like home, school or work. */
+  everydayDays: 10,
+  /** Photos chosen to start with, for each past visit. */
+  preselected: 4,
+  /** Past visits shown before "Show more". */
+  visitsShown: 5,
+
   photoMaxSide: 2560,
   thumbnailMaxSide: 640,
   maxVideoSeconds: 180,

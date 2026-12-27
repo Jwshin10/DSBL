@@ -1,5 +1,5 @@
 import { addIgnoredArea } from '@/db/areas';
-import { decide, pendingAssets } from '@/db/decisions';
+import { decide, pendingAssets, pendingNear } from '@/db/decisions';
 import { getSetting, setSetting } from '@/db/settings';
 
 import { createScanner } from '../scanner';
@@ -16,7 +16,8 @@ function setup() {
       assetID, mediaType: 'image', mediaSubtypes: [], capturedAt: START - DAY, modifiedAt: START - DAY,
       at: park, durationMs: null, pixelWidth: 1, pixelHeight: 1, ...extra,
     });
-  const pending = () => pendingAssets(f.db).map((a) => a.assetID).sort();
+  /** What the Suggestions screen lists. */
+  const pending = () => pendingAssets(f.db, getSetting(f.db, 'lookBackFrom') ?? 0).map((a) => a.assetID).sort();
   setSetting(f.db, 'lookBackFrom', START - 30 * DAY);
   return { f, scanner, add, pending };
 }
@@ -107,4 +108,58 @@ test('stops if everything is deleted during a scan', async () => {
   await scanner.run();
   expect(pending()).toEqual([]);
   expect(getSetting(f.db, 'lastScanAt')).toBeNull();
+});
+
+describe('older photos', () => {
+  const near = (f: ReturnType<typeof fakes>) =>
+    pendingNear(f.db, park, 75, getSetting(f.db, 'lookBackFrom')!).map((a) => a.assetID);
+
+  test('are recorded but not suggested', async () => {
+    const { f, scanner, add, pending } = setup();
+    add('new');
+    add('old', { capturedAt: START - 900 * DAY });
+    await scanner.run();
+    expect(pending()).toEqual(['new']);
+    expect(near(f)).toEqual(['old']);
+  });
+
+  test('are found after an update, when an earlier version already scanned', async () => {
+    const { f, scanner, add } = setup();
+    add('old', { capturedAt: START - 900 * DAY, modifiedAt: START - 900 * DAY });
+    setSetting(f.db, 'lastScanAt', START - DAY);
+    await scanner.run();
+    expect(near(f)).toEqual(['old']);
+    // Only once.
+    const reads = f.photos.locationReads;
+    add('unchanged', { capturedAt: START - 900 * DAY, modifiedAt: START - 900 * DAY });
+    await scanner.run();
+    expect(f.photos.locationReads).toBe(reads);
+  });
+
+  test('are left out while turned off, and caught up with afterwards', async () => {
+    const { f, scanner, add } = setup();
+    await scanner.run();
+    setSetting(f.db, 'oldPhotosHere', false);
+    add('old', { capturedAt: START - 900 * DAY, modifiedAt: START });
+    await scanner.run();
+    expect(near(f)).toEqual([]);
+    f.clock.at += 10 * DAY;
+    await scanner.run();
+    setSetting(f.db, 'oldPhotosHere', true);
+    await scanner.run();
+    expect(near(f)).toEqual(['old']);
+  });
+
+  test('are checked for deletion when asked, but not without access', async () => {
+    const { f, scanner, add } = setup();
+    add('old', { capturedAt: START - 900 * DAY });
+    await scanner.run();
+    f.photos.library.delete('old');
+    f.photos.accessLevel = 'denied';
+    await scanner.check(['old']);
+    expect(near(f)).toEqual(['old']);
+    f.photos.accessLevel = 'full';
+    await scanner.check(['old']);
+    expect(near(f)).toEqual([]);
+  });
 });

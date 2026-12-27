@@ -44,7 +44,8 @@ export const strings = {
       'Linger can look through your library for photos and videos, and ask which ones to keep as memories. Nothing is saved without you choosing it.',
     allowPhotos: 'Allow access to Photos',
     withoutPhotos: 'Not now',
-    lookBackTitle: 'How far back should it look?',
+    lookBackTitle: 'Which photos should it suggest now?',
+    lookBackBody: 'Older ones wait until you’re back where you took them.',
     lookBack: {
       new: 'Only new photos from now on',
       month: 'The last 30 days',
@@ -151,6 +152,22 @@ export const strings = {
     showAll: (n: number) => `Show all ${n}`,
     item: (kind: 'photo' | 'video', index: number, total: number, missing: boolean) =>
       `${kind === 'photo' ? 'Photo' : 'Video'} ${index} of ${total}${missing ? ', no location' : ''}`,
+  },
+
+  oldPhotos: {
+    title: 'You’ve been here before',
+    body: (n: number, when: string) => `${plural(n, 'photo or video', 'photos and videos')} in Photos. ${when}`,
+    look: 'Choose what to keep',
+    alsoHere: (n: number) => `${plural(n, 'older photo')} from here`,
+    hint: 'A few are chosen to start with. Change them as you like. Nothing is saved until you tap Save.',
+    more: (n: number) => `Show more (${plural(n, 'visit')})`,
+    empty: 'That’s all from here',
+    emptyBody: 'Linger asks again when you’re back somewhere else you took photos.',
+    everydayTitle: 'Are you here often?',
+    everydayBody: (days: number) =>
+      `You took photos here on ${plural(days, 'day')}. If this is home, school or work, Linger can stop suggesting photos from here, new ones too. You can change this in Settings.`,
+    everydayYes: 'Yes, stop suggesting',
+    everydayNo: 'No, show them',
   },
 
   where: {
@@ -277,6 +294,8 @@ export const strings = {
     preferGallery: 'Always use the gallery',
     preferGalleryBody: 'Skip the camera view when a place is open.',
     lookBack: 'Suggest photos from',
+    oldPhotos: 'Older photos, where you took them',
+    oldPhotosBody: 'When you’re back somewhere you took older photos, Linger asks which to keep.',
     correct: 'Fix a recent location',
     ignored: 'Places without suggestions',
     ignoredEmpty: 'None. You can add one after skipping photos from the same place twice.',

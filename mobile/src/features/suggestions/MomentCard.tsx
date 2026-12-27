@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { Moment } from '@/core/moments';
+import { pickFew } from '@/core/oldPhotos';
 import type { FoundAsset } from '@/core/types';
 import { useAreaName } from '@/features/hooks';
 import { strings } from '@/strings';
@@ -20,14 +21,22 @@ export type MomentActions = {
   onChangeDate: () => void;
 };
 
-export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChangeDate }: { moment: Moment } & MomentActions) {
+export function MomentCard({
+  moment, preselect, onSave, onSkip, onNotNow, onIgnore, onChangeDate,
+}: { moment: Moment; preselect: boolean } & MomentActions) {
   const theme = useTheme();
   const name = useAreaName(moment.coordinate);
-  // Nothing is preselected.
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [few] = useState<ReadonlySet<string>>(
+    () => new Set(preselect ? pickFew(moment.assets).map((a) => a.assetID) : []),
+  );
+  const [chosen, setChosen] = useState(few);
   const [expanded, setExpanded] = useState(false);
   const [note, setNote] = useState('');
-  const { assets } = moment;
+  // Chosen ones first, so none of them is hidden behind "Show all".
+  const assets = [
+    ...moment.assets.filter((a) => few.has(a.assetID)),
+    ...moment.assets.filter((a) => !few.has(a.assetID)),
+  ];
   const shown = expanded ? assets : assets.slice(0, COLLAPSED);
   const picked = assets.filter((a) => chosen.has(a.assetID));
   const title = moment.coordinate ? (name ?? strings.common.unnamedPlace) : strings.suggestions.unknownPlace;

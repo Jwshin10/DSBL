@@ -29,29 +29,45 @@ export function createScanner(deps: {
   async function scan(): Promise<void> {
     const notBefore = getSetting(db, 'lookBackFrom');
     if (notBefore === null) return;
-    const access = await photos.access();
-    if (access !== 'full' && access !== 'limited') return;
+    if (!(await canRead())) return;
 
     const startedAt = clock.now();
+    const from = scanFrom();
     const last = getSetting(db, 'lastScanAt');
+    const everything = last === null || (from === 0 && !getSetting(db, 'scannedAll'));
     // An interrupted first scan never sets `lastScanAt`, so it starts over and skips what it has.
-    const filter = last === null ? { capturedSince: notBefore } : { modifiedSince: modifiedSince(last) };
+    const filter = everything ? { capturedSince: from } : { modifiedSince: modifiedSince(last) };
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await photos.page({ ...filter, offset, limit: PAGE });
       const known = knownAssets(db, page.map((a) => a.assetID));
-      const fresh = page.filter((a) => !known.has(a.assetID) && worthSuggesting(a, notBefore));
+      const fresh = page.filter((a) => !known.has(a.assetID) && worthSuggesting(a, from));
       const found = (await inParallel(fresh, locate)).filter((a) => a !== null);
-      // The user may have deleted everything, or changed ignored areas, while this ran.
-      if (getSetting(db, 'lookBackFrom') !== notBefore) return;
+      // The user may have deleted everything, or changed settings, while this ran.
+      if (getSetting(db, 'lookBackFrom') !== notBefore || scanFrom() !== from) return;
       const areas = ignoredAreas(db);
       const wanted = found.filter((a) => !inIgnoredArea(a, areas));
       if (addPending(db, wanted, clock.now()) > 0) deps.onFound();
       if (page.length < PAGE) break;
     }
 
-    await forgetDeleted();
-    if (getSetting(db, 'lookBackFrom') === notBefore) setSetting(db, 'lastScanAt', startedAt);
+    // Older ones are checked when they are about to be shown.
+    await forgetDeleted(pendingAssets(db, notBefore).slice(0, RECHECK).map((a) => a.assetID));
+    if (getSetting(db, 'lookBackFrom') !== notBefore || scanFrom() !== from) return;
+    db.transaction(() => {
+      setSetting(db, 'lastScanAt', startedAt);
+      setSetting(db, 'scannedAll', from === 0);
+    });
+  }
+
+  /** Old photos are recorded too, unless the user turned them off. They aren't suggested here. */
+  function scanFrom(): number {
+    return getSetting(db, 'oldPhotosHere') ? 0 : (getSetting(db, 'lookBackFrom') ?? 0);
+  }
+
+  async function canRead(): Promise<boolean> {
+    const access = await photos.access();
+    return access === 'full' || access === 'limited';
   }
 
   async function locate(asset: LibraryAsset): Promise<FoundAsset | null> {
@@ -74,11 +90,8 @@ export function createScanner(deps: {
     }
   }
 
-  async function forgetDeleted() {
-    const pending = pendingAssets(db).slice(0, RECHECK);
-    const gone = await inParallel(pending, async (a) =>
-      (await photos.exists(a.assetID)) ? null : a.assetID,
-    );
+  async function forgetDeleted(pending: readonly string[]) {
+    const gone = await inParallel(pending, async (id) => ((await photos.exists(id)) ? null : id));
     const ids = gone.filter((id) => id !== null);
     if (ids.length > 0) {
       dropPending(db, ids);
@@ -87,6 +100,10 @@ export function createScanner(deps: {
   }
 
   return {
+    /** Forgets any of these that were deleted from the library. */
+    async check(ids: readonly string[]): Promise<void> {
+      if (await canRead()) await forgetDeleted(ids);
+    },
     /** Runs one scan at a time. A request during a scan runs another one after it. */
     run(): Promise<void> {
       if (running) {

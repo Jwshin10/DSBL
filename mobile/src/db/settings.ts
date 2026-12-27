@@ -7,6 +7,12 @@ export type Settings = {
   onboarded: boolean;
   /** Oldest capture date to suggest; null until the user has chosen. */
   lookBackFrom: number | null;
+  /** Offer photos older than `lookBackFrom` when the user is back where they were taken. */
+  oldPhotosHere: boolean;
+  /** Whether a finished scan covered the whole library, not only `lookBackFrom` onwards. */
+  scannedAll: boolean;
+  /** Places that look like home or work, where the user wants old photos anyway. */
+  everydayKept: Coordinate[];
   /** Time of the last scan that finished. */
   lastScanAt: number | null;
   saveCapturesToPhotos: boolean;
@@ -28,6 +34,9 @@ export type Settings = {
 export const defaultSettings: Settings = {
   onboarded: false,
   lookBackFrom: null,
+  oldPhotosHere: true,
+  scannedAll: false,
+  everydayKept: [],
   lastScanAt: null,
   saveCapturesToPhotos: true,
   preferGallery: false,
