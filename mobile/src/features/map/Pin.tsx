@@ -1,11 +1,12 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Marker } from 'react-native-maps';
 
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Icon, useTheme } from '@/ui';
 import { formatDistance } from '@/ui/format';
+
+import { At } from './MapIcons';
 
 type Props = { place: PlaceView; selected: boolean; onPress: (id: string) => void };
 
@@ -16,15 +17,11 @@ export const Pin = memo(
     const { open, memoryCount, friend } = place;
     const size = selected ? 48 : 40;
     return (
-      <Marker
-        identifier={place.id}
+      <At
         coordinate={place.coordinate}
-        onPress={(event) => {
-          event.stopPropagation();
-          onPress(place.id);
-        }}
-        zIndex={open ? 4 : selected ? 3 : 2}
-        accessibilityLabel={strings.map.pin(
+        size={84}
+        onPress={() => onPress(place.id)}
+        label={strings.map.pin(
           place.name ?? strings.common.unnamedPlace,
           memoryCount,
           open,
@@ -53,7 +50,7 @@ export const Pin = memo(
             )}
           </View>
         </View>
-      </Marker>
+      </At>
     );
   },
   (a, b) =>

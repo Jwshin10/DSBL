@@ -1,12 +1,13 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
-import MapView, { type Region } from 'react-native-maps';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { MapPressEvent, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isShown } from '@/core/friends';
-import { approximate } from '@/core/glows';
+import { approximate, areaGlows } from '@/core/glows';
+import { nearestOnScreen } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
 import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
 import { useMoments } from '@/features/suggestions/moments';
@@ -25,12 +26,13 @@ import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
 import { MapFilterSheet } from './MapFilterSheet';
+import { LiveMap, MapIcons } from './MapIcons';
 import { MemoryHints } from './MemoryHints';
 import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
 import { Reach } from './Reach';
 import { ReturnOverlay } from './ReturnOverlay';
-import { useMapScale } from './useMapScale';
+import { useLiveMap } from './useLiveMap';
 import { usePhoneMarker, YouAreHere } from './YouAreHere';
 
 const CLOSE_UP = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
@@ -40,6 +42,9 @@ const ON_FOOT = { latitudeDelta: 0.0022, longitudeDelta: 0.0001 };
 const NEARLY = 300;
 /** Within this, the map starts out zoomed in for walking. */
 const WALKING = 120;
+
+/** How close to the middle of a pin or a glow a tap must be (points). */
+const TAP = { pin: 32, glow: 55 };
 
 const inReach = (place: PlaceView) => place.open || place.near;
 
@@ -53,15 +58,20 @@ export function MapScreen() {
   const filter = useData(() => settings.get('mapFilter'));
   const { configured, overview } = useFriends();
   const requests = overview?.incoming.length ?? 0;
-  const map = useRef<MapView>(null);
+  const { map, state, area, moveTo, events } = useLiveMap();
   const centred = useRef(false);
   const [moved] = useState(() => createSignal());
   const pins = useMemo(() => places.filter((p) => isShown(filter, p.friend !== null)), [filter, places]);
   // Out of reach, the map only says roughly where places are.
-  const within = useMemo(() => pins.filter(inReach), [pins]);
+  const within = useMemo(
+    () => pins.filter(inReach).sort((a, b) => Number(a.open) - Number(b.open)),
+    [pins],
+  );
   const beyond = useMemo(() => pins.filter((p) => !inReach(p)), [pins]);
-  const { pointsPerMetre, area, measure, measureNow } = useMapScale(
-    map, useWindowDimensions().height, CLOSE_UP.latitudeDelta,
+  const glows = useMemo(() => areaGlows(beyond, area), [area, beyond]);
+  const hinted = useMemo(
+    () => pins.map((p) => (inReach(p) ? p : { ...p, coordinate: approximate(p.coordinate) })),
+    [pins],
   );
   const [around, setAround] = useState<readonly string[]>([]);
   const inArea = useMemo(() => beyond.filter((p) => around.includes(p.id)), [around, beyond]);
@@ -80,10 +90,10 @@ export function MapScreen() {
     if (!fix || centred.current) return;
     centred.current = true;
     const nearest = gate.getSnapshot().places[0]?.distance ?? Infinity;
-    map.current?.animateToRegion({
+    moveTo({
       latitude: fix.latitude, longitude: fix.longitude, ...(nearest <= WALKING ? ON_FOOT : CLOSE_UP),
     });
-  }, [fix]);
+  }, [fix, moveTo]);
 
   // A light tap, once for each place that comes within sight.
   const noticed = useRef(new Set<string>());
@@ -99,10 +109,10 @@ export function MapScreen() {
     const place = gate.getSnapshot().places.find((p) => p.id === id);
     if (!place) return;
     centred.current = true;
-    map.current?.animateToRegion({
+    moveTo({
       ...(inReach(place) ? place.coordinate : approximate(place.coordinate)), ...CLOSE_UP,
     });
-  }, []);
+  }, [moveTo]);
   useEffect(() => {
     const waiting = mapFocus.take();
     if (waiting) focus(waiting);
@@ -130,10 +140,20 @@ export function MapScreen() {
     if (ids.length === 1) setSelected(ids[0]!);
     else setAround(ids);
   }, []);
-  // The marker can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
+  // The user's dot can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
   const selectHere = () => {
     const here = places.find((p) => p.open || isShown(filter, p.friend !== null));
     if (here && here.distance !== null && here.distance <= tuning.unlockRadius) select(here.id);
+  };
+  const press = (event: MapPressEvent) => {
+    const frame = state.frame.get();
+    const point = event.nativeEvent.position;
+    if (!frame || !point) return;
+    const pin = nearestOnScreen(frame, point, within, TAP.pin);
+    if (pin) return select(pin.id);
+    if (fix && !phoneMarker && nearestOnScreen(frame, point, [{ coordinate: fix }], TAP.pin)) return selectHere();
+    const glow = nearestOnScreen(frame, point, glows, TAP.glow);
+    if (glow) selectArea(glow.placeIDs);
   };
   const next = useRef<Href | null>(null);
   const go = (to: Href) => {
@@ -143,7 +163,7 @@ export function MapScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.background }}>
-      <MapView
+      <LiveMap
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
@@ -151,25 +171,27 @@ export function MapScreen() {
         showsUserLocation={phoneMarker}
         showsCompass={false}
         mapPadding={{ top: insets.top + 60, left: 0, right: 0, bottom: 200 }}
-        // Tilted, the rings wouldn't match the ground.
+        // The icons on top only follow a flat map with north up.
         pitchEnabled={false}
-        onMapReady={() => void measureNow()}
-        onRegionChange={(region) => void measure(region, false)}
-        onRegionChangeComplete={(region) => {
-          void measure(region, true);
+        rotateEnabled={false}
+        {...events}
+        onRegionChangeComplete={(region: Region) => {
+          events.onRegionChangeComplete(region);
           moved.emit();
         }}
+        onPress={press}
         accessibilityLabel={strings.map.title}
-      >
-        <AreaGlows places={beyond} area={area} onPress={selectArea} />
+      />
+      <MapIcons state={state}>
+        <AreaGlows glows={glows} onPress={selectArea} />
+        <Reach />
         {within.map((place) => (
           <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
         ))}
-        <Reach pointsPerMetre={pointsPerMetre} />
         <YouAreHere onPress={selectHere} />
-      </MapView>
+      </MapIcons>
       <Fog />
-      <MemoryHints map={map} places={pins} moved={moved} />
+      <MemoryHints map={map} places={hinted} moved={moved} />
 
       <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
         <RoundButton
@@ -210,7 +232,7 @@ export function MapScreen() {
               label={strings.map.showMe}
               disabled={!fix}
               onPress={() =>
-                fix && map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...ON_FOOT })
+                fix && moveTo({ latitude: fix.latitude, longitude: fix.longitude, ...ON_FOOT })
               }
             />
           </View>

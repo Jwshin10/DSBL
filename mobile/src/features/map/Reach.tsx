@@ -1,40 +1,41 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Marker } from 'react-native-maps';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
+import { pointsPerMetre } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
 import { useGate } from '@/features/hooks';
 import { useTheme } from '@/ui';
 
 import { appearsAt, DASH, roomFor } from './dashes';
+import { At, useMapState } from './MapIcons';
 
-/** Room the rings reserve on the map. They may be larger. */
+/** Room the rings reserve. They may be larger. */
 const BOX = 300;
 /** Rings smaller than this would hide behind the user's own dot. */
 const SMALLEST = 19;
 
 /**
  * Dashed rings around the user: memories open within the inner one and can be seen within the
- * outer. Drawn as views because the map would stretch its own dashes while zooming.
+ * outer. They show real distances, so unlike the icons they grow and shrink with the map.
  */
-export function Reach({ pointsPerMetre }: { pointsPerMetre: SharedValue<number> }) {
+export function Reach() {
   const { fix, status } = useGate();
+  const { frame } = useMapState();
+  const latitude = fix?.latitude ?? 0;
+  const scale = useDerivedValue(() => {
+    const now = frame.get();
+    return now ? pointsPerMetre(now, latitude) : 0;
+  });
   const color = useTheme().dark ? '255,214,92' : '176,98,20';
   if (!fix || status === 'approximate' || !(fix.accuracy <= tuning.usableAccuracy)) return null;
   return (
-    <Marker
-      identifier="reach"
-      coordinate={{ latitude: fix.latitude, longitude: fix.longitude }}
-      zIndex={1}
-      tappable={false}
-      accessible={false}
-    >
-      <View style={styles.box} pointerEvents="none">
-        <Ring metres={tuning.viewRadius} most={96} color={color} line={0.55} fill={0.05} scale={pointsPerMetre} />
-        <Ring metres={tuning.unlockRadius} most={48} color={color} line={0.8} fill={0.12} scale={pointsPerMetre} />
+    <At coordinate={fix} size={BOX}>
+      <View style={styles.box}>
+        <Ring metres={tuning.viewRadius} most={96} color={color} line={0.55} fill={0.05} scale={scale} />
+        <Ring metres={tuning.unlockRadius} most={48} color={color} line={0.8} fill={0.12} scale={scale} />
       </View>
-    </Marker>
+    </At>
   );
 }
 

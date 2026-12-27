@@ -1,9 +1,10 @@
 import { StyleSheet, View } from 'react-native';
-import { Marker } from 'react-native-maps';
 
 import { tuning } from '@/core/tuning';
 import { useGate, useLocationState } from '@/features/hooks';
 import { strings } from '@/strings';
+
+import { At } from './MapIcons';
 
 /** Whether the phone's own marker is the better one: it shades the whole area you could be in. */
 export function usePhoneMarker(): boolean {
@@ -22,20 +23,11 @@ export function YouAreHere({ onPress }: { onPress?: () => void }) {
   if (!fix || phoneMarker || !Number.isFinite(fix.accuracy)) return null;
   const unsure = fix.accuracy > tuning.fallbackAccuracy;
   return (
-    <Marker
-      identifier="you"
-      coordinate={{ latitude: fix.latitude, longitude: fix.longitude }}
-      zIndex={5}
-      onPress={(event) => {
-        event.stopPropagation();
-        onPress?.();
-      }}
-      accessibilityLabel={strings.map.you}
-    >
+    <At coordinate={fix} size={36} label={strings.map.you} onPress={onPress}>
       <View style={[styles.halo, unsure && { opacity: 0.5 }]}>
         <View style={styles.dot} />
       </View>
-    </Marker>
+    </At>
   );
 }
 
