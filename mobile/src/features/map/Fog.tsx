@@ -1,25 +1,81 @@
-import { StyleSheet, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import { memo, useEffect } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  useAnimatedStyle, useFrameCallback, useReducedMotion, useSharedValue, type SharedValue,
+} from 'react-native-reanimated';
 
+import { useAppActive } from '@/features/hooks';
 import { useTheme } from '@/ui';
 
-/** Uneven banks along the edges: horizontal size, vertical size, and centre. */
-const BANKS = [
-  ['62%', '15%', '12%', '0%'], ['55%', '11%', '82%', '1%'],
-  ['26%', '20%', '0%', '27%'], ['22%', '24%', '100%', '36%'],
-  ['24%', '22%', '0%', '66%'], ['27%', '19%', '100%', '74%'],
-  ['60%', '17%', '20%', '100%'], ['58%', '14%', '88%', '99%'],
-] as const;
+import { CLOUD, cloudImage, CLOUDS, driftOf, edgeImage, type Cloud } from './clouds';
 
-/** Mist around the edges of the map. It sits under everything that can be tapped but the map. */
-export function Fog() {
-  const theme = useTheme();
-  const mist = (alpha: number) => `rgba(${theme.dark ? '176,164,184' : '214,207,222'},${alpha})`;
-  const thick = theme.dark ? 0.42 : 0.7;
-  const layers = [
-    ...BANKS.map(([w, h, x, y]) =>
-      `radial-gradient(ellipse ${w} ${h} at ${x} ${y}, ${mist(thick)} 0%, ${mist(thick * 0.55)} 45%, ${mist(0)} 100%)`),
-    `linear-gradient(to bottom, ${mist(thick)} 0%, ${mist(0)} 13%, ${mist(0)} 85%, ${mist(thick)} 100%)`,
-    `linear-gradient(to right, ${mist(thick * 0.8)} 0%, ${mist(0)} 13%, ${mist(0)} 87%, ${mist(thick * 0.8)} 100%)`,
-  ];
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: layers.join(', ') }]} />;
+/** Clouds move slowly, so drawing them more often than this only costs battery (ms). */
+const FRAME = 1000 / 30;
+
+const LOOK = {
+  dark: { light: '190,182,202', shade: '88,80,102', edge: '122,113,136', cloud: 0.72, mist: 0.92 },
+  light: { light: '255,255,255', shade: '176,172,198', edge: '226,223,236', cloud: 0.95, mist: 0.97 },
+};
+
+/**
+ * Clouds drifting around the edges of the map. They sit under everything that can be tapped but
+ * the map. With Reduce Motion on they hang still.
+ */
+export const Fog = memo(function Fog() {
+  const look = LOOK[useTheme().dark ? 'dark' : 'light'];
+  const still = useReducedMotion();
+  const visible = useIsFocused();
+  const active = useAppActive();
+  const seconds = useSharedValue(0);
+  const waited = useSharedValue(0);
+  const frames = useFrameCallback(({ timeSincePreviousFrame }) => {
+    const wait = waited.get() + (timeSincePreviousFrame ?? 0);
+    if (wait < FRAME - 2) return waited.set(wait);
+    waited.set(0);
+    // After a pause, carry on from the same spot.
+    seconds.set(seconds.get() + Math.min(wait, 100) / 1000);
+  }, false);
+  const moving = visible && active && !still;
+  useEffect(() => frames.setActive(moving), [frames, moving]);
+
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, { backgroundImage: edgeImage(look.edge, look.mist) }]} />
+      {CLOUDS.map((cloud, index) => (
+        <Drifting
+          key={index}
+          cloud={cloud}
+          index={index}
+          seconds={seconds}
+          image={cloudImage(cloud.shape, look.light, look.shade, look.cloud)}
+        />
+      ))}
+    </View>
+  );
+});
+
+function Drifting({
+  cloud, index, seconds, image,
+}: { cloud: Cloud; index: number; seconds: SharedValue<number>; image: string }) {
+  const { width, height } = useWindowDimensions();
+  const { x, y, size, turn } = cloud;
+  const left = x * width - CLOUD.width / 2;
+  const top = y * height - CLOUD.height / 2;
+  const style = useAnimatedStyle(() => {
+    const drift = driftOf(index, seconds.get());
+    return {
+      opacity: drift.opacity,
+      transform: [
+        { translateX: left + drift.x },
+        { translateY: top + drift.y },
+        { rotate: `${turn + drift.turn}deg` },
+        { scale: size * drift.scale },
+      ],
+    };
+  });
+  // Drawn once and then only moved, which keeps the map smooth.
+  return <Animated.View shouldRasterizeIOS style={[styles.cloud, { backgroundImage: image }, style]} />;
 }
+
+const styles = StyleSheet.create({ cloud: { position: 'absolute', left: 0, top: 0, ...CLOUD } });
