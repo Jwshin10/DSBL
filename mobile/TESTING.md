@@ -33,7 +33,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Putting the app in the background and returning checks the location again.
 
 **Map**
-- [ ] Fog lies around the edges of the map, under every button and card. The map can still be dragged and pinched there, in light and dark mode.
+- [ ] Clouds lie around the edges of the map, thickest at the very edge, under every button and card. They keep drifting, and the map can still be dragged and pinched there, in light and dark mode.
+- [ ] Dragging and zooming the map stays as smooth as before with the clouds moving, and the phone doesn't get warm after a few minutes on the map.
+- [ ] After opening another screen or leaving the app and coming back, the clouds carry on without a jump.
 - [ ] With a pin out of view, a faint glow at the edge points to it, also after turning the map. Hidden pins never glow.
 - [ ] Two dotted circles follow you, one at 7 m and one at 20 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
 
@@ -84,7 +86,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Accessibility**
 - [ ] The whole app at the largest text size, and with VoiceOver.
-- [ ] Reduce Motion: no expanding rings, orbs don't pulse, the rest still works.
+- [ ] Reduce Motion: no expanding rings, orbs don't pulse, clouds hang still, the rest still works.
 - [ ] Light and dark mode.
 
 ## In a full build
