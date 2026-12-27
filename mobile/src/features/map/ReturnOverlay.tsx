@@ -30,7 +30,7 @@ export function ReturnOverlay({ name, onDone }: { name: string; onDone: () => vo
       pointerEvents="none"
       entering={FadeIn.duration(250)}
       exiting={FadeOut.duration(500)}
-      style={[styles.fill, { backgroundColor: theme.dark ? 'rgba(15,14,13,0.82)' : 'rgba(250,247,242,0.86)' }]}
+      style={[styles.fill, { backgroundColor: theme.dark ? 'rgba(23,16,23,0.82)' : 'rgba(252,245,235,0.86)' }]}
     >
       <View style={styles.center}>
         {!still && [0, 1, 2].map((i) => <Ring key={i} index={i} progress={progress} color={theme.glow} />)}
