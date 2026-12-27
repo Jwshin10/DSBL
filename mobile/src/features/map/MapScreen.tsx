@@ -1,6 +1,7 @@
+import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,7 +15,7 @@ import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/s
 import { createSignal } from '@/services/signal';
 import { strings } from '@/strings';
 import { Button, Card, RoundButton, Sheet, space, T, useTheme } from '@/ui';
-import { formatDistance } from '@/ui/format';
+import { formatDistance, formatToGo } from '@/ui/format';
 
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
@@ -23,12 +24,17 @@ import { MapFilterSheet } from './MapFilterSheet';
 import { MemoryHints } from './MemoryHints';
 import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
+import { Reach } from './Reach';
 import { ReturnOverlay } from './ReturnOverlay';
 import { usePhoneMarker, YouAreHere } from './YouAreHere';
 
 const CLOSE_UP = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
+/** Close enough to see the circles around the user. */
+const ON_FOOT = { latitudeDelta: 0.0014, longitudeDelta: 0.0014 };
 /** Within this, the card counts down the last stretch. */
 const NEARLY = 300;
+/** Within this, the map starts out zoomed in for walking. */
+const WALKING = 60;
 
 export function MapScreen() {
   const theme = useTheme();
@@ -58,8 +64,21 @@ export function MapScreen() {
   useEffect(() => {
     if (!fix || centred.current) return;
     centred.current = true;
-    map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...CLOSE_UP });
+    const nearest = gate.getSnapshot().places[0]?.distance ?? Infinity;
+    map.current?.animateToRegion({
+      latitude: fix.latitude, longitude: fix.longitude, ...(nearest <= WALKING ? ON_FOOT : CLOSE_UP),
+    });
   }, [fix]);
+
+  // A light tap, once for each place that comes within sight.
+  const noticed = useRef(new Set<string>());
+  useEffect(() => {
+    const fresh = places.filter((p) => p.near && !noticed.current.has(p.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((p) => noticed.current.add(p.id));
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    AccessibilityInfo.announceForAccessibility(strings.map.closeTitle);
+  }, [places]);
 
   const focus = useCallback((id: string) => {
     const place = gate.getSnapshot().places.find((p) => p.id === id);
@@ -117,6 +136,7 @@ export function MapScreen() {
         {pins.map((place) => (
           <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
         ))}
+        <Reach />
         <YouAreHere onPress={selectHere} />
       </MapView>
       <Fog />
@@ -161,7 +181,7 @@ export function MapScreen() {
               label={strings.map.showMe}
               disabled={!fix}
               onPress={() =>
-                fix && map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...CLOSE_UP })
+                fix && map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...ON_FOOT })
               }
             />
           </View>
@@ -201,7 +221,7 @@ export function MapScreen() {
 /** The card at the bottom: what is open, how far the nearest place is, or what is in the way. */
 function StatusCard() {
   const router = useRouter();
-  const { places, status } = useGate();
+  const { places, status, fix } = useGate();
   const { permission, servicesOn, fake } = useLocationState();
   const offered = useData(() => settings.get('arrivalOffered') || settings.get('arrivalAlerts'));
   const filter = useData(() => settings.get('mapFilter'));
@@ -216,6 +236,19 @@ function StatusCard() {
             {strings.map.openHere(open.map((p) => p.name ?? strings.common.unnamedPlace))}
           </T>
           <T dim>{friend ? strings.map.openHintFriend(friend.username) : strings.map.openHint}</T>
+        </View>
+        <Button kind="primary" icon="sparkles" label={strings.map.lookAround} onPress={() => router.push('/look')} />
+      </Card>
+    );
+  }
+  const close = places.find((p) => p.near);
+  if (close) {
+    // Says nothing about which place, which may be hidden from the map.
+    return (
+      <Card>
+        <View style={{ gap: 2 }}>
+          <T variant="heading">{strings.map.closeTitle}</T>
+          <T dim>{strings.map.closeBody(formatToGo(close.distance!))}</T>
         </View>
         <Button kind="primary" icon="sparkles" label={strings.map.lookAround} onPress={() => router.push('/look')} />
       </Card>
@@ -258,9 +291,10 @@ function StatusCard() {
     );
   }
   const nearest = places[0]!;
-  const near = nearest.distance !== null && nearest.distance <= NEARLY;
-  // How accurate the location is only matters once there is something to open nearby.
-  if (status === 'inaccurate' && near) {
+  // How accurate the location is only matters if the user could be at a place already.
+  const maybeHere =
+    fix !== null && nearest.distance !== null && nearest.distance - fix.accuracy <= tuning.viewRadius;
+  if (status === 'inaccurate' && maybeHere) {
     return (
       <Card>
         <T variant="heading">{strings.map.inaccurateTitle}</T>
@@ -268,7 +302,7 @@ function StatusCard() {
       </Card>
     );
   }
-  if (nearest.distance === null || (status === 'searching' && near)) {
+  if (nearest.distance === null || (status === 'searching' && maybeHere)) {
     return (
       <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
         <ActivityIndicator />
@@ -291,7 +325,6 @@ function StatusCard() {
       </Card>
     );
   }
-  const toGo = Math.max(0, next.distance - tuning.unlockRadius);
   return (
     <Card>
       <View style={{ gap: 2 }}>
@@ -299,7 +332,7 @@ function StatusCard() {
         <T variant="heading">{next.name ?? strings.common.unnamedPlace}</T>
         <T dim>
           {next.distance <= NEARLY
-            ? strings.map.nearly(formatDistance(toGo))
+            ? strings.map.nearly(formatToGo(next.distance))
             : strings.map.away(formatDistance(next.distance))}
         </T>
       </View>

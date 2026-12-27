@@ -128,18 +128,20 @@ Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to
 
 | Name | Value | Meaning |
 | --- | --- | --- |
-| `placeMergeDistance` | 40 m | A new memory this close to an existing place joins it |
-| `unlockRadius` | 75 m | How close you must be to open a place |
-| `relockDistance` | 110 m | How far you must go before it locks again |
-| `goodAccuracy` | 50 m | GPS accuracy needed to unlock right away |
-| `fallbackAccuracy` | 100 m | Accuracy accepted after 15 seconds of trying |
-| `arrivalRadius` | 150 m | Background geofence size |
+| `placeMergeDistance` | 7 m | A new memory this close to an existing place joins it |
+| `unlockRadius` | 7 m | How close you must be to open a place |
+| `viewRadius` | 20 m | How close you must be to see that something is there |
+| `relockDistance` | 12 m | How far you must go before it locks again |
+| `awayDistance` | 110 m | How far you must have been for opening it to count as coming back |
+| `goodAccuracy` | 10 m | GPS accuracy needed to unlock right away |
+| `fallbackAccuracy` | 25 m | Accuracy accepted after 15 seconds of trying |
+| `arrivalRadius` | 100 m | Background geofence size. iOS doesn't notice smaller ones reliably |
 | `momentGap` | 2 hours | A longer gap between photos starts a new moment |
 | `momentDistance` | 150 m | A bigger move between photos starts a new moment |
 | `placeNotifyCooldown` | 30 days | Minimum time between arrival notifications for one place |
 | `dailyNotifyLimit` | 2 | Most arrival notifications per day, all places |
 
-Why 75 m and not "the exact spot": phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error. A tighter radius would leave people standing in the right place with nothing opening.
+Finding the spot is part of the experience, so a place opens only within a few steps. The cost: phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error, so sometimes nothing opens in the right place. The orbs seen from 20 m help people search. Raise `unlockRadius` first if that happens too often.
 
 ## 5. Data model
 
@@ -197,12 +199,14 @@ A place unlocks when all of these are true:
 
 1. The app has **precise** location. If the permission reports `reduced` accuracy, explain why it matters and link to iOS Settings to turn on Precise Location.
 2. The latest location fix is less than 15 seconds old.
-3. Its accuracy is 50 m or better, or 100 m or better after 15 seconds of trying.
-4. The distance to the place is 75 m or less.
+3. Its accuracy is 10 m or better, or 25 m or better after 15 seconds of trying.
+4. The distance to the place is 7 m or less.
 
-An open place locks again after two fixes in a row beyond 110 m. The gap between 75 m and 110 m stops it flickering when GPS drifts. Going to the background ends the open state; coming back checks location again.
+An open place locks again after three fixes in a row beyond 12 m. The gap between 7 m and 12 m stops it flickering when GPS drifts. Going to the background ends the open state; coming back checks location again.
 
 If several places are in range, all of them open, nearest first.
+
+From 7 m to 20 m a place stays locked but can be seen: Look around shows one orb in its direction, with its owner's name and how much closer to get. It dims with distance and can't be opened. This needs a fix accurate to 25 m.
 
 ### Enforcing it
 
@@ -214,7 +218,7 @@ This lock is part of the experience, not security. The originals are still in th
 
 ### What a locked place shows
 
-A pin on the map with the place name, how many memories are there and how far away it is. No date, thumbnail, type or note.
+A pin on the map with the place name, how many memories are there and how far away it is. Within 20 m, also an orb in the camera. No date, thumbnail, type or note.
 
 ### Edits and deletion
 
@@ -298,7 +302,7 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 
 ## 8. Seeing a memory
 
-This is the heart of the app. When a place is open, the main button becomes **Look around**.
+This is the heart of the app. When a place is open or within 20 m, the main button becomes **Look around**.
 
 1. The camera opens full screen.
 2. Memories float over the view, roughly at eye level, each as a glowing yellow orb with its owner's name. Tapping an orb turns it into the memory's card for the rest of the visit.
@@ -315,7 +319,7 @@ This is the heart of the app. When a place is open, the main button becomes **Lo
 - Smooth the movement, and animate it off the JavaScript thread with Reanimated so cards don't stutter.
 - If the compass is poor when the view opens, use the arc for everything and say how to improve it. Move cards to their own places once it gets better, but never back: the gyroscope holds the view steady.
 - Show thumbnails on cards and load full media only when tapped. Play one video at a time.
-- Stop the camera and sensors when the view closes, the app leaves the foreground, or the place locks. If the user is watching a memory when it locks, let them finish it.
+- Stop the camera and sensors when the view closes or the app leaves the foreground. The camera stays on when a place locks, so people can walk on to the next. If the user is watching a memory when it locks, let them finish it.
 - **Without the camera:** if permission is denied, sensors are unavailable, or the user prefers it, show the open memories as a simple full-screen gallery. VoiceOver users get this by default.
 
 True AR, where cards stay fixed as you walk around them, could come later. It needs a package that doesn't run in Expo Go.
@@ -333,15 +337,15 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 If the user allows it, the phone notices when they return to a memory, even with the app closed.
 
-- **Text:** "You left something here." with the place name. Never include the photo, date or note. Tapping it opens the app, which checks precise location before unlocking.
+- **Text:** "You left something near here." with the place name. Never include the photo, date or note. Tapping it opens the app, which checks precise location before unlocking.
 - **Background access:** this needs "Always" location permission. Without it the app works fully, just without arrival notifications.
 
 ### Working within the 20-geofence limit
 
 iOS allows about 20 monitored areas per app. With 20 places or fewer, monitor them all. With more:
 
-1. Monitor the 19 nearest places, each with a 150 m radius.
-2. Use the last slot for a circle around the user. Its radius is the distance to the nearest *unmonitored* place, minus 150 m, but at least 200 m and at most 50 km.
+1. Monitor the 19 nearest places, each with a 100 m radius.
+2. Use the last slot for a circle around the user. Its radius is the distance to the nearest *unmonitored* place, minus 100 m, but at least 200 m and at most 50 km.
 3. When the user leaves that circle, choose again.
 
 Also choose again when places are added or removed and when the app opens.
@@ -370,7 +374,7 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Light fog lies around the edges, and a faint glow there points toward the nearest shown places out of view. A Friends button shows waiting requests |
+| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Light fog lies around the edges, and a faint glow there points toward the nearest shown places out of view. Two dotted, see-through circles around the user show how near a place must be to open and to be seen. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
@@ -469,10 +473,10 @@ Both meet at one function, `saveMemory`, which stores a memory and places it. Ag
 
 **Automated, in `core/`:**
 
-- Unlock at 74 m but not 76 m; poor accuracy doesn't unlock; an old fix doesn't unlock
-- No flicker while moving between 75 m and 110 m; one stray fix doesn't relock
+- Unlock at 6 m but not 8 m; poor accuracy doesn't unlock; an old fix doesn't unlock
+- No flicker while moving between 7 m and 12 m; two stray fixes don't relock
 - Distance is right across the 180° meridian and near the poles
-- A memory 39 m from a place joins it; one 41 m away creates a new place; the nearest place wins
+- A memory 6 m from a place joins it; one 8 m away creates a new place; the nearest place wins
 - Grouping handles time gaps, movement, missing locations and an empty library
 - Geofence selection with 0, 20, 21 and 500 places
 - Card direction for each compass point, tilted up and down, and across 359° to 0°

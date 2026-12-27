@@ -115,7 +115,7 @@ export const location = {
   currentFix(): Fix | null {
     const isFresh = lastFix && Date.now() - lastFix.timestamp < tuning.maxFixAge;
     const precise = state.fake !== null || state.precise;
-    return isFresh && precise && lastFix!.accuracy <= tuning.fallbackAccuracy ? lastFix : null;
+    return isFresh && precise && lastFix!.accuracy <= tuning.usableAccuracy ? lastFix : null;
   },
 
   /** A rough position for choosing geofences. Also works in the background. */

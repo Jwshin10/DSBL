@@ -35,6 +35,8 @@ export type FriendContent = {
 
 export type PlaceView = LockedPlace & {
   open: boolean;
+  /** Locked, but close enough to see that something is there. */
+  near: boolean;
   /** Metres, or null while the location is unknown. */
   distance: number | null;
   /** The friend whose place it is; null for the user's own. */
@@ -95,6 +97,8 @@ export function createUnlockGate(deps: {
   const friendOpened = createSignal<string>();
   /** Places seen from outside since launch, so opening them counts as a return. */
   const seenFromOutside = new Set<string>();
+  /** Places come back to and not left since. Stepping in and out isn't another return. */
+  const welcomed = new Set<string>();
   let lock: LockState = startTrying(clock.now());
   let fix: Fix | null = null;
   let precise = true;
@@ -113,15 +117,25 @@ export function createUnlockGate(deps: {
   function build(): GateSnapshot {
     const open = new Set(lock.openIDs);
     const away = (at: Coordinate) => (fix && precise ? distance(at, fix) : null);
-    const views = places.placeSummaries(db).map((p): PlaceView => ({
-      ...p, open: open.has(p.id), distance: away(p.coordinate), friend: null, fetched: null,
-    }));
+    const canSee =
+      fix !== null && fix.accuracy >= 0 && fix.accuracy <= tuning.fallbackAccuracy &&
+      clock.now() - fix.timestamp < tuning.maxFixAge;
+    const near = (id: string, metres: number | null) =>
+      canSee && !open.has(id) && metres !== null && metres <= tuning.viewRadius;
+    const views = places.placeSummaries(db).map((p): PlaceView => {
+      const metres = away(p.coordinate);
+      return {
+        ...p, open: open.has(p.id), near: near(p.id, metres), distance: metres, friend: null, fetched: null,
+      };
+    });
     for (const p of friendPlaces(db)) {
       const coordinate = { latitude: p.latitude, longitude: p.longitude };
+      const metres = away(coordinate);
       views.push({
         id: p.id, name: p.name, coordinate, memoryCount: p.memoryCount,
         open: open.has(p.id),
-        distance: away(coordinate),
+        near: near(p.id, metres),
+        distance: metres,
         friend: { id: p.ownerID, username: p.ownerName },
         fetched: open.has(p.id) ? (deps.friendContent?.status(p.id) ?? 'failed') : null,
       });
@@ -148,7 +162,8 @@ export function createUnlockGate(deps: {
       if (step.opened.includes(place.id)) {
         places.setPlaceTime(db, place.id, 'lastOpenedAt', now);
         const isReturn =
-          seenFromOutside.has(place.id) || now - place.createdAt > tuning.minimumAway;
+          seenFromOutside.has(place.id) ||
+          (!welcomed.has(place.id) && now - place.createdAt > tuning.minimumAway);
         if (isReturn) {
           if (place.firstReturnAt === null) {
             places.setPlaceTime(db, place.id, 'firstReturnAt', now);
@@ -164,13 +179,18 @@ export function createUnlockGate(deps: {
       if (place.openedAt === null) setFriendPlaceOpened(db, place.id, now);
       reached.push(place.id);
     }
+    for (const id of step.opened) {
+      seenFromOutside.delete(id);
+      welcomed.add(id);
+    }
     for (const place of [...own, ...shared]) {
       if (
         !lock.openIDs.includes(place.id) &&
-        fix.accuracy <= tuning.fallbackAccuracy &&
-        distance(place, fix) > tuning.relockDistance
+        fix.accuracy <= tuning.usableAccuracy &&
+        distance(place, fix) > tuning.awayDistance
       ) {
         seenFromOutside.add(place.id);
+        welcomed.delete(place.id);
       }
     }
     publish();
@@ -199,6 +219,7 @@ export function createUnlockGate(deps: {
     begin() {
       running = true;
       fix = null;
+      welcomed.clear();
       lock = startTrying(clock.now());
       publish();
     },

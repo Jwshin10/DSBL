@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 
-import { CardFace } from '../CardFace';
+import { CardFace, LockedOrb } from '../CardFace';
 
 // Reanimated's own mock needs its native part. Nothing here depends on the movement.
 jest.mock('react-native-reanimated', () => {
@@ -22,7 +22,10 @@ jest.mock('react-native-reanimated', () => {
     withTiming: () => 0,
   };
 });
-jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(async () => undefined), ImpactFeedbackStyle: {} }));
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(async () => undefined), ImpactFeedbackStyle: {},
+  notificationAsync: jest.fn(async () => undefined), NotificationFeedbackType: {},
+}));
 
 const memory: OpenMemory = {
   id: 'm', placeID: 'p', kind: 'note', capturedAt: 0, timeZoneID: 'UTC', heading: null,
@@ -43,4 +46,11 @@ test('an orb says only whose it is, the first tap shows the card, the second ope
   expect(onOpen).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByLabelText(strings.look.note));
   expect(onOpen).toHaveBeenCalledTimes(1);
+});
+
+test('an orb too far away says how far to go and stays an orb', async () => {
+  await render(<LockedOrb owner="sam" togo="8 m" light={0.5} />);
+  expect(screen.getByText(strings.look.closer('8 m'))).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText(strings.look.lockedOrb('sam', '8 m')));
+  expect(screen.getByText('sam')).toBeTruthy();
 });

@@ -391,6 +391,7 @@ describe('friends’ places', () => {
     expect(back).toEqual([[PIN_ID]]);
     goTo(FAR);
     goTo(FAR);
+    goTo(FAR);
     expect(() => gate.memories(PIN_ID)).toThrow(LockedError);
   });
 

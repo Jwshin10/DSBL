@@ -20,10 +20,22 @@ import { strings } from '@/strings';
 import { Icon, radius, space, T } from '@/ui';
 import { Glow } from '@/ui/Glow';
 
-import { CARD, CardFace } from './CardFace';
+import { CARD, CardFace, LockedOrb } from './CardFace';
 import { useCardFrame } from './useCardFrame';
 
 const EDGE_GLOW = 340;
+
+export type NearPlace = {
+  id: string;
+  /** Null for the user's own. */
+  owner: string | null;
+  /** The way there, from true north. */
+  heading: number;
+  /** How much closer to get. Null once it's open but its memories haven't arrived. */
+  togo: string | null;
+  /** How brightly it glows, up to 1. */
+  light: number;
+};
 /** How fast cards catch up with the phone. Higher is snappier but shakier. */
 const FOLLOW_PER_SECOND = 14;
 
@@ -32,9 +44,11 @@ const FOLLOW_PER_SECOND = 14;
  * thread; smoothing and placement run on the UI thread, so cards never stutter.
  */
 export function CameraCards({
-  memories, revealed, paused, onReveal, onOpen,
+  memories, near, revealed, paused, onReveal, onOpen,
 }: {
   memories: OpenMemory[];
+  /** Places in sight that can't be opened yet. */
+  near: NearPlace[];
   /** Memories whose orb was tapped. */
   revealed: ReadonlySet<string>;
   /** A memory is being shown on top. */
@@ -75,12 +89,38 @@ export function CameraCards({
       vector: directionVector(layout.get(memory.id)!, frame.declination),
     }));
   }, [frame, layout, memories]);
-  const vectors = useMemo(() => cards.map((c) => c.vector), [cards]);
+  // Without the compass, the way to a place can't be shown.
+  const orbs = useMemo(
+    () =>
+      frame?.reliable
+        ? near.map((place) => ({
+            place, vector: directionVector({ heading: place.heading, tilt: 0 }, frame.declination),
+          }))
+        : [],
+    [frame, near],
+  );
+  const vectors = useMemo(() => [...cards, ...orbs].map((c) => c.vector), [cards, orbs]);
+  const message = !frame
+    ? strings.look.compassWait
+    : !frame.reliable
+      ? cards.length === 0 ? strings.look.compassNear : strings.look.compassPoor
+      : vectors.length === 0 ? strings.look.nothingClose : null;
   const focal = focalLength(height, tuning.cameraFieldOfView);
 
   return (
     <View style={styles.fill}>
       <CameraView style={StyleSheet.absoluteFill} facing="back" active={!paused} animateShutter={false} />
+      {orbs.map(({ place, vector }) => (
+        <EdgeGlow
+          key={place.id} vector={vector} light={place.light}
+          matrix={current} focal={focal} width={width} height={height}
+        />
+      ))}
+      {orbs.map(({ place, vector }) => (
+        <FloatingCard key={place.id} vector={vector} matrix={current} focal={focal} width={width} height={height}>
+          <LockedOrb owner={place.owner ?? me} togo={place.togo} light={place.light} />
+        </FloatingCard>
+      ))}
       {cards.map(({ memory, vector }) => (
         <EdgeGlow key={memory.id} vector={vector} matrix={current} focal={focal} width={width} height={height} />
       ))}
@@ -104,13 +144,13 @@ export function CameraCards({
       ))}
       <EdgeArrow side="left" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       <EdgeArrow side="right" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
-      {!frame?.reliable && (
+      {message && (
         <View
           pointerEvents="none"
           accessibilityLiveRegion="polite"
           style={[styles.compass, { bottom: insets.bottom + 90 }]}
         >
-          <T center variant="small" color="#fff">{frame ? strings.look.compassPoor : strings.look.compassWait}</T>
+          <T center variant="small" color="#fff">{message}</T>
         </View>
       )}
     </View>
@@ -119,12 +159,24 @@ export function CameraCards({
 
 type View3D = { matrix: SharedValue<Matrix | null>; focal: number; width: number; height: number };
 
+/** Moves smoothly to a new direction, as a place's changes with every step the user takes. */
+function useGlide([x, y, z]: Vector) {
+  const gx = useDerivedValue(() => withTiming(x, { duration: 900 }));
+  const gy = useDerivedValue(() => withTiming(y, { duration: 900 }));
+  const gz = useDerivedValue(() => withTiming(z, { duration: 900 }));
+  return useDerivedValue((): Vector => {
+    const length = Math.hypot(gx.get(), gy.get(), gz.get()) || 1;
+    return [gx.get() / length, gy.get() / length, gz.get() / length];
+  });
+}
+
 function FloatingCard({
   vector, matrix, focal, width, height, children,
 }: { vector: Vector; children: ReactNode } & View3D) {
+  const glide = useGlide(vector);
   const style = useAnimatedStyle(() => {
     const m = matrix.get();
-    const p = m && projectToScreen(m, vector, focal, width, height);
+    const p = m && projectToScreen(m, glide.get(), focal, width, height);
     if (!p || !p.inFront) return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }] };
     return {
       opacity: 1,
@@ -135,21 +187,24 @@ function FloatingCard({
 }
 
 /** A faint light at the edge of the screen toward a memory out of view, stronger as it gets nearer. */
-function EdgeGlow({ vector, matrix, focal, width, height }: { vector: Vector } & View3D) {
+function EdgeGlow({
+  vector, light = 1, matrix, focal, width, height,
+}: { vector: Vector; light?: number } & View3D) {
+  const glide = useGlide(vector);
   const shown = useDerivedValue(() => {
     const m = matrix.get();
     if (!m) return 0;
-    const p = projectToScreen(m, vector, focal, width, height);
+    const p = projectToScreen(m, glide.get(), focal, width, height);
     return !p.inFront || p.x < 0 || p.x > width || p.y < 0 || p.y > height ? 1 : 0;
   });
   const fade = useDerivedValue(() => withTiming(shown.get(), { duration: 250 }));
   const style = useAnimatedStyle(() => {
     const m = matrix.get();
     if (!m) return { opacity: 0 };
-    const { angle, away } = wayTo(m, vector);
+    const { angle, away } = wayTo(m, glide.get());
     const at = edgePoint(angle, { left: 0, top: 0, right: width, bottom: height });
     return {
-      opacity: fade.get() * (0.65 - 0.35 * Math.min(1, away / 180)),
+      opacity: light * fade.get() * (0.65 - 0.35 * Math.min(1, away / 180)),
       transform: [{ translateX: at.x - EDGE_GLOW / 2 }, { translateY: at.y - EDGE_GLOW / 2 }],
     };
   });

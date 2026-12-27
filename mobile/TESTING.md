@@ -23,8 +23,11 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] The eye button offers all, only mine, only friends' and none, and so does Settings. The pins and the card follow the choice, it survives a restart, and a hidden memory still opens when you arrive.
 - [ ] Standing at a place, tapping the dot opens that place.
 - [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
-- [ ] With a faked location: locked at 90 m, opens when you go there, locks at 500 m.
-- [ ] Outside: walk away from a saved place and back. It opens at about 75 m and doesn't flicker.
+- [ ] With a faked location: at 15 m the card says a memory is close and the camera shows a dim orb, it opens when you go there, and it locks at 500 m.
+- [ ] Outside, walk away from a saved place and back. From about 20 m the phone taps lightly and a dim orb shows in the right direction in the camera, brightening with every step. It opens within a few steps of the spot, not from further away, and doesn't flicker while you stand there.
+- [ ] Do that next to tall buildings and indoors too. Note how often the location isn't accurate enough to open anything.
+- [ ] "You're back" plays once per visit, not each time you step out and in.
+- [ ] The camera stays on while you walk from one place to another, and tapping a dim orb never opens it.
 - [ ] Turning Precise Location off shows the explanation and nothing opens.
 - [ ] Locking and opening work in flight mode with GPS on.
 - [ ] Putting the app in the background and returning checks the location again.
@@ -32,6 +35,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 **Map**
 - [ ] Fog lies around the edges of the map, under every button and card. The map can still be dragged and pinched there, in light and dark mode.
 - [ ] With a pin out of view, a faint glow at the edge points to it, also after turning the map. Hidden pins never glow.
+- [ ] Two dotted circles follow you, one at 7 m and one at 20 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
 
 **Look around**
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.
