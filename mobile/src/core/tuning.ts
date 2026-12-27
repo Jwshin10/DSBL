@@ -12,11 +12,11 @@ export const tuning = {
    */
   placeMergeDistance: 7,
   /** How close you must be to open a place (metres). */
-  unlockRadius: 7,
+  unlockRadius: 10,
   /** How close you must be to see that something is there, still locked (metres). */
-  viewRadius: 20,
+  viewRadius: 50,
   /** How far you must go before it locks again (metres). */
-  relockDistance: 12,
+  relockDistance: 15,
   /** Fixes in a row beyond `relockDistance` needed to lock. */
   relockFixes: 3,
   /** How far you must have been for opening it to count as coming back (metres). */

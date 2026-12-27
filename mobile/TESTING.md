@@ -23,8 +23,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] The eye button offers all, only mine, only friends' and none, and so does Settings. The pins and the card follow the choice, it survives a restart, and a hidden memory still opens when you arrive.
 - [ ] Standing at a place, tapping the dot opens that place.
 - [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
-- [ ] With a faked location: at 15 m the card says a memory is close and the camera shows a dim orb, it opens when you go there, and it locks at 500 m.
-- [ ] Outside, walk away from a saved place and back. From about 20 m the phone taps lightly and a dim orb shows in the right direction in the camera, brightening with every step. It opens within a few steps of the spot, not from further away, and doesn't flicker while you stand there.
+- [ ] With a faked location: at 30 m the card says a memory is close and the camera shows a dim orb, it opens when you go there, and it locks at 500 m.
+- [ ] Outside, walk away from a saved place and back. From about 50 m the phone taps lightly and a dim orb shows in the right direction in the camera, brightening with every step. It opens within about 10 m of the spot, not from further away, and doesn't flicker while you stand there.
 - [ ] Do that next to tall buildings and indoors too. Note how often the location isn't accurate enough to open anything.
 - [ ] "You're back" plays once per visit, not each time you step out and in.
 - [ ] The camera stays on while you walk from one place to another, and tapping a dim orb never opens it.
@@ -37,7 +37,12 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Dragging and zooming the map stays as smooth as before with the clouds moving, and the phone doesn't get warm after a few minutes on the map.
 - [ ] After opening another screen or leaving the app and coming back, the clouds carry on without a jump.
 - [ ] With a pin out of view, a faint glow at the edge points to it, also after turning the map. Hidden pins never glow.
-- [ ] Two dotted circles follow you, one at 7 m and one at 20 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
+- [ ] Two dashed rings follow you, one at 10 m and one at 50 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
+- [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot, also with the map turned.
+- [ ] Pinching and dragging over the rings and glows still moves the map.
+- [ ] A memory further than 50 m away shows no pin, only a faint glow over the area. It isn't centred on the memory, however far you zoom in. Walking within 50 m swaps it for the pin.
+- [ ] Areas with more memories glow brighter. Zoomed out, nearby glows join; zoomed in, they part again.
+- [ ] Tapping a glow opens its place, or a list if there are several, and places can still be renamed and deleted from there.
 
 **Look around**
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.
@@ -55,7 +60,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] A code arrives by email for a new and a returning address, and signs in. A wrong code says so.
 - [ ] Adding by username: the request shows on the other phone, and Accept makes both friends.
 - [ ] Nearby: with the screen open on both phones, each sees the other within about 10 seconds. Leaving it removes you within 30.
-- [ ] Saving asks who to share with, once per batch. The friend gets a pin with your name and nothing else.
+- [ ] Saving asks who to share with, once per batch. The friend gets a glow over the area, and your name when they tap it, and nothing else.
 - [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
 - [ ] Shared in flight mode, a memory arrives after reopening Linger with a connection.
 - [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.

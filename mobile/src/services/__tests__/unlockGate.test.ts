@@ -88,23 +88,23 @@ test('a memory saved where you stand opens at once, without counting as a return
   expect(f.db.first('SELECT firstReturnAt FROM place')).toMatchObject({ firstReturnAt: f.clock.at });
 });
 
-test('within 20 m a place can be seen but not opened', async () => {
+test('within 50 m a place can be seen but not opened', async () => {
   const { f, gate, save, fixAt } = await setup();
   const { placeID } = await save();
   const seen = () => gate.getSnapshot().places.map((p) => [p.near, p.open])[0];
-  fixAt(21);
+  fixAt(51);
   expect(seen()).toEqual([false, false]);
-  fixAt(19);
+  fixAt(49);
   expect(seen()).toEqual([true, false]);
   expect(() => gate.memories(placeID)).toThrow(LockedError);
   expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
-  fixAt(6);
+  fixAt(9);
   expect(seen()).toEqual([false, true]);
   // Too rough to say, and too old.
-  for (let i = 0; i < 3; i++) fixAt(15);
-  fixAt(15, 60);
+  for (let i = 0; i < 3; i++) fixAt(20);
+  fixAt(20, 60);
   expect(seen()).toEqual([false, false]);
-  fixAt(15);
+  fixAt(20);
   expect(seen()).toEqual([true, false]);
   f.clock.at += 20_000;
   gate.tick();
@@ -122,12 +122,12 @@ test('stepping out and back in is one return, going away and back is another', a
     expect(gate.getSnapshot().places[0]!.open).toBe(false);
   };
   fixAt(0);
-  leaveTo(15);
+  leaveTo(20);
   fixAt(0);
   expect(returns).toHaveLength(1);
   leaveTo(200);
   fixAt(0);
-  leaveTo(15);
+  leaveTo(20);
   fixAt(0);
   expect(returns).toHaveLength(2);
 });

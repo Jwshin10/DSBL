@@ -23,7 +23,7 @@ export const Pin = memo(
           event.stopPropagation();
           onPress(place.id);
         }}
-        zIndex={open ? 2 : selected ? 1 : 0}
+        zIndex={open ? 4 : selected ? 3 : 2}
         accessibilityLabel={strings.map.pin(
           place.name ?? strings.common.unnamedPlace,
           memoryCount,
