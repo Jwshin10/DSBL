@@ -21,22 +21,25 @@ export type Cloud = {
 };
 
 export const CLOUDS: readonly Cloud[] = [
-  { shape: 0, x: 0.1, y: 0.01, size: 1.15, turn: 4 },
-  { shape: 1, x: 0.52, y: -0.015, size: 1.1, turn: -5 },
-  { shape: 2, x: 0.93, y: 0.02, size: 1.2, turn: 8 },
-  { shape: 1, x: 0, y: 0.2, size: 0.95, turn: 84 },
-  { shape: 0, x: -0.01, y: 0.42, size: 0.95, turn: 96 },
-  { shape: 2, x: 0, y: 0.64, size: 1, turn: 80 },
-  { shape: 0, x: 0, y: 0.84, size: 1.05, turn: 60 },
-  { shape: 2, x: 1.01, y: 0.23, size: 0.95, turn: -86 },
-  { shape: 1, x: 1.01, y: 0.45, size: 1, turn: -97 },
-  { shape: 0, x: 1, y: 0.66, size: 0.95, turn: -82 },
-  { shape: 2, x: 1, y: 0.86, size: 1.05, turn: -62 },
-  { shape: 1, x: 0.2, y: 1, size: 1.2, turn: -6 },
-  { shape: 0, x: 0.75, y: 1.01, size: 1.2, turn: 5 },
+  { shape: 0, x: 0.07, y: -0.015, size: 1.15, turn: 4 },
+  { shape: 1, x: 0.52, y: -0.04, size: 1.1, turn: -5 },
+  { shape: 2, x: 0.96, y: -0.005, size: 1.2, turn: 8 },
+  { shape: 1, x: -0.035, y: 0.2, size: 0.95, turn: 84 },
+  { shape: 0, x: -0.045, y: 0.42, size: 0.95, turn: 96 },
+  { shape: 2, x: -0.035, y: 0.64, size: 1, turn: 80 },
+  { shape: 0, x: -0.035, y: 0.84, size: 1.05, turn: 60 },
+  { shape: 2, x: 1.045, y: 0.23, size: 0.95, turn: -86 },
+  { shape: 1, x: 1.045, y: 0.45, size: 1, turn: -97 },
+  { shape: 0, x: 1.035, y: 0.66, size: 0.95, turn: -82 },
+  { shape: 2, x: 1.035, y: 0.86, size: 1.05, turn: -62 },
+  { shape: 1, x: 0.2, y: 1.02, size: 1.2, turn: -6 },
+  { shape: 0, x: 0.75, y: 1.03, size: 1.2, turn: 5 },
 ];
 
 export type Drift = { x: number; y: number; scale: number; turn: number; opacity: number };
+
+/** How much of a drift toward the middle of the map is left, so clouds never push far into it. */
+const INWARD = 0.35;
 
 /**
  * Where cloud number `index` has drifted to. Every movement has its own rhythm, and none are
@@ -46,9 +49,14 @@ export function driftOf(index: number, seconds: number): Drift {
   'worklet';
   const wave = (period: number, start: number) =>
     Math.sin((seconds / (period + ((index * 1.37) % 5)) + start + index * 0.618) * 2 * Math.PI);
+  const home = CLOUDS[index]!;
+  /** `middle` is which way the middle of the map is: 1, -1, or 0 for a cloud halfway along an edge. */
+  const held = (by: number, middle: number) => (by * middle > 0 ? by * INWARD : by);
+  const side = home.x < 0.15 ? 1 : home.x > 0.85 ? -1 : 0;
+  const end = home.y < 0.1 ? 1 : home.y > 0.95 ? -1 : 0;
   return {
-    x: 34 * wave(17, 0) + 12 * wave(7.3, 0.4),
-    y: 26 * wave(21, 0.3) + 9 * wave(8.9, 0.7),
+    x: held(34 * wave(17, 0) + 12 * wave(7.3, 0.4), side),
+    y: held(26 * wave(21, 0.3) + 9 * wave(8.9, 0.7), end),
     scale: 1 + 0.13 * wave(13, 0.5),
     turn: 9 * wave(26, 0.1),
     opacity: 0.86 + 0.14 * wave(11, 0.8),
@@ -74,7 +82,7 @@ export function cloudImage(shape: number, light: Color, shade: Color, alpha: num
 /** Solid mist at the very edge, thinning out toward the middle. */
 export function edgeImage(color: Color, alpha: number): string {
   const at = (share: number) => `rgba(${color},${(alpha * share).toFixed(3)})`;
-  const edges = [['bottom', 1], ['top', 1], ['right', 1.5], ['left', 1.5]] as const;
+  const edges = [['bottom', 1], ['top', 1], ['right', 1.2], ['left', 1.2]] as const;
   return edges
     .map(([to, wide]) =>
       `linear-gradient(to ${to}, ${at(1)} 0%, ${at(0.72)} ${4 * wide}%, ${at(0.25)} ${9 * wide}%, ${at(0)} ${14 * wide}%)`)
