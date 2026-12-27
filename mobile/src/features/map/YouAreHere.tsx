@@ -25,7 +25,7 @@ export function YouAreHere({ onPress }: { onPress?: () => void }) {
     <Marker
       identifier="you"
       coordinate={{ latitude: fix.latitude, longitude: fix.longitude }}
-      zIndex={3}
+      zIndex={5}
       onPress={(event) => {
         event.stopPropagation();
         onPress?.();

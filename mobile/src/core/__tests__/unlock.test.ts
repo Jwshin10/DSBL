@@ -16,9 +16,9 @@ const step = (state: LockState, fix: Fix, now = NOW, precise = true) =>
 const opened = step(startTrying(NOW), at(0)).state;
 
 describe('unlocking', () => {
-  test('opens at 6 m but not 8 m', () => {
-    expect(step(startTrying(NOW), at(6)).opened).toEqual(['a']);
-    expect(step(startTrying(NOW), at(8)).opened).toEqual([]);
+  test('opens at 9 m but not 11 m', () => {
+    expect(step(startTrying(NOW), at(9)).opened).toEqual(['a']);
+    expect(step(startTrying(NOW), at(11)).opened).toEqual([]);
   });
 
   test('poor accuracy does not unlock, however long it tries', () => {
@@ -53,9 +53,9 @@ describe('unlocking', () => {
 });
 
 describe('locking again', () => {
-  test('no flicker between 7 m and 12 m', () => {
+  test('no flicker between 10 m and 15 m', () => {
     let state = opened;
-    for (const metres of [8, 11, 7.5, 11.9, 10]) {
+    for (const metres of [11, 14, 10.5, 14.9, 13]) {
       const r = step(state, at(metres));
       expect(r.closed).toEqual([]);
       state = r.state;
@@ -65,13 +65,13 @@ describe('locking again', () => {
 
   test('two stray fixes do not lock, three in a row do', () => {
     const twice = (state: LockState) => {
-      const first = step(state, at(13));
-      const second = step(first.state, at(13));
+      const first = step(state, at(16));
+      const second = step(first.state, at(16));
       expect([...first.closed, ...second.closed]).toEqual([]);
       return second.state;
     };
     const back = step(twice(opened), at(10));
-    expect(step(twice(back.state), at(13)).closed).toEqual(['a']);
+    expect(step(twice(back.state), at(16)).closed).toEqual(['a']);
   });
 
   test('checking the same fix twice does not count twice', () => {
@@ -91,10 +91,10 @@ test('works across the 180° meridian', () => {
 });
 
 test('dimmer with distance, but never gone while in sight', () => {
-  const lights = [0, 7, 8, 12, 16, 20].map(brightness);
+  const lights = [0, 10, 11, 20, 35, 50].map(brightness);
   expect(lights.slice(0, 2)).toEqual([1, 1]);
   for (let i = 2; i < lights.length; i++) expect(lights[i]).toBeLessThan(lights[i - 1]!);
-  expect(brightness(20)).toBeCloseTo(0.2, 6);
+  expect(brightness(50)).toBeCloseTo(0.2, 6);
 });
 
 test('a memory opens where it was made, even if it joined a place nearby', () => {

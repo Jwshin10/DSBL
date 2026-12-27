@@ -129,9 +129,9 @@ Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to
 | Name | Value | Meaning |
 | --- | --- | --- |
 | `placeMergeDistance` | 7 m | A new memory this close to an existing place joins it |
-| `unlockRadius` | 7 m | How close you must be to open a place |
-| `viewRadius` | 20 m | How close you must be to see that something is there |
-| `relockDistance` | 12 m | How far you must go before it locks again |
+| `unlockRadius` | 10 m | How close you must be to open a place |
+| `viewRadius` | 50 m | How close you must be to see that something is there |
+| `relockDistance` | 15 m | How far you must go before it locks again |
 | `awayDistance` | 110 m | How far you must have been for opening it to count as coming back |
 | `goodAccuracy` | 10 m | GPS accuracy needed to unlock right away |
 | `fallbackAccuracy` | 25 m | Accuracy accepted after 15 seconds of trying |
@@ -141,7 +141,7 @@ Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to
 | `placeNotifyCooldown` | 30 days | Minimum time between arrival notifications for one place |
 | `dailyNotifyLimit` | 2 | Most arrival notifications per day, all places |
 
-Finding the spot is part of the experience, so a place opens only within a few steps. The cost: phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error, so sometimes nothing opens in the right place. The orbs seen from 20 m help people search. Raise `unlockRadius` first if that happens too often.
+Finding the spot is part of the experience, so a place opens only within a few steps. The cost: phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error, so sometimes nothing opens in the right place. The orbs seen from 50 m help people search. Raise `unlockRadius` first if that happens too often.
 
 ## 5. Data model
 
@@ -200,13 +200,13 @@ A place unlocks when all of these are true:
 1. The app has **precise** location. If the permission reports `reduced` accuracy, explain why it matters and link to iOS Settings to turn on Precise Location.
 2. The latest location fix is less than 15 seconds old.
 3. Its accuracy is 10 m or better, or 25 m or better after 15 seconds of trying.
-4. The distance to the place is 7 m or less.
+4. The distance to the place is 10 m or less.
 
-An open place locks again after three fixes in a row beyond 12 m. The gap between 7 m and 12 m stops it flickering when GPS drifts. Going to the background ends the open state; coming back checks location again.
+An open place locks again after three fixes in a row beyond 15 m. The gap between 10 m and 15 m stops it flickering when GPS drifts. Going to the background ends the open state; coming back checks location again.
 
 If several places are in range, all of them open, nearest first.
 
-From 7 m to 20 m a place stays locked but can be seen: Look around shows one orb in its direction, with its owner's name and how much closer to get. It dims with distance and can't be opened. This needs a fix accurate to 25 m.
+From 10 m to 50 m a place stays locked but can be seen: Look around shows one orb in its direction, with its owner's name and how much closer to get. It dims with distance and can't be opened. This needs a fix accurate to 25 m.
 
 ### Enforcing it
 
@@ -218,7 +218,7 @@ This lock is part of the experience, not security. The originals are still in th
 
 ### What a locked place shows
 
-A pin on the map with the place name, how many memories are there and how far away it is. Within 20 m, also an orb in the camera. No date, thumbnail, type or note.
+Within 50 m, a pin on the map with the place name, how many memories are there and how far away it is, and an orb in the camera. Further away there is no pin, only a faint glow over an area of about 150 m that the place is somewhere in, brighter the more memories the area holds. The glow is placed from the area, never from the place. Tapping it lists the places by name, so they can still be renamed or deleted. No date, thumbnail, type or note.
 
 ### Edits and deletion
 
@@ -302,7 +302,7 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 
 ## 8. Seeing a memory
 
-This is the heart of the app. When a place is open or within 20 m, the main button becomes **Look around**.
+This is the heart of the app. When a place is open or within 50 m, the main button becomes **Look around**.
 
 1. The camera opens full screen.
 2. Memories float over the view, roughly at eye level, each as a glowing yellow orb with its owner's name. Tapping an orb turns it into the memory's card for the rest of the visit.
@@ -374,7 +374,7 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dotted, see-through circles around the user show how near a place must be to open and to be seen. A Friends button shows waiting requests |
+| **Map** (home) | Pins for places within 50 m, open ones glowing, and faint glows over the areas where others are. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which places show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dashed, see-through rings around the user show how near a place must be to open and to be seen. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
@@ -428,7 +428,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
 - **Nearby** works only while both people have it open. It shows usernames, never distances or positions, and the server forgets a position after 30 seconds.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
-- A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
+- A friend sees the place on their map, as roughly as their own, with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
 - A friend can remove a place from their map or report a memory.
 - Arrival alerts cover only the user's own places.
@@ -473,8 +473,8 @@ Both meet at one function, `saveMemory`, which stores a memory and places it. Ag
 
 **Automated, in `core/`:**
 
-- Unlock at 6 m but not 8 m; poor accuracy doesn't unlock; an old fix doesn't unlock
-- No flicker while moving between 7 m and 12 m; two stray fixes don't relock
+- Unlock at 9 m but not 11 m; poor accuracy doesn't unlock; an old fix doesn't unlock
+- No flicker while moving between 10 m and 15 m; two stray fixes don't relock
 - Distance is right across the 180° meridian and near the poles
 - A memory 6 m from a place joins it; one 8 m away creates a new place; the nearest place wins
 - Grouping handles time gaps, movement, missing locations and an empty library
