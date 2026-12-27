@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262638"/><stop offset="1" stop-color="#111119"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1E1D33"/><stop offset="1" stop-color="#17172A"/></linearGradient>
 <filter id="b" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="70"/></filter>
 <filter id="h" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="30"/></filter>
 <filter id="s" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="20"/></filter>
@@ -12,7 +12,7 @@
 <clipPath id="o"><circle cx="512" cy="450" r="186"/></clipPath>
 <radialGradient id="orb" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#FFF7DF"/><stop offset="1" stop-color="#F7DF9C"/></radialGradient>
 </defs>
-<rect width="1024" height="1024" fill="url(#bg)"/>
+<rect width="1024" height="1024" fill="url(#bg)"/><defs><filter id="w" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="120"/></filter></defs><circle cx="120" cy="140" r="280" fill="#5A3348" filter="url(#w)"/><circle cx="920" cy="180" r="260" fill="#25485A" filter="url(#w)"/><circle cx="900" cy="920" r="280" fill="#46305F" filter="url(#w)"/><circle cx="100" cy="920" r="280" fill="#28503F" filter="url(#w)"/>
 <path d="M512 872 C436 872 400 818 346 760 C272 682 196 592 196 450 A316 308 0 0 1 828 450 C828 592 752 682 678 760 C624 818 588 872 512 872 Z" fill="#7A74C8" opacity=".5" filter="url(#g)"/>
 <path d="M512 872 C436 872 400 818 346 760 C272 682 196 592 196 450 A316 308 0 0 1 828 450 C828 592 752 682 678 760 C624 818 588 872 512 872 Z" fill="#1C1940" opacity="0.27" filter="url(#h)" transform="translate(0 30)"/>
 <g filter="url(#m)"><g clip-path="url(#p)"><rect width="1024" height="1024" fill="#B79ADB"/>
