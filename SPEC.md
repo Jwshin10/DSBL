@@ -1,0 +1,489 @@
+# DSBL: build spec
+
+DSBL is a working name. This file is the source of truth for the app. Where it says "decided", build it that way. Where it says "check", confirm against the current Expo documentation, or on a real iPhone, before relying on it.
+
+## 1. The app in short
+
+A private iPhone app that ties your own photos, videos and notes to the places where they happened. A memory stays locked until you are physically back at that place. Then you hold up your camera and see it there.
+
+It fills itself from your photo library: the app finds photos you've taken, reads the time and location already stored in them, and asks which ones you want to keep as memories.
+
+### Rules that must always hold
+
+1. **Private.** You only ever see your own memories. There are no accounts, feeds, sharing or followers, and no server.
+2. **Location is the only lock.** Time and weather never affect whether a memory opens. The date is shown once it's open.
+3. **No way around the lock.** No preview, search, scrolling or payment reveals a locked memory.
+4. **Nothing is saved without asking.** The app suggests; the user chooses.
+5. **The photo library is safe.** The app never edits or deletes anything in Photos.
+
+### Not in version 1
+
+Android, iPad layouts, a web version, accounts, sharing, AI captions, editing tools, payments, analytics, iCloud sync (see section 12).
+
+## 2. Platform
+
+The app is built by two people, one on Windows and one on a Mac. Everything here must be workable from both.
+
+| Choice | Decision |
+| --- | --- |
+| App type | iPhone app in TypeScript with Expo and React Native |
+| Expo version | SDK 58, unless Expo Go in the App Store supports only a newer one (see section 3) |
+| Navigation | `expo-router` |
+| Data | `expo-sqlite` for records, `expo-file-system` for photos and videos |
+| Photo library | `expo-media-library`, plus `expo-image-picker` for manual adding |
+| Location | `expo-location` |
+| Map | `react-native-maps`, using Apple Maps |
+| Camera view | `expo-camera` with `expo-sensors` (`DeviceMotion`) and compass heading |
+| Media | `expo-image`, `expo-video`, `expo-image-manipulator` |
+| Notifications | `expo-notifications`, local only |
+| Background work | `expo-task-manager`, `expo-background-task` |
+| Animation | `react-native-reanimated`, `expo-haptics` |
+| Tests | Jest with `jest-expo` |
+
+Install packages with `npx expo install <name>` so their versions match the SDK. Don't add other packages with native code without asking: they stop the app from opening in Expo Go, which the Windows developer relies on. That is also why the map isn't `expo-maps` and location isn't `expo-location/next`, neither of which is listed as working in Expo Go.
+
+A website can't scan the photo library or notice arrivals in the background, so the Next.js starter in this repo can't be the app.
+
+### Repo layout
+
+```
+SPEC.md
+src/, package.json, ...      existing Next.js starter, left alone
+mobile/                      the app
+  app.config.ts              name, bundle ID, permission text, plugins
+  eas.json                   cloud build profiles
+  src/
+    app/                     screens and routes only
+    features/                onboarding, suggestions, map, reveal, capture, settings
+    services/                photos, location, geofencing, notifications, media files
+    db/                      schema, migrations, queries
+    core/                    pure logic with its tests
+```
+
+- `mobile/` has its own `package.json` and lockfile. Run its commands from inside that folder.
+- `src/core/` holds the logic that can be wrong in quiet ways: distance, place matching, unlocking, grouping, geofence selection, card direction and notification limits. It imports nothing from React Native or Expo and takes the time as an argument, so its tests run on any computer.
+- The root `tsconfig.json` and ESLint config currently cover every folder. Exclude `mobile/` from both, or the website's checks will fail on app code.
+- The root `AGENTS.md` is about Next.js. Give `mobile/` its own `AGENTS.md` pointing to this spec and saying the Next.js notes don't apply there.
+- The website may later host the privacy policy and support pages the App Store requires.
+
+## 3. Working on it together
+
+### What each computer can do
+
+| | Windows | Mac |
+| --- | --- | --- |
+| Write code, run tests | Yes | Yes |
+| Run on an iPhone with Expo Go | Yes | Yes |
+| iPhone simulator | No | Yes, with Xcode |
+| Full build on your own iPhone | Expo cloud build, needs the paid Apple Developer Program | Xcode with a free Apple ID, reinstall every 7 days |
+
+Each person needs an iPhone. The simulator can't stand in for real photos, GPS, the compass or the camera.
+
+### Setup on both computers
+
+1. Install Git, Node 22 and Claude Code, and clone this repo.
+2. Create a free Expo account and install **Expo Go** from the App Store.
+3. In `mobile/`, run `npm install`, then `npx expo login`, then `npx expo start`.
+4. Sign in to Expo Go with the **same Expo account** used on that computer. On an iPhone, the project won't open otherwise.
+5. Open the project from Expo Go. The phone and computer should be on the same Wi-Fi.
+
+On the Mac, also install Xcode. `npx expo run:ios --device` then builds the full app onto a connected iPhone.
+
+**Check the Expo version first.** Expo Go on an iPhone runs only one SDK version. Before creating the project, look up which one the App Store version supports and create the project with it, for example `npx create-expo-app@latest mobile --template default@sdk-58`. Upgrade together, in a pull request of its own.
+
+### What works in Expo Go
+
+| Works | Needs a full build |
+| --- | --- |
+| Photo library, map, location while open, camera view, capture, saving | Arrival alerts with the app closed |
+| All of `core/` and its tests | The app's own name, icon and permission messages |
+
+So milestones 1 to 4 can be done by both people without paying for anything. When a screen depends on something missing from Expo Go, show a short "needs a full build" message there instead of crashing.
+
+### Testing out in the world
+
+- Away from home Wi-Fi, run `npx expo start --tunnel` and leave the computer on. A full build that doesn't depend on the computer is better for long walks.
+- Build a **developer screen**, hidden in released versions, that can fake the current location and its accuracy and shows live distance to each place. Without it, the Windows developer would have to go outside to test every change.
+
+### Full builds
+
+- **Free, on the Mac:** use a bundle ID of its own, such as one ending in `.dev`, because two Apple accounts can't share one. Set `enableRemoteNotifications: false` for `expo-notifications`: free accounts can't sign apps that use remote push, and this app needs only local notifications.
+- **Cloud, from either computer:** `eas build --platform ios --profile development`. This needs one paid Apple Developer membership ($99 a year), and both phones can be registered under it. Expo's free plan has a monthly limit on iOS builds, so make one only when native settings or packages change.
+- TestFlight and the App Store need the same membership.
+
+### Sharing the code
+
+- Never work directly on `main`. One branch and one pull request per piece of work, reviewed by the other person.
+- Pull `main` before starting and merge often, at least every couple of days.
+- Agree before changing shared things: `db/` schema, `core/` types, `app.config.ts` and packages. Make those changes in small pull requests of their own.
+- Database changes are always a new numbered migration. Never edit one that has been merged.
+- Add a CI job for `mobile/` that runs type checking, lint and tests. It needs no Mac.
+- Commit an `.editorconfig` and `.gitattributes` with `* text=auto eol=lf`, so Windows and Mac line endings don't create false changes.
+- Never commit Apple credentials, Expo tokens or `.env` files.
+
+## 4. Constants
+
+Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to adjust after walking around with the app.
+
+| Name | Value | Meaning |
+| --- | --- | --- |
+| `placeMergeDistance` | 40 m | A new memory this close to an existing place joins it |
+| `unlockRadius` | 75 m | How close you must be to open a place |
+| `relockDistance` | 110 m | How far you must go before it locks again |
+| `goodAccuracy` | 50 m | GPS accuracy needed to unlock right away |
+| `fallbackAccuracy` | 100 m | Accuracy accepted after 15 seconds of trying |
+| `arrivalRadius` | 150 m | Background geofence size |
+| `momentGap` | 2 hours | A longer gap between photos starts a new moment |
+| `momentDistance` | 150 m | A bigger move between photos starts a new moment |
+| `placeNotifyCooldown` | 30 days | Minimum time between arrival notifications for one place |
+| `dailyNotifyLimit` | 2 | Most arrival notifications per day, all places |
+
+Why 75 m and not "the exact spot": phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error. A tighter radius would leave people standing in the right place with nothing opening.
+
+## 5. Data model
+
+Stored in SQLite. Turn on foreign keys. Store times as UTC milliseconds and IDs as UUIDs made in the app.
+
+**Place**: a spot with one or more memories.
+
+- `id`, `latitude`, `longitude` (fixed when the place is created)
+- `name` (from reverse geocoding, editable)
+- `createdAt`, `firstReturnAt`, `lastOpenedAt`, `lastNotifiedAt`, `lastExitAt`
+
+**Memory**: one photo, video or note.
+
+- `id`, `kind` (`photo`, `video`, `note`)
+- `capturedAt`, `timeZoneID` (time zone at the place if known, otherwise the phone's)
+- `latitude`, `longitude`, `horizontalAccuracy` (optional)
+- `locationSource` (`photoMetadata`, `currentLocation`, `userPicked`)
+- `heading` (optional compass direction the camera faced, degrees from true north)
+- `note` (optional text)
+- `mediaFilename`, `thumbnailFilename` (optional)
+- `sourceAssetID` (optional ID of the photo in the library)
+- `savedAt`
+- `placeID`
+
+**AssetDecision**: tracks each photo the scan found, so the app never asks twice and "Not now" isn't lost.
+
+- `assetID`, `decision` (`pending`, `saved`, `skipped`), `decidedAt`
+- `capturedAt`, `latitude`, `longitude` (optional, used to group pending photos)
+
+**IgnoredArea**: a place the user doesn't want suggestions from, such as home.
+
+- `id`, `name`, `latitude`, `longitude`, `radius` (default 150 m)
+
+**Setting**: `key` and `value`, including the time of the last successful photo scan and the monitored geofences.
+
+### Media files
+
+- **Copy, don't link.** Saving a memory copies the photo or video into the app's document folder. If the original is later deleted from Photos, the memory survives.
+- Store only filenames in the database. The full folder path can change when the app is updated.
+- Photos: JPEG at high quality, longest side up to 2560 px, never enlarged. Videos: copied as they are, because Expo has no built-in video compression. Live Photos are saved as stills.
+- Write the file first, then the record. On launch, delete files with no record.
+- If the original is only in iCloud, asking for its file downloads it, which can take a while. Show that it is working and let the user carry on without it. Discard the result if they do.
+- If a batch needs more than 500 MB, show the size and ask before continuing.
+- Leave these files in device backups, since there is no sync in version 1.
+
+## 6. The lock
+
+### Unlocking
+
+A place unlocks when all of these are true:
+
+1. The app has **precise** location. If the permission reports `reduced` accuracy, explain why it matters and link to iOS Settings to turn on Precise Location.
+2. The latest location fix is less than 15 seconds old.
+3. Its accuracy is 50 m or better, or 100 m or better after 15 seconds of trying.
+4. The distance to the place is 75 m or less.
+
+An open place locks again after two fixes in a row beyond 110 m. The gap between 75 m and 110 m stops it flickering when GPS drifts. Going to the background ends the open state; coming back checks location again.
+
+If several places are in range, all of them open, nearest first.
+
+### Enforcing it
+
+- One module, `unlockGate`, decides whether a place is open. It is the only code that hands out media, thumbnails, notes or dates to the interface. Screens never query memories directly.
+- Screens for locked places receive a `LockedPlace` object containing only `id`, name, coordinate and memory count. Content can't leak by accident because the screen never has it.
+- Logs, notifications and accessibility labels must not describe locked content.
+
+This lock is part of the experience, not security. The originals are still in the user's Photos app, and the app shouldn't claim otherwise.
+
+### What a locked place shows
+
+A pin on the map with the place name, how many memories are there and how far away it is. No date, thumbnail, type or note.
+
+### Edits and deletion
+
+- A memory can be edited, moved or deleted while its place is open.
+- For 24 hours after saving, its location can also be corrected from anywhere, in case the pin was wrong. This screen doesn't show the content.
+- A locked place can be deleted from the map, with a confirmation stating how many memories will be removed. It is never previewed.
+- Deleting a memory removes the app's copy only. Say so in the confirmation.
+- A place with no memories left is removed.
+
+## 7. Suggestions from Photos
+
+### What iOS allows
+
+Apps are not woken up when a photo is taken. So the app looks for new photos **when it is opened**, plus an occasional background check that iOS may or may not run. Don't promise instant prompts anywhere in the interface.
+
+### Permission
+
+| Access | Behaviour |
+| --- | --- |
+| Full | Scan for new photos and make suggestions |
+| Limited | Suggest only from the photos the user shared, with a button to share more |
+| Denied | No suggestions. "Add from Photos" still works through the system picker, which needs no permission |
+
+### First scan
+
+After permission is granted, ask how far back to look: **only new photos from now on**, **the last 30 days**, **the last year**, or **everything**. Default to 30 days. Scan in batches off the main thread and show results as they arrive.
+
+### Later scans
+
+Each time the app opens or returns to the foreground, ask the library for photos **modified** since the last successful scan, minus one day of overlap. Skip any that are already recorded, and any taken before the look-back date the user chose. Store new finds as `pending`, then save the new scan time. Suggestions are built from pending photos, so a moment left for later is still there next time. Drop pending photos that have since been deleted from the library.
+
+While the app is open, also listen for library changes and scan again shortly after one.
+
+### What to leave out
+
+- Screenshots, hidden photos, and anything not in the user's own library (shared albums, synced items). Check which of these `expo-media-library` already leaves out
+- Photos already saved or skipped
+- Photos taken inside an ignored area
+- Screen recordings
+- Extra shots in a burst; use the one iOS picked
+
+### Grouping into moments
+
+Sort photos by time. Start a new moment when the gap is over 2 hours or the distance from the moment's first located photo is over 150 m. Photos without a location join a moment by time alone, but are marked as needing a location.
+
+### The suggestion screen
+
+One card per moment, newest first: place name, date and time, and a grid of its photos and videos.
+
+- Nothing is preselected. Tap to choose, or "Select all".
+- **Save** stores the chosen items and marks the rest of that moment as skipped.
+- **Skip** marks the whole moment as skipped, with an undo for a few seconds.
+- **Not now** leaves the moment for later.
+- **Don't suggest from here** creates an ignored area. Offer it after the user skips two moments at the same place.
+- An optional note can be added before saving.
+
+Skipped photos can still be added through "Add from Photos".
+
+After saving, a short animation shows the memories being sealed at the place. If the user is standing there now, the place stays open until they leave.
+
+### When the location is missing
+
+Ask **"Where was this?"** with these choices:
+
+1. **A suggestion**, if another photo taken within 2 hours has a location: "You were at Riverside Park 20 minutes earlier. Was it here?" It must be confirmed, never applied silently.
+2. **I'm here now**, using the current location.
+3. **Search** for a place or address.
+4. **Drop a pin** on the map.
+5. **Skip this one.**
+
+One answer can be applied to every photo in the moment that lacks a location. A photo can't become a memory without a location.
+
+If the date is missing or clearly wrong (in the future, or before 1990), ask for that too. The user can also correct the date before saving.
+
+### Reading metadata
+
+- Use `Query` from `expo-media-library`, in pages. `exeForMetadata()` returns times and types in one call but not locations; read those with `getLocation()` after filtering, a few at a time. If that is too slow on a big library, `getAssetsAsync` from `expo-media-library/legacy` returns locations in bulk on iPhone.
+- Ignore invalid coordinates and exactly 0,0.
+- Direction: only when saving a photo, read `GPSImgDirection` and `GPSImgDirectionRef` from its EXIF data. Doing this during a scan could download every photo from iCloud. Use the direction only if it refers to true north. Check the exact key names on a real photo. Videos usually have no direction, and that's fine.
+- For items from the system picker, request EXIF data and read time and location from it. Treat either as missing if it isn't there, which will be common for videos.
+
+## 8. Seeing a memory
+
+This is the heart of the app. When a place is open, the main button becomes **Look around**.
+
+1. The camera opens full screen.
+2. Memories float as cards over the view, roughly at eye level.
+3. A memory with a saved direction appears that way, so you face the same view as when you took it. Others are spread in an arc in front of you.
+4. Small arrows at the screen edge point toward cards out of view.
+5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
+6. Show at most 8 cards at once, with a control for the next set.
+
+**Details**
+
+- This is the live camera with cards drawn over it, not Apple's ARKit. Cards are placed by direction only, so they turn with the phone but don't stay fixed as you walk. That suits the idea: GPS isn't accurate enough to pin a card to a doorstep, and a card that's 20 m off feels broken.
+- Work out where the camera points from `DeviceMotion` rotation, which on iPhone is measured from magnetic north. Correct it to true north using the difference between `trueHeading` and `magHeading` from `watchHeadingAsync`. Don't use compass heading alone: it becomes unreliable when the phone is held upright, which is exactly how it's held here.
+- Put that maths in `core/` as a plain function from rotation to direction and tilt, and from there to a screen position. Test it with recorded readings. Check on a phone facing north, east, south and west, tilted up and down, and across the 359° to 0° change.
+- Smooth the movement, and animate it off the JavaScript thread with Reanimated so cards don't stutter.
+- If the compass reports poor accuracy, use the arc for everything.
+- Show thumbnails on cards and load full media only when tapped. Play one video at a time.
+- Stop the camera and sensors when the view closes, the app leaves the foreground, or the place locks. If the user is watching a memory when it locks, let them finish it.
+- **Without the camera:** if permission is denied, sensors are unavailable, or the user prefers it, show the open memories as a simple full-screen gallery. VoiceOver users get this by default.
+
+True AR, where cards stay fixed as you walk around them, could come later. It needs a package that doesn't run in Expo Go.
+
+## 9. Making a memory on the spot
+
+The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
+
+- New captures use the current time, location and camera direction.
+- Videos can be up to 3 minutes.
+- Photos and videos made in the app are also saved to the Photos library by default, so they aren't lost if the app is deleted. This can be turned off. Ask for write-only access if full access wasn't granted, and record the new asset as `saved` so it's never suggested back. For photos, include the location in the EXIF data. Videos saved this way may have no location in Photos.
+- If no accurate location is available, use the "Where was this?" screen.
+
+## 10. Arriving at a place
+
+If the user allows it, the phone notices when they return to a memory, even with the app closed.
+
+- **Text:** "You left something here." with the place name. Never include the photo, date or note. Tapping it opens the app, which checks precise location before unlocking.
+- **Background access:** this needs "Always" location permission. Without it the app works fully, just without arrival notifications.
+
+### Working within the 20-geofence limit
+
+iOS allows about 20 monitored areas per app. With 20 places or fewer, monitor them all. With more:
+
+1. Monitor the 19 nearest places, each with a 150 m radius.
+2. Use the last slot for a circle around the user. Its radius is the distance to the nearest *unmonitored* place, minus 150 m, but at least 200 m and at most 50 km.
+3. When the user leaves that circle, choose again.
+
+Also choose again when places are added or removed and when the app opens.
+
+**Details**
+
+- Use `startGeofencingAsync` with a task defined through `TaskManager.defineTask` at the top level of a file loaded at startup, not inside a component. iOS can start the app in the background just to run it.
+- Each call replaces the full list of monitored areas, so always pass all of them.
+- iOS reports the current state of every area when monitoring starts. Don't treat "already inside" as an arrival.
+- The task must work with no screen open: read the database, apply the rules below, send a local notification and finish quickly.
+- This doesn't work in Expo Go. Test it in a full build with the app closed.
+
+### When to notify
+
+Send only if **all** are true:
+
+- The user has left this place since the memory was saved, and has been away at least 12 hours.
+- This place hasn't notified in the last 30 days.
+- Fewer than 2 arrival notifications have been sent today.
+- The place isn't inside an ignored area.
+
+Without these limits, a memory saved at home would notify every evening.
+
+## 11. Screens
+
+| Screen | Contents |
+| --- | --- |
+| **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
+| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open |
+| **Suggestions** | Moments waiting for an answer, with a badge showing the count |
+| **Look around** | The camera view, or the gallery |
+| **Capture** | Photo, video or note |
+| **Settings** | Permissions and their status, notifications, ignored areas, save captures to Photos, storage used, delete everything |
+| **Developer** | Fake location and live distances. Development only |
+
+There is no search and no list of memories, by design.
+
+### Asking for permission
+
+Ask only at the moment it's needed, after one sentence explaining why:
+
+| Permission | When |
+| --- | --- |
+| Photos | During onboarding |
+| Location while using | First time the map opens |
+| Precise location | When trying to unlock with approximate location |
+| Camera | First "Look around" or capture |
+| Microphone | First video |
+| Notifications, then Always location | After the first memory is saved, as an optional "Tell me when I'm back" |
+
+Every permission can be refused without a dead end. Show what still works and a link to iOS Settings.
+
+### States to design
+
+- No memories yet
+- No photos to suggest
+- Finding your location
+- Location too inaccurate: "Try moving outside"
+- Close but not there: show the distance remaining
+- Offline: locking, unlocking and viewing must all work without internet. Place names and map tiles may be missing; fill in names later
+- Phone storage full while saving: nothing half-saved, clear message
+
+### Look and feel
+
+Quiet and personal. Dark-friendly, large imagery, little text, no streaks or scores. Opening a place is the one moment that gets a real animation and a haptic. Support light and dark mode, Dynamic Type, VoiceOver and Reduce Motion. Use system fonts. Keep all text in one strings file.
+
+## 12. Privacy
+
+- Memories stay on the phone. The app has no backend, analytics or crash reporting service. Expo is used to build the app and never receives memories.
+- The exception to disclose: Apple Maps receives coordinates and search text to draw maps and look up names. iOS device backups may also include the app's files.
+- Set plain-language permission reasons through the package plugins in `app.config.ts`: photo library access, saving to the library, location while in use, location always, camera, microphone and motion.
+- Declare the "required reason" APIs the app and its packages use under `ios.privacyManifests` in `app.config.ts`.
+- **Delete everything** removes all records, files, geofences and pending notifications, and never touches Photos.
+
+### Later: iCloud sync
+
+Version 1 keeps memories on one phone, recovered only through a device backup. The natural next step is syncing through the user's own private iCloud database, which still needs no server but does need the paid Apple membership and native code. Don't build it now.
+
+## 13. Build order
+
+Each milestone ends with a working app, passing tests and merged pull requests. Milestones 2 and 3 are built at the same time by different people.
+
+**1. Foundation, together.** Create `mobile/`, the folder layout, CI, database and first migration, media file storage, the shared types, the developer screen, and `core/` with distance, place matching and unlocking. One person drives and the other reviews.
+*Done when:* the same code opens in Expo Go on both people's iPhones, and tests pass on Windows, on the Mac and in CI.
+
+**2. Map and lock (person A).** Location permission, live location, map pins, `unlockGate`, photo and note capture, simple gallery.
+*Done when:* a memory made at one faked location is locked at another and opens on return.
+
+**3. Photo suggestions (person B).** Permission, scanning, grouping, suggestion cards, saving, skipping, "Where was this?", ignored areas, "Add from Photos".
+*Done when:* a photo with a location can be saved in a few taps, one without a location asks for it, and nothing is ever suggested twice.
+
+Both meet at one function, `saveMemory`, which stores a memory and places it. Agree its inputs in milestone 1, so neither person waits for the other.
+
+**4. Look around (person A).** The camera view, card placement, video capture and playback, fallbacks.
+*Done when:* on a real iPhone, a photo with a saved direction appears that way, and the feature still works with the camera denied.
+
+**5. Arrival alerts (whoever has the Mac).** Geofence selection, notification rules, background task. The Mac can make the full build for free. The other person can start on milestone 6.
+*Done when:* in a full build with the app closed, returning to a place notifies once and doesn't repeat.
+
+**6. Polish, together.** Onboarding, empty and error states, accessibility, settings, app icon, privacy details.
+*Done when:* every state in section 11 has been seen on screen and the app is usable with VoiceOver and the largest text size.
+
+## 14. Tests that matter
+
+**Automated, in `core/`:**
+
+- Unlock at 74 m but not 76 m; poor accuracy doesn't unlock; an old fix doesn't unlock
+- No flicker while moving between 75 m and 110 m; one stray fix doesn't relock
+- Distance is right across the 180° meridian and near the poles
+- A memory 39 m from a place joins it; one 41 m away creates a new place; the nearest place wins
+- Grouping handles time gaps, movement, missing locations and an empty library
+- Geofence selection with 0, 20, 21 and 500 places
+- Card direction for each compass point, tilted up and down, and across 359° to 0°
+- Every notification rule, including a daylight saving change
+
+**Automated, elsewhere:**
+
+- `LockedPlace` contains no content fields
+- A failed or cancelled save leaves no record or file behind
+- Rescanning never suggests an answered photo
+- Migrations run on an empty database and on one from the previous version
+
+**By hand on a real iPhone:**
+
+- Save a memory, walk away until it locks, walk back until it opens
+- The same indoors, and between tall buildings
+- An iCloud-only photo on a slow connection
+- Full, limited and denied Photos access
+- Arrival with the app closed, after swiping it away, and after restarting the phone (full build)
+- A library with more than 10,000 photos stays responsive
+
+## 15. Instructions for Claude Code
+
+- Read this whole file first. Ask which person you're working with, which computer they're on and which milestone they own. Plan only that milestone and wait for approval.
+- Work in `mobile/`. Touch the Next.js files only for the `mobile/` exclusions in section 2.
+- Check the documentation for the project's exact Expo version, and the installed package's types, before using an API. Don't rely on memory for names: `expo-media-library` in particular has a new API and a legacy one.
+- Use strict TypeScript. Give commands that work in both PowerShell and the Mac terminal, and don't add shell scripts that only run on one.
+- Don't commit the generated `ios/` folder. Native settings belong in `app.config.ts`.
+- Put photos, location and time behind small interfaces so tests and the developer screen can fake them.
+- Run type checking, lint and tests before calling work done. If something needs a real iPhone or a full build, say it's untested and give the steps to try.
+- Work on a branch. Don't change another person's milestone without saying so.
+- Don't add features, packages with native code or a backend that this file doesn't ask for. If something here turns out to be impossible, stop and explain the options.
+
+**Starting prompt, for milestone 1:**
+
+> Read SPEC.md in full. Then make a plan for milestone 1 only, list anything unclear or that conflicts with the current Expo documentation, and wait for my go-ahead before writing code.
+
+**Starting prompt, after milestone 1:**
+
+> Read SPEC.md in full. I'm person [A or B], on [Windows or Mac], working on milestone [number]. Look at what's already built, make a plan for that milestone only, and wait for my go-ahead before writing code.
