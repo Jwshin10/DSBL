@@ -82,6 +82,10 @@ export const strings = {
     returnTitle: 'You’re back',
     you: 'You are here',
     showMe: 'Show where I am',
+    hidePins: 'Hide memories on the map',
+    showPins: 'Show memories on the map',
+    hiddenTitle: 'Your memories are hidden',
+    hiddenBody: 'They still open when you’re back. Tap the eye to show them on the map.',
     pin: (name: string, count: number, open: boolean, distance: string | null) =>
       [name, open ? 'open' : 'locked', plural(count, 'memory', 'memories'), distance && `${distance} away`]
         .filter(Boolean)
@@ -268,6 +272,8 @@ export const strings = {
     arrivalsBody: 'At most two a day, and once a month for each place.',
     memories: 'Memories',
     saveCaptures: 'Save captures to Photos',
+    showPins: 'Show memories on the map',
+    showPinsBody: 'When off, the map doesn’t give away where they are. They still open when you’re back.',
     preferGallery: 'Always use the gallery',
     preferGalleryBody: 'Skip the camera view when a place is open.',
     lookBack: 'Suggest photos from',

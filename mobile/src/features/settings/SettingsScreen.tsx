@@ -26,6 +26,7 @@ export function SettingsScreen() {
   const { places } = useGate();
   const alerts = useData(() => settings.get('arrivalAlerts'));
   const saveCaptures = useData(() => settings.get('saveCapturesToPhotos'));
+  const showPins = useData(() => settings.get('showPins'));
   const preferGallery = useData(() => settings.get('preferGallery'));
   const lookBackFrom = useData(() => settings.get('lookBackFrom'));
   const areas = useData(ignored.all);
@@ -83,6 +84,7 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.memories}>
+        <Toggle label={s.showPins} body={s.showPinsBody} value={showPins} onChange={(v) => settings.set('showPins', v)} />
         <Toggle label={s.saveCaptures} value={saveCaptures} onChange={(v) => settings.set('saveCapturesToPhotos', v)} />
         <Toggle label={s.preferGallery} body={s.preferGalleryBody} value={preferGallery} onChange={(v) => settings.set('preferGallery', v)} />
         <Row

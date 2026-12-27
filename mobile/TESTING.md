@@ -18,6 +18,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Location and lock**
 - [ ] A blue dot shows where you are, above the pins, and follows you as you walk. The arrow button moves the map to it.
+- [ ] The eye button hides and shows every pin, and Settings has the same switch. Hidden, the card names no place, the choice survives a restart, and a memory still opens when you arrive.
 - [ ] Standing at a place, tapping the dot opens that place.
 - [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
 - [ ] With a faked location: locked at 90 m, opens when you go there, locks at 500 m.

@@ -32,15 +32,16 @@ export function MapScreen() {
   const { places, fix } = useGate();
   const phoneMarker = usePhoneMarker();
   const moments = useMoments();
+  const showPins = useData(() => settings.get('showPins'));
   const map = useRef<MapView>(null);
   const centred = useRef(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [returnedTo, setReturnedTo] = useState<string | null>(null);
 
-  // Start where the memories are, then move to the user once.
+  // Start where the memories are, unless that is hidden, then move to the user once.
   const [initialRegion] = useState<Region | undefined>(() => {
-    const first = gate.getSnapshot().places[0];
+    const first = settings.get('showPins') ? gate.getSnapshot().places[0] : undefined;
     return first && { ...first.coordinate, ...CLOSE_UP };
   });
   useEffect(() => {
@@ -77,7 +78,8 @@ export function MapScreen() {
   // The marker can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
   const here = places[0];
   const selectHere = () => {
-    if (here && here.distance !== null && here.distance <= tuning.unlockRadius) select(here.id);
+    if (!here || here.distance === null || here.distance > tuning.unlockRadius) return;
+    if (showPins || here.open) select(here.id);
   };
   const next = useRef<Href | null>(null);
   const go = (to: Href) => {
@@ -97,9 +99,10 @@ export function MapScreen() {
         mapPadding={{ top: insets.top + 60, left: 0, right: 0, bottom: 200 }}
         accessibilityLabel={strings.map.title}
       >
-        {places.map((place) => (
-          <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
-        ))}
+        {showPins &&
+          places.map((place) => (
+            <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
+          ))}
         <YouAreHere onPress={selectHere} />
       </MapView>
 
@@ -116,15 +119,25 @@ export function MapScreen() {
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space.s }]} pointerEvents="box-none">
         <View style={styles.tools} pointerEvents="box-none">
-          <RoundButton
-            icon="location.fill"
-            size={46}
-            label={strings.map.showMe}
-            disabled={!fix}
-            onPress={() =>
-              fix && map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...CLOSE_UP })
-            }
-          />
+          <View style={{ gap: space.m }} pointerEvents="box-none">
+            {places.length > 0 && (
+              <RoundButton
+                icon={showPins ? 'eye' : 'eye.slash'}
+                size={46}
+                label={showPins ? strings.map.hidePins : strings.map.showPins}
+                onPress={() => settings.set('showPins', !showPins)}
+              />
+            )}
+            <RoundButton
+              icon="location.fill"
+              size={46}
+              label={strings.map.showMe}
+              disabled={!fix}
+              onPress={() =>
+                fix && map.current?.animateToRegion({ latitude: fix.latitude, longitude: fix.longitude, ...CLOSE_UP })
+              }
+            />
+          </View>
           <RoundButton
             icon="plus"
             size={60}
@@ -163,6 +176,7 @@ function StatusCard() {
   const { places, status } = useGate();
   const { permission, servicesOn, fake } = useLocationState();
   const offered = useData(() => settings.get('arrivalOffered') || settings.get('arrivalAlerts'));
+  const showPins = useData(() => settings.get('showPins'));
   const open = useMemo(() => places.filter((p) => p.open), [places]);
 
   if (open.length > 0) {
@@ -233,6 +247,15 @@ function StatusCard() {
           <T variant="heading">{strings.map.findingTitle}</T>
           <T dim>{strings.map.findingBody}</T>
         </View>
+      </Card>
+    );
+  }
+  // The nearest place's name and distance would give its location away.
+  if (!showPins) {
+    return (
+      <Card>
+        <T variant="heading">{strings.map.hiddenTitle}</T>
+        <T dim>{strings.map.hiddenBody}</T>
       </Card>
     );
   }

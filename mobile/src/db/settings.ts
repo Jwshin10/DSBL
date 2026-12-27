@@ -12,6 +12,8 @@ export type Settings = {
   saveCapturesToPhotos: boolean;
   /** Use the gallery instead of the camera view. */
   preferGallery: boolean;
+  /** Whether the map shows where memories are. */
+  showPins: boolean;
   arrivalAlerts: boolean;
   /** Whether "Tell me when I'm back" has been offered. */
   arrivalOffered: boolean;
@@ -29,6 +31,7 @@ export const defaultSettings: Settings = {
   lastScanAt: null,
   saveCapturesToPhotos: true,
   preferGallery: false,
+  showPins: true,
   arrivalAlerts: false,
   arrivalOffered: false,
   arrivalsSentAt: [],
