@@ -161,7 +161,7 @@ export function MapScreen() {
         }}
         accessibilityLabel={strings.map.title}
       >
-        <AreaGlows places={beyond} area={area} pointsPerMetre={pointsPerMetre} onPress={selectArea} />
+        <AreaGlows places={beyond} area={area} onPress={selectArea} />
         {within.map((place) => (
           <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
         ))}

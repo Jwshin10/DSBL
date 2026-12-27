@@ -4,11 +4,12 @@ const METRES_PER_DEGREE = 111_195;
 
 /**
  * Smallest area a place that's out of reach is narrowed down to (metres). Glows never say more
- * than this, however far the map is zoomed in.
+ * than this, however far the map is zoomed in. From the middle, every corner is within
+ * `viewRadius`, so whoever walks to a glow sees what's there.
  */
-export const FINEST_AREA = 150;
+export const FINEST_AREA = 70;
 /** Glows closer together on screen than this become one (points). */
-const APART = 90;
+const APART = 110;
 
 export type AreaGlow = {
   key: string;
@@ -30,7 +31,7 @@ export function approximate(at: Coordinate, area = FINEST_AREA): Coordinate {
 export function areaFor(pointsPerMetre: number): number {
   if (!(pointsPerMetre > 0)) return FINEST_AREA;
   const steps = Math.ceil(Math.log2(APART / (FINEST_AREA * pointsPerMetre)));
-  return FINEST_AREA * 2 ** Math.max(0, Math.min(14, steps));
+  return FINEST_AREA * 2 ** Math.max(0, Math.min(15, steps));
 }
 
 /** One glow for each area with places in it. Only ever uses the places' approximate locations. */

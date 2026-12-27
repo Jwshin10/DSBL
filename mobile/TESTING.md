@@ -41,6 +41,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot, also with the map turned.
 - [ ] Pinching and dragging over the rings and glows still moves the map.
 - [ ] A memory further than 50 m away shows no pin, only a faint glow over the area. It isn't centred on the memory, however far you zoom in. Walking within 50 m swaps it for the pin.
+- [ ] Zooming doesn't change the size of pins, glows or the blue dot. Only the rings follow the map.
+- [ ] Walking to the middle of a glow brings its memories within sight.
 - [ ] Areas with more memories glow brighter. Zoomed out, nearby glows join; zoomed in, they part again.
 - [ ] Tapping a glow opens its place, or a list if there are several, and places can still be renamed and deleted from there.
 
