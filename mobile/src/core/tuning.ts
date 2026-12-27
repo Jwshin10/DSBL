@@ -59,6 +59,8 @@ export const tuning = {
 
   /** Most cards shown at once when looking around. */
   cardsPerSet: 8,
+  /** How long to wait for a good compass before showing cards without it. */
+  compassWait: 4000,
   /** Vertical field of view of the camera preview in portrait (degrees). */
   cameraFieldOfView: 65,
 } as const;

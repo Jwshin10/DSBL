@@ -1,11 +1,13 @@
 import { AppState } from 'react-native';
 
+import type { Direction } from '@/core/aim';
 import { inIgnoredArea } from '@/core/scan';
 import type { FoundAsset, IgnoredArea } from '@/core/types';
 import * as areas from '@/db/areas';
 import * as decisions from '@/db/decisions';
 import { openAppDatabase } from '@/db/open';
 import { getSetting, setSetting, type Settings } from '@/db/settings';
+import { getSpots, keepSpots } from '@/db/spots';
 
 import { createArrivals } from './arrivals';
 import { createFriends } from './friends';
@@ -162,6 +164,12 @@ export const ignored = {
     areas.removeIgnoredArea(db, id);
     dataChanged.emit();
   },
+};
+
+/** Where memories were in the camera view. */
+export const cardSpots = {
+  get: (memoryIDs: readonly string[]) => getSpots(db, memoryIDs),
+  keep: (spots: ReadonlyMap<string, Direction>) => keepSpots(db, spots),
 };
 
 export const storageUsed = () => mediaFiles.totalBytes();

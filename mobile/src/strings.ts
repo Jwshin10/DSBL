@@ -233,6 +233,8 @@ export const strings = {
   },
 
   look: {
+    compassWait: 'Finding your direction…',
+    compassPoor: 'The compass isn’t sure yet, so memories are just in front of you. Move your phone in a figure of eight, away from metal.',
     title: 'Look around',
     nextSet: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
     showNext: 'Show the next ones',

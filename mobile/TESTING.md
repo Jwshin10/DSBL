@@ -33,7 +33,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.
 - [ ] Tilting up and down moves the cards the right way, and turning past north doesn't make them jump.
 - [ ] Cards move smoothly with 8 on screen.
-- [ ] Next to a magnet or a car, cards fall back to an arc in front of you.
+- [ ] Close and reopen the camera, starting in a different direction each time: every card is roughly where it was, notes and videos included.
+- [ ] Open a memory, turn around and close it: no card has moved.
+- [ ] Opened next to a magnet or a car, cards are in an arc in front of you with a message about the compass. After walking away and a figure of eight, they move once to their own places.
 - [ ] Videos follow the silent switch.
 - [ ] With the camera denied, the gallery opens instead.
 

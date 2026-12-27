@@ -1,27 +1,28 @@
 import { CameraView } from 'expo-camera';
 import { Image } from 'expo-image';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 
 import {
-  cameraDirection, directionVector, easeMatrix, focalLength, layoutCards, projectToScreen,
+  directionVector, easeMatrix, focalLength, layoutCards, projectToScreen,
   type Matrix, type Vector,
 } from '@/core/aim';
 import { tuning } from '@/core/tuning';
-import { watchAim, type AimReading } from '@/services/native/aim';
+import { cardSpots } from '@/services/app';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { darkTheme, Icon, radius, space, T } from '@/ui';
 
+import { useCardFrame } from './useCardFrame';
+
 const CARD = { width: 156, height: 208 };
 /** How fast cards catch up with the phone. Higher is snappier but shakier. */
 const FOLLOW_PER_SECOND = 14;
-/** Give the compass this long before choosing where cards go. */
-const COMPASS_WAIT = 1200;
 
 /**
  * The live camera with cards drawn over it by direction. Readings arrive on the JavaScript
@@ -36,28 +37,11 @@ export function CameraCards({
   onOpen: (memory: OpenMemory) => void;
 }) {
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const target = useSharedValue<Matrix | null>(null);
   const current = useSharedValue<Matrix | null>(null);
-  const [frame, setFrame] = useState<{ reliable: boolean; declination: number; facing: number } | null>(null);
-
-  useEffect(() => {
-    if (paused) return;
-    const startedAt = Date.now();
-    let settled: boolean | null = null;
-    return watchAim((reading: AimReading) => {
-      target.set(reading.matrix);
-      // Lay the cards out once the compass answers, and again only if its reliability changes.
-      const waited = Date.now() - startedAt > COMPASS_WAIT;
-      if (settled === reading.reliable || (!reading.reliable && !waited)) return;
-      settled = reading.reliable;
-      const declination = reading.reliable ? (reading.declination ?? 0) : 0;
-      setFrame({
-        reliable: reading.reliable,
-        declination,
-        facing: cameraDirection(reading.matrix, declination).heading,
-      });
-    });
-  }, [paused, target]);
+  const onMatrix = useCallback((matrix: Matrix) => target.set(matrix), [target]);
+  const frame = useCardFrame(paused, onMatrix);
 
   useFrameCallback(({ timeSincePreviousFrame }) => {
     const to = target.get();
@@ -67,14 +51,23 @@ export function CameraCards({
     current.set(from ? easeMatrix(from, to, step) : to);
   });
 
+  const layout = useMemo(() => {
+    if (!frame) return null;
+    const spots = cardSpots.get(memories.map((m) => m.id));
+    const placed = memories.map(({ id, heading }) => ({ id, heading, spot: spots.get(id) }));
+    return layoutCards(placed, frame.facing, frame.reliable);
+  }, [frame, memories]);
+  useEffect(() => {
+    // Without the compass a spot would mean nothing next time.
+    if (layout && frame?.reliable) cardSpots.keep(layout);
+  }, [frame, layout]);
   const cards = useMemo(() => {
-    if (!frame) return [];
-    const layout = layoutCards(memories, frame.facing, frame.reliable);
+    if (!frame || !layout) return [];
     return memories.map((memory) => ({
       memory,
       vector: directionVector(layout.get(memory.id)!, frame.declination),
     }));
-  }, [frame, memories]);
+  }, [frame, layout, memories]);
   const vectors = useMemo(() => cards.map((c) => c.vector), [cards]);
   const focal = focalLength(height, tuning.cameraFieldOfView);
 
@@ -95,6 +88,15 @@ export function CameraCards({
       ))}
       <EdgeArrow side="left" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       <EdgeArrow side="right" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
+      {!frame?.reliable && (
+        <View
+          pointerEvents="none"
+          accessibilityLiveRegion="polite"
+          style={[styles.compass, { bottom: insets.bottom + 90 }]}
+        >
+          <T center variant="small" color="#fff">{frame ? strings.look.compassPoor : strings.look.compassWait}</T>
+        </View>
+      )}
     </View>
   );
 }
@@ -165,6 +167,10 @@ function EdgeArrow({
 }
 
 const styles = StyleSheet.create({
+  compass: {
+    position: 'absolute', left: space.l, right: space.l, padding: space.m,
+    borderRadius: radius.m, backgroundColor: 'rgba(0,0,0,0.6)',
+  },
   fill: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   card: {
     position: 'absolute', left: 0, top: 0, ...CARD,

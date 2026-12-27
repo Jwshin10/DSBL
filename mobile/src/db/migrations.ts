@@ -87,6 +87,17 @@ export const migrations: readonly string[] = [
   INSERT INTO setting (key, value) SELECT 'mapFilter', '"none"' FROM setting WHERE key = 'showPins' AND value = 'false';
   DELETE FROM setting WHERE key = 'showPins';
   `,
+  // 3: cards stay where they were in the camera view
+  `
+  CREATE TABLE cardSpot (
+    memoryID TEXT PRIMARY KEY NOT NULL,
+    heading REAL NOT NULL,
+    tilt REAL NOT NULL
+  );
+  CREATE TRIGGER cardSpot_gone AFTER DELETE ON memory BEGIN
+    DELETE FROM cardSpot WHERE memoryID = OLD.id;
+  END;
+  `,
 ];
 
 export function migrate(db: Db, steps: readonly string[] = migrations): void {

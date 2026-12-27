@@ -103,6 +103,24 @@ describe('laying out cards', () => {
     expect(layout.get('a')!.heading).toBe(10);
     expect(layout.get('b')!.heading).toBe(38);
   });
+  test('cards return to their spots wherever the user faces and whatever order they come in', () => {
+    const cards = [card('a'), card('b', 90), card('c', 92), card('d')];
+    const first = layoutCards(cards, 10, true);
+    const again = [...cards].reverse().map((c) => ({ ...c, spot: first.get(c.id) }));
+    const second = layoutCards(again, 200, true);
+    for (const c of cards) expect(second.get(c.id)).toEqual(first.get(c.id));
+  });
+  test('a new card never takes a spot, and two with the same spot are separated', () => {
+    const spot = { heading: 50, tilt: 0 };
+    const layout = layoutCards([card('new'), { ...card('a'), spot }, { ...card('b'), spot }], 50, true);
+    expect(layout.get('a')).toEqual(spot);
+    expect(layout.get('b')).toEqual({ heading: 50, tilt: 24 });
+    expect(layout.get('new')!.heading).toBe(78);
+  });
+  test('spots are not used without the compass', () => {
+    const layout = layoutCards([{ ...card('a'), spot: { heading: 200, tilt: 0 } }], 10, false);
+    expect(layout.get('a')!.heading).toBe(10);
+  });
   test('a full set never overlaps', () => {
     const cards = Array.from({ length: 8 }, (_, i) => card(`${i}`, i % 2 ? null : 100));
     const spots = [...layoutCards(cards, 100, true).values()].map((d) => `${d.heading}/${d.tilt}`);
