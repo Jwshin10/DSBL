@@ -65,6 +65,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] After saving, the seal plays and you land back on the map.
 - [ ] While typing a note, Save stays visible above the keyboard.
 
+**Top bar**
+- [ ] On Settings, Friends, Find people nearby, Suggestions, Add from Photos and Fix a recent location, everything starts below the bar without scrolling, and nothing shows through it.
+
 **Accessibility**
 - [ ] The whole app at the largest text size, and with VoiceOver.
 - [ ] Reduce Motion: no expanding rings, the rest still works.
