@@ -150,7 +150,12 @@ export function Tile({
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tile: { width: '31.8%', aspectRatio: 1, borderRadius: radius.s, overflow: 'hidden' },
+  tile: {
+    width: '31.8%', aspectRatio: 1, borderRadius: radius.s, overflow: 'hidden',
+    // React Native 0.88 gives a stretched item with an aspectRatio in a wrapping row no height,
+    // so without this the tiles are invisible.
+    alignSelf: 'flex-start',
+  },
   check: {
     position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12,
     borderWidth: 1.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center',

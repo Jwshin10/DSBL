@@ -1,9 +1,10 @@
 import { act, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import type { Moment } from '@/core/moments';
 import type { FoundAsset } from '@/core/types';
 
-import { MomentCard } from '../MomentCard';
+import { MomentCard, Tile } from '../MomentCard';
 
 const mockMake = jest.fn(async (uri: string) => `file:///small/${uri.slice(5)}.jpg`);
 jest.mock('@/services/native/previews', () => {
@@ -31,4 +32,11 @@ test('shows a picture of every photo and video, never the library address itself
   await act(async () => undefined);
   const shown = screen.getAllByTestId('picture', { includeHiddenElements: true }).map((p) => p.props.accessibilityLabel as string);
   expect(shown).toEqual(['file:///small/one.jpg', 'file:///small/two.jpg']);
+});
+
+// Layout doesn't run in tests, so this only guards the style that keeps tiles from being 0 high.
+test('tiles are not stretched by the row they wrap in', async () => {
+  await render(<Tile asset={asset('one', 'photo')} selected={false} missing={false} label="Photo" onPress={() => undefined} />);
+  await act(async () => undefined);
+  expect(StyleSheet.flatten(screen.getByRole('checkbox').props.style)).toMatchObject({ aspectRatio: 1, alignSelf: 'flex-start' });
 });

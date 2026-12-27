@@ -21,10 +21,7 @@ async function shrink(source: Parameters<typeof ImageManipulator.manipulate>[0])
   return file.uri;
 }
 
-/**
- * Library items are read here rather than given to `expo-image` as ph:// addresses, which it
- * showed as empty squares on a real iPhone.
- */
+/** Library items are read the way saving reads them, so what shows here can also be saved. */
 export const previews = createPreviews(async (uri, kind) => {
   if (!uri.startsWith('ph://')) {
     return kind === 'photo' ? uri : shrink(await videoFrame(uri, tuning.previewMaxSide));
