@@ -4,7 +4,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** Every word the app shows. Nothing here may describe what is inside a locked place. */
 export const strings = {
-  appName: 'DSBL',
+  appName: 'Linger',
 
   common: {
     cancel: 'Cancel',
@@ -41,7 +41,7 @@ export const strings = {
     ],
     photosTitle: 'Start with photos you already have',
     photosBody:
-      'DSBL can look through your library for photos and videos, and ask which ones to keep as memories. Nothing is saved without you choosing it.',
+      'Linger can look through your library for photos and videos, and ask which ones to keep as memories. Nothing is saved without you choosing it.',
     allowPhotos: 'Allow access to Photos',
     withoutPhotos: 'Not now',
     lookBackTitle: 'How far back should it look?',
@@ -73,12 +73,12 @@ export const strings = {
     inaccurateTitle: 'Your location isn’t accurate enough',
     inaccurateBody: 'Try moving outside, or away from tall buildings.',
     approximateTitle: 'Precise Location is off',
-    approximateBody: 'Memories open within a few steps of where they happened, so DSBL needs your exact location.',
+    approximateBody: 'Memories open within a few steps of where they happened, so Linger needs your exact location.',
     askTitle: 'Where are you?',
-    askBody: 'DSBL uses your location to open memories when you’re back where they happened.',
+    askBody: 'Linger uses your location to open memories when you’re back where they happened.',
     allowLocation: 'Allow location',
     deniedTitle: 'Location is off',
-    deniedBody: 'You can still save memories, but none can open until DSBL can use your location.',
+    deniedBody: 'You can still save memories, but none can open until Linger can use your location.',
     returnTitle: 'You’re back',
     you: 'You (faked location)',
     pin: (name: string, count: number, open: boolean, distance: string | null) =>
@@ -96,14 +96,14 @@ export const strings = {
     delete: 'Delete place',
     deleteTitle: (name: string) => `Delete ${name}?`,
     deleteBody: (n: number) =>
-      `This removes ${plural(n, 'memory', 'memories')} from DSBL without opening ${n === 1 ? 'it' : 'them'}. Your originals in Photos are not affected.`,
+      `This removes ${plural(n, 'memory', 'memories')} from Linger without opening ${n === 1 ? 'it' : 'them'}. Your originals in Photos are not affected.`,
   },
 
   arrival: {
     title: 'You left something here.',
     offerTitle: 'Tell me when I’m back',
     offerBody:
-      'DSBL can notice when you return to a memory, even when it’s closed. This needs notifications and “Always” location. It works fully without them.',
+      'Linger can notice when you return to a memory, even when it’s closed. This needs notifications and “Always” location. It works fully without them.',
     offerYes: 'Turn on',
     offerNo: 'No thanks',
     needsAlways: 'Choose “Always” for Location in iPhone Settings to be told when you’re back.',
@@ -123,13 +123,13 @@ export const strings = {
   suggestions: {
     title: 'Suggestions',
     empty: 'Nothing to suggest',
-    emptyBody: 'New photos and videos show up here after you open DSBL.',
+    emptyBody: 'New photos and videos show up here after you open Linger.',
     scanning: 'Looking through your photos…',
     askTitle: 'Find memories in your photos',
-    askBody: 'DSBL looks for photos and videos you’ve taken and asks which to keep.',
+    askBody: 'Linger looks for photos and videos you’ve taken and asks which to keep.',
     deniedTitle: 'No access to Photos',
     deniedBody: 'There are no suggestions without it, but you can still add photos yourself.',
-    limited: 'DSBL only sees the photos you’ve shared with it.',
+    limited: 'Linger only sees the photos you’ve shared with it.',
     shareMore: 'Share more',
     unknownPlace: 'Unknown place',
     unknownDate: 'Unknown date',
@@ -185,7 +185,7 @@ export const strings = {
     slow: 'The original may still be in iCloud. Downloading it can take a while.',
     carryOn: 'Carry on without it',
     bigTitle: (size: string) => `This needs about ${size}`,
-    bigBody: 'DSBL keeps its own copy of each photo and video.',
+    bigBody: 'Linger keeps its own copy of each photo and video.',
     bigYes: 'Save anyway',
     failedTitle: (n: number) => `${plural(n, 'item')} couldn’t be saved`,
     failedBody: 'Nothing was half-saved. You can try again later.',
@@ -199,9 +199,9 @@ export const strings = {
 
   capture: {
     cameraTitle: 'Use the camera',
-    cameraBody: 'DSBL needs the camera to take a photo or video here.',
+    cameraBody: 'Linger needs the camera to take a photo or video here.',
     allowCamera: 'Allow camera',
-    cameraDenied: 'The camera is off for DSBL. You can still write a note or add from Photos.',
+    cameraDenied: 'The camera is off for Linger. You can still write a note or add from Photos.',
     microphoneDenied: 'Recording without sound. Turn on the microphone in iPhone Settings.',
     takePhoto: 'Take photo',
     record: 'Start recording',
@@ -239,7 +239,7 @@ export const strings = {
     moveTitle: 'Where does this belong?',
     delete: 'Delete',
     deleteTitle: 'Delete this memory?',
-    deleteBody: 'This removes DSBL’s copy only. The original in Photos is not affected.',
+    deleteBody: 'This removes Linger’s copy only. The original in Photos is not affected.',
     deleteNoteBody: 'This can’t be undone.',
     lockedNow: 'You’ve left this place, so it can’t be changed now.',
   },
@@ -277,14 +277,14 @@ export const strings = {
     addHereFailed: 'Your location isn’t accurate enough right now.',
     remove: 'Remove',
     storage: 'Storage',
-    storageUsed: 'Used by DSBL',
+    storageUsed: 'Used by Linger',
     privacy: 'Privacy',
     privacyBody:
-      'Your memories stay on this iPhone. DSBL has no server, accounts or tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
+      'Your memories stay on this iPhone. Linger has no server, accounts or tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
     deleteAll: 'Delete everything',
     deleteAllTitle: 'Delete everything?',
     deleteAllBody:
-      'All memories, places and settings are removed from DSBL for good. Your photos in Photos are not affected.',
+      'All memories, places and settings are removed from Linger for good. Your photos in Photos are not affected.',
     deleteAllConfirm: 'Delete everything',
     developer: 'Developer',
   },

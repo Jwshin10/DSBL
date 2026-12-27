@@ -1,4 +1,4 @@
-# DSBL mobile app
+# Linger mobile app
 
 [`../SPEC.md`](../SPEC.md) is the source of truth. The Next.js notes in the root `AGENTS.md` don't apply in this folder.
 

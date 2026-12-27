@@ -42,7 +42,7 @@ jobs:
         run: |
           {
             echo "### Open it on an iPhone"
-            echo "In Expo Go, signed in to the Expo account that owns the project, choose DSBL."
+            echo "In Expo Go, signed in to the Expo account that owns the project, choose Linger."
             echo "Or paste this into Safari's address bar on the iPhone:"
             echo '```'
             echo "exp://u.expo.dev/$EXPO_PROJECT_ID?channel-name=main"

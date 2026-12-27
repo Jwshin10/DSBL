@@ -1,6 +1,6 @@
-# DSBL: build spec
+# Linger: build spec
 
-DSBL is a working name. This file is the source of truth for the app. Where it says "decided", build it that way. Where it says "check", confirm against the current Expo documentation, or on a real iPhone, before relying on it.
+The app was called DSBL while it was being planned, and the repository still is. This file is the source of truth for the app. Where it says "decided", build it that way. Where it says "check", confirm against the current Expo documentation, or on a real iPhone, before relying on it.
 
 ## 1. The app in short
 

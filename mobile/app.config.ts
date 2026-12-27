@@ -16,25 +16,31 @@ const projectId = process.env.EXPO_PROJECT_ID;
 const forExpoGo = process.env.DSBL_PUBLISH === '1' && projectId;
 
 const uses = {
-  photos: 'DSBL looks for photos and videos you’ve taken and asks which ones to keep as memories.',
-  savePhotos: 'DSBL saves photos and videos you take in the app to your library, so you don’t lose them.',
-  locationInUse: 'DSBL uses your location to open memories when you’re back where they happened, and to place new ones.',
-  locationAlways: 'DSBL can tell you when you return to a place with a memory, even when the app is closed. Your location never leaves your iPhone.',
-  camera: 'DSBL shows your memories over what’s in front of you, and lets you take new ones.',
-  microphone: 'DSBL records sound with the videos you take.',
-  motion: 'DSBL uses the way you hold your iPhone to show each memory in the direction it was taken.',
+  photos: 'Linger looks for photos and videos you’ve taken and asks which ones to keep as memories.',
+  savePhotos: 'Linger saves photos and videos you take in the app to your library, so you don’t lose them.',
+  locationInUse: 'Linger uses your location to open memories when you’re back where they happened, and to place new ones.',
+  locationAlways: 'Linger can tell you when you return to a place with a memory, even when the app is closed. Your location never leaves your iPhone.',
+  camera: 'Linger shows your memories over what’s in front of you, and lets you take new ones.',
+  microphone: 'Linger records sound with the videos you take.',
+  motion: 'Linger uses the way you hold your iPhone to show each memory in the direction it was taken.',
 };
 
 const config: ExpoConfig = {
-  name: 'DSBL',
+  name: 'Linger',
+  // The project's address on expo.dev. Renaming it would break publishing.
   slug: 'dsbl',
-  scheme: 'dsbl',
+  scheme: 'linger',
   version: '0.1.0',
   platforms: ['ios'],
   orientation: 'portrait',
   icon: './assets/images/icon.png',
   userInterfaceStyle: 'automatic',
   ios: {
+    icon: {
+      light: './assets/images/icon.png',
+      dark: './assets/images/icon-dark.png',
+      tinted: './assets/images/icon-tinted.png',
+    },
     bundleIdentifier,
     supportsTablet: false,
     config: { usesNonExemptEncryption: false },
@@ -63,7 +69,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-sqlite',
     'expo-background-task',
-    ['expo-splash-screen', { image: './assets/images/splash.png', imageWidth: 120, backgroundColor: '#FAF7F2', dark: { image: './assets/images/splash.png', backgroundColor: '#0F0E0D' } }],
+    ['expo-splash-screen', { image: './assets/images/splash.png', imageWidth: 120, backgroundColor: '#FAF7F2', dark: { image: './assets/images/splash-dark.png', backgroundColor: '#0F0E0D' } }],
     ['expo-media-library', { photosPermission: uses.photos, savePhotosPermission: uses.savePhotos, preventAutomaticLimitedAccessAlert: true }],
     ['expo-image-picker', { photosPermission: uses.photos, cameraPermission: uses.camera, microphonePermission: uses.microphone }],
     ['expo-location', {

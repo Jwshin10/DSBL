@@ -1,4 +1,4 @@
-# DSBL
+# Linger
 
 A private iPhone app that ties your memories to the places they happened. [`SPEC.md`](SPEC.md) describes it.
 
