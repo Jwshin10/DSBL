@@ -218,7 +218,7 @@ This lock is part of the experience, not security. The originals are still in th
 
 ### What a locked place shows
 
-Within 50 m, a pin on the map with the place name, how many memories are there and how far away it is, and an orb in the camera. Further away there is no pin, only a faint glow over an area of about 70 m that the place is somewhere in, brighter the more memories the area holds. From the middle of the area the place is always within 50 m. The glow has the same size at every zoom. The glow is placed from the area, never from the place. Tapping it lists the places by name, so they can still be renamed or deleted. No date, thumbnail, type or note.
+A pin on the map with the place name, how many memories are there and how far away it is. Within 50 m, also an orb in the camera. No date, thumbnail, type or note.
 
 ### Edits and deletion
 
@@ -374,7 +374,7 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for places within 50 m, open ones glowing, and faint glows over the areas where others are. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which places show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dashed, see-through rings around the user show how near a place must be to open and to be seen. Icons keep their size at every zoom: the app draws them on top of the map, because the map's own markers change size and slide while zooming. The map can't be turned or tilted. A Friends button shows waiting requests |
+| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dashed, see-through rings around the user show how near a place must be to open and to be seen. Icons keep their size at every zoom: the app draws them on top of the map, because the map's own markers change size and slide while zooming. The map can't be turned or tilted. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
@@ -428,7 +428,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
 - **Nearby** works only while both people have it open. It shows usernames, never distances or positions, and the server forgets a position after 30 seconds.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
-- A friend sees the place on their map, as roughly as their own, with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
+- A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
 - A friend can remove a place from their map or report a memory.
 - Arrival alerts cover only the user's own places.
