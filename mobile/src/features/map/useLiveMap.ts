@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type MapView from 'react-native-maps';
 import type { Region } from 'react-native-maps';
 import { useEvent, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 
-import { areaFor, FINEST_AREA } from '@/core/glows';
-import { fitOf, followed, measuredFrame, pointsPerMetre, type MapFit, type MapFrame } from '@/core/mapFrame';
+import { fitOf, followed, measuredFrame, type MapFit, type MapFrame } from '@/core/mapFrame';
 
 export type LiveMapState = {
   /** Where the map is right now. Null until it has been measured. */
@@ -28,7 +27,6 @@ export function useLiveMap() {
   const fit = useSharedValue<MapFit | null>(null);
   const shown = useSharedValue(0);
   const heard = useSharedValue(0);
-  const [area, setArea] = useState(FINEST_AREA);
 
   const turn = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -61,10 +59,9 @@ export function useLiveMap() {
         const measured = await measure(map.current, region);
         if (mine !== turn.current) return;
         if (measured) {
-          if (region) fit.set(fitOf(measured.frame, region));
-          frame.set(measured.frame);
+          if (region) fit.set(fitOf(measured, region));
+          frame.set(measured);
           shown.set(withTiming(1, { duration: 200 }));
-          setArea(areaFor(pointsPerMetre(measured.frame, measured.latitude)));
           return;
         }
         await new Promise((done) => setTimeout(done, 300));
@@ -127,7 +124,7 @@ export function useLiveMap() {
 
   const state = useMemo<LiveMapState>(() => ({ frame, shown }), [frame, shown]);
   return {
-    map, state, area, moveTo,
+    map, state, moveTo,
     /** For the map. Anything else that listens for it coming to rest must call this one, too. */
     events: { onRegionChange, onRegionChangeStart, onRegionChangeComplete, onMapReady: onReady, onLayout: onReady },
   };
@@ -142,9 +139,7 @@ function differs(a: Region, b: Region): boolean {
   );
 }
 
-async function measure(
-  map: MapView | null, region?: Region,
-): Promise<{ frame: MapFrame; latitude: number } | null> {
+async function measure(map: MapView | null, region?: Region): Promise<MapFrame | null> {
   if (!map) return null;
   try {
     const at = region ?? (await around(map));
@@ -155,8 +150,7 @@ async function measure(
         latitude: at.latitude, longitude: ((at.longitude + degrees + 540) % 360) - 180,
       }),
     ]);
-    const frame = measuredFrame(at, point, degrees, east);
-    return frame && { frame, latitude: at.latitude };
+    return measuredFrame(at, point, degrees, east);
   } catch {
     // It isn't ready yet, or gone already.
     return null;

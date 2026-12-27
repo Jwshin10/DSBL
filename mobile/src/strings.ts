@@ -85,8 +85,6 @@ export const strings = {
     returnTitle: 'You’re back',
     you: 'You are here',
     showMe: 'Show where I am',
-    around: (memories: number) => `${plural(memories, 'memory', 'memories')} around here`,
-    aroundBody: (distance: string) => `You’ll see exactly where once you’re within ${distance}.`,
     filter: 'Show on the map',
     filters: { all: 'All memories', mine: 'Only mine', friends: 'Only friends’', none: 'None' },
     filterBody: 'Hidden memories still open when you get there.',
@@ -412,11 +410,11 @@ export const strings = {
 
   share: {
     title: 'Share with friends?',
-    body: (n: number) => `Whoever you choose sees roughly where ${n === 1 ? 'this' : 'each of these'} happened, and can open it when they’re there.`,
+    body: (n: number) => `Whoever you choose sees a pin where ${n === 1 ? 'this' : 'each of these'} happened, and can open it when they’re there.`,
     justMe: 'Keep to myself',
     save: (n: number) => `Save and share with ${n}`,
     edit: 'Share with friends',
-    editBody: 'They see roughly where this happened, and can open it when they’re there.',
+    editBody: 'They see a pin where this happened, and can open it when they’re there.',
     report: 'Report',
     reportTitle: 'Report this memory?',
     reportBody: 'It’s sent to Linger for review and removed from your map.',

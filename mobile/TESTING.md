@@ -39,16 +39,13 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] With a pin out of view, a faint glow at the edge points to it. Hidden pins never glow.
 - [ ] Two dashed rings follow you, one at 10 m and one at 50 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot. The map doesn't turn or tilt.
-- [ ] Pinching and dragging that starts on a pin, a ring or a glow still moves the map.
-- [ ] A memory further than 50 m away shows no pin, only a faint glow over the area. It isn't centred on the memory, however far you zoom in. Walking within 50 m swaps it for the pin.
-- [ ] Zooming slowly and quickly, in and out, never changes the size of pins, glows or the blue dot. Only the rings follow the map.
-- [ ] Pins, glows and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
+- [ ] Pinching and dragging that starts on a pin or a ring still moves the map.
+- [ ] Memories further than 50 m away also show a pin, exactly where they are.
+- [ ] Zooming slowly and quickly, in and out, never changes the size of pins or the blue dot. Only the rings follow the map.
+- [ ] Pins and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
-- [ ] Tapping a pin opens it, also with other pins close by. With VoiceOver, pins, glows and the dot are read out, and pins and glows can be opened.
+- [ ] Tapping a pin opens it, also with other pins close by. With VoiceOver, pins and the dot are read out, and pins can be opened.
 - [ ] When dropping a pin for a memory, the blue dot also keeps its size and stays on its spot.
-- [ ] Walking to the middle of a glow brings its memories within sight.
-- [ ] Areas with more memories glow brighter. Zoomed out, nearby glows join; zoomed in, they part again.
-- [ ] Tapping a glow opens its place, or a list if there are several, and places can still be renamed and deleted from there.
 
 **Look around**
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.
@@ -66,7 +63,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] A code arrives by email for a new and a returning address, and signs in. A wrong code says so.
 - [ ] Adding by username: the request shows on the other phone, and Accept makes both friends.
 - [ ] Nearby: with the screen open on both phones, each sees the other within about 10 seconds. Leaving it removes you within 30.
-- [ ] Saving asks who to share with, once per batch. The friend gets a glow over the area, and your name when they tap it, and nothing else.
+- [ ] Saving asks who to share with, once per batch. The friend gets a pin with your name and nothing else.
 - [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
 - [ ] Shared in flight mode, a memory arrives after reopening Linger with a connection.
 - [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.
