@@ -4,15 +4,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { bearing } from '@/core/geo';
 import { tuning } from '@/core/tuning';
+import { brightness } from '@/core/unlock';
 import { useAppActive, useData, useGate, useScreenReader } from '@/features/hooks';
 import { loadFriendPlace, settings } from '@/services/app';
 import { aimAvailable } from '@/services/native/aim';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, darkTheme, Message, RoundButton, Screen, space, T } from '@/ui';
+import { formatToGo } from '@/ui/format';
 
-import { CameraCards } from './CameraCards';
+import { CameraCards, type NearPlace } from './CameraCards';
 import { Gallery } from './Gallery';
 import { useOpenMemories } from './useOpenMemories';
 import { Viewer } from './Viewer';
@@ -25,7 +28,22 @@ export function LookScreen() {
   const screenReader = useScreenReader();
   const preferGallery = useData(() => settings.get('preferGallery'));
   const memories = useOpenMemories();
-  const friendPlaces = useGate().places.filter((p) => p.open && p.friend);
+  const { places, fix } = useGate();
+  const friendPlaces = places.filter((p) => p.open && p.friend);
+  const near = useMemo(
+    () =>
+      places
+        .filter((p) => p.near || p.fetched === 'loading')
+        .slice(0, fix ? tuning.cardsPerSet : 0)
+        .map((p): NearPlace => ({
+          id: p.id,
+          owner: p.friend?.username ?? null,
+          heading: bearing(fix!, p.coordinate),
+          togo: p.near ? formatToGo(p.distance!) : null,
+          light: p.near ? brightness(p.distance!) : 1,
+        })),
+    [fix, places],
+  );
   const [camera, askForCamera] = useCameraPermissions();
   const [sensors, setSensors] = useState<boolean | null>(null);
   /** The user's choice on this visit. */
@@ -55,11 +73,13 @@ export function LookScreen() {
   const shown = useMemo(() => memories.slice(from, from + tuning.cardsPerSet), [from, memories]);
 
   const gallery = wantsGallery || camera?.canAskAgain === false && !cameraOn || sensors === false;
-  const locked = memories.length === 0;
+  const empty = memories.length === 0;
   const asking = !gallery && camera !== null && !cameraOn;
 
+  const canSwitch = !asking && cameraOn && sensors !== false && !screenReader;
+
   function body() {
-    if (locked && friendPlaces.some((p) => p.fetched === 'loading')) {
+    if (empty && gallery && friendPlaces.some((p) => p.fetched === 'loading')) {
       return (
         <Screen center>
           <ActivityIndicator size="large" />
@@ -69,7 +89,7 @@ export function LookScreen() {
       );
     }
     const failed = friendPlaces.filter((p) => p.fetched === 'failed');
-    if (locked && failed.length > 0) {
+    if (empty && failed.length > 0) {
       return (
         <Screen center>
           <Message title={strings.look.fetchFailed} body={strings.look.fetchFailedBody}>
@@ -79,11 +99,17 @@ export function LookScreen() {
         </Screen>
       );
     }
-    if (locked) {
+    // The camera stays on while the user walks, even past the last memory.
+    if (empty && gallery) {
+      const [closest] = near;
       return (
         <Screen center>
-          <Message title={strings.look.lockedTitle} body={strings.look.lockedBody}>
-            <Button kind="primary" label={strings.common.done} onPress={() => router.back()} />
+          <Message
+            title={closest ? strings.map.closeTitle : strings.look.lockedTitle}
+            body={closest?.togo ? strings.look.closer(closest.togo) : strings.look.lockedBody}
+          >
+            {canSwitch && <Button kind="primary" label={strings.look.camera} onPress={() => setChosen('camera')} />}
+            <Button kind={canSwitch ? 'plain' : 'primary'} label={strings.common.done} onPress={() => router.back()} />
           </Message>
         </Screen>
       );
@@ -105,6 +131,7 @@ export function LookScreen() {
     return (
       <CameraCards
         memories={shown}
+        near={near}
         revealed={revealed}
         paused={viewing !== null}
         onReveal={(id) => setRevealed((ids) => new Set(ids).add(id))}
@@ -113,11 +140,11 @@ export function LookScreen() {
     );
   }
 
-  const canSwitch = !locked && !asking && cameraOn && sensors !== false && !screenReader;
+  const isMessage = empty && (gallery || friendPlaces.some((p) => p.fetched === 'failed'));
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       {body()}
-      {!asking && !locked && (
+      {!asking && !isMessage && (
         <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
           <RoundButton
             icon="xmark" size={44} tint="#fff" background={darkTheme.raised}
@@ -135,7 +162,7 @@ export function LookScreen() {
           )}
         </View>
       )}
-      {!gallery && !asking && !locked && sets > 1 && (
+      {!gallery && !asking && !empty && sets > 1 && (
         <View style={[styles.next, { bottom: insets.bottom + space.m }]} pointerEvents="box-none">
           <Button
             theme={darkTheme}

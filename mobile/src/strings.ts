@@ -67,6 +67,8 @@ export const strings = {
     away: (distance: string) => `${distance} away`,
     nearly: (distance: string) => `Nearly there. ${distance} to go.`,
     nearest: 'Nearest place',
+    closeTitle: 'A memory is close',
+    closeBody: (togo: string) => `Go ${togo} closer to open it. Look around to see which way.`,
     emptyTitle: 'No memories yet',
     emptyBody: 'Save one here, or pick from your photos.',
     findingTitle: 'Finding your location',
@@ -118,7 +120,7 @@ export const strings = {
   },
 
   arrival: {
-    title: 'You left something here.',
+    title: 'You left something near here.',
     offerTitle: 'Tell me when I’m back',
     offerBody:
       'Linger can notice when you return to a memory, even when it’s closed. This needs notifications and “Always” location. It works fully without them.',
@@ -258,6 +260,10 @@ export const strings = {
     you: 'You',
     orb: (name: string) => `Memory from ${name}`,
     orbHint: 'Shows what it is',
+    closer: (togo: string) => `${togo} closer to open`,
+    lockedOrb: (name: string, togo: string) => `Locked memory from ${name}, ${togo} closer to open`,
+    nothingClose: 'No memories close by. Walk a little and they’ll appear.',
+    compassNear: 'The compass isn’t sure yet, so memories close by can’t be shown. Move your phone in a figure of eight, away from metal.',
   },
 
   memory: {
@@ -425,7 +431,7 @@ export const strings = {
     useCurrent: 'Fill in current',
     distances: 'Live distances',
     goTo: 'Go here',
-    goNear: '90 m away',
+    goNear: '15 m away',
     goFar: '500 m away',
     lock: 'Lock state',
     seed: 'Add a test note at the faked spot',

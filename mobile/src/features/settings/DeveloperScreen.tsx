@@ -63,7 +63,7 @@ export function DeveloperScreen() {
             </T>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.s }}>
               <Button label={s.goTo} onPress={() => goTo(p.coordinate)} />
-              <Button label={s.goNear} onPress={() => goTo(offset(p.coordinate, 90, 45))} />
+              <Button label={s.goNear} onPress={() => goTo(offset(p.coordinate, 15, 45))} />
               <Button label={s.goFar} onPress={() => goTo(offset(p.coordinate, 500, 45))} />
             </View>
           </View>

@@ -14,6 +14,9 @@ import { Glow, GLOW } from '@/ui/Glow';
 export const CARD = { width: 156, height: 208 };
 const ORB = 64;
 const HALO = 150;
+const SHADOW = {
+  textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 },
+};
 
 /** What floats where a memory is: an orb that only says whose it is, then the memory's card. */
 export function CardFace({
@@ -25,7 +28,19 @@ export function CardFace({
   onReveal: () => void;
   onOpen: () => void;
 }) {
-  if (!revealed) return <Orb owner={owner} onPress={onReveal} />;
+  if (!revealed) {
+    return (
+      <Orb
+        owner={owner}
+        label={strings.look.orb(owner)}
+        hint={strings.look.orbHint}
+        onPress={() => {
+          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+          onReveal();
+        }}
+      />
+    );
+  }
   const label = { photo: strings.look.photo, video: strings.look.video, note: strings.look.note }[memory.kind];
   return (
     <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
@@ -51,7 +66,22 @@ export function CardFace({
   );
 }
 
-function Orb({ owner, onPress }: { owner: string; onPress: () => void }) {
+/** Too far away to open. It glows dimmer the further away it is, and says how far to go. */
+export function LockedOrb({ owner, togo, light }: { owner: string; togo: string | null; light: number }) {
+  return (
+    <Orb
+      owner={owner}
+      line={togo === null ? strings.look.fetching : strings.look.closer(togo)}
+      light={light}
+      label={togo === null ? strings.look.orb(owner) : strings.look.lockedOrb(owner, togo)}
+      onPress={() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)}
+    />
+  );
+}
+
+function Orb({
+  owner, line, light = 1, label, hint, onPress,
+}: { owner: string; line?: string; light?: number; label: string; hint?: string; onPress: () => void }) {
   const breath = useSharedValue(0);
   useEffect(() => {
     // Stays still with Reduce Motion on.
@@ -61,25 +91,32 @@ function Orb({ owner, onPress }: { owner: string; onPress: () => void }) {
     opacity: 0.75 + 0.25 * breath.get(),
     transform: [{ scale: 0.92 + 0.12 * breath.get() }],
   }));
+  const dimmed = useAnimatedStyle(() => ({ opacity: withTiming(light, { duration: 700 }) }));
   return (
     <Animated.View exiting={FadeOut.duration(200)} style={styles.orbBox}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={strings.look.orb(owner)}
-        accessibilityHint={strings.look.orbHint}
-        onPress={() => {
-          void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          onPress();
-        }}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+        onPress={onPress}
         style={styles.orbTarget}
       >
-        <Animated.View style={[styles.halo, halo]}>
-          <Glow size={HALO} strength={0.85} />
+        <Animated.View style={[styles.orbTarget, dimmed]}>
+          <Animated.View style={[styles.halo, halo]}>
+            <Glow size={HALO} strength={0.85} />
+          </Animated.View>
+          <View style={styles.orb} />
         </Animated.View>
-        <View style={styles.orb} />
-        <T variant="small" center color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.owner}>
-          {owner}
-        </T>
+        <View style={styles.labels}>
+          <T variant="small" center color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.owner}>
+            {owner}
+          </T>
+          {line && (
+            <T variant="small" center color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.line}>
+              {line}
+            </T>
+          )}
+        </View>
       </Pressable>
     </Animated.View>
   );
@@ -100,8 +137,7 @@ const styles = StyleSheet.create({
     width: ORB, height: ORB, borderRadius: ORB / 2,
     backgroundImage: `radial-gradient(circle farthest-side at 42% 38%, #FFFFFF 0%, ${GLOW.core} 30%, ${GLOW.body} 100%)`,
   },
-  owner: {
-    position: 'absolute', top: HALO / 2 + ORB / 2 + 8, left: -10, right: -10, fontWeight: '700',
-    textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 },
-  },
+  labels: { position: 'absolute', top: HALO / 2 + ORB / 2 + 8, left: -10, right: -10 },
+  owner: { fontWeight: '700', ...SHADOW },
+  line: SHADOW,
 });

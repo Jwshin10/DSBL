@@ -1,12 +1,13 @@
 import { offset } from '../geo';
-import { startTrying, stepLock, type LockState } from '../unlock';
+import { tuning } from '../tuning';
+import { brightness, startTrying, stepLock, type LockState } from '../unlock';
 import type { Coordinate, Fix } from '../types';
 
 const NOW = 1_700_000_000_000;
 const place = { id: 'a', latitude: 51.5, longitude: -0.12 };
 const at = (metres: number, extra: Partial<Fix> = {}): Fix => ({
   ...offset(place, metres, 90),
-  accuracy: 10,
+  accuracy: 8,
   timestamp: NOW,
   ...extra,
 });
@@ -15,24 +16,24 @@ const step = (state: LockState, fix: Fix, now = NOW, precise = true) =>
 const opened = step(startTrying(NOW), at(0)).state;
 
 describe('unlocking', () => {
-  test('opens at 74 m but not 76 m', () => {
-    expect(step(startTrying(NOW), at(74)).opened).toEqual(['a']);
-    expect(step(startTrying(NOW), at(76)).opened).toEqual([]);
+  test('opens at 6 m but not 8 m', () => {
+    expect(step(startTrying(NOW), at(6)).opened).toEqual(['a']);
+    expect(step(startTrying(NOW), at(8)).opened).toEqual([]);
   });
 
   test('poor accuracy does not unlock, however long it tries', () => {
-    expect(step(startTrying(NOW - 60_000), at(0, { accuracy: 101 })).opened).toEqual([]);
+    expect(step(startTrying(NOW - 60_000), at(0, { accuracy: 26 })).opened).toEqual([]);
   });
 
-  test('100 m accuracy is accepted only after 15 seconds of trying', () => {
-    expect(step(startTrying(NOW - 14_000), at(0, { accuracy: 100 })).opened).toEqual([]);
-    expect(step(startTrying(NOW - 15_000), at(0, { accuracy: 100 })).opened).toEqual(['a']);
+  test('25 m accuracy is accepted only after 15 seconds of trying', () => {
+    expect(step(startTrying(NOW - 14_000), at(0, { accuracy: 25 })).opened).toEqual([]);
+    expect(step(startTrying(NOW - 15_000), at(0, { accuracy: 25 })).opened).toEqual(['a']);
   });
 
   test('a good fix restarts the wait for the fallback', () => {
     const good = step(startTrying(NOW - 60_000), at(500)).state;
     expect(good.tryingSince).toBeNull();
-    expect(step(good, at(0, { accuracy: 80 })).opened).toEqual([]);
+    expect(step(good, at(0, { accuracy: 20 })).opened).toEqual([]);
   });
 
   test('an old fix does not unlock', () => {
@@ -45,16 +46,16 @@ describe('unlocking', () => {
   });
 
   test('several places in range all open, nearest first', () => {
-    const near = { id: 'near', ...offset(place, 60, 90) };
-    const result = stepLock(startTrying(NOW), [place, near], at(50), NOW, true);
+    const near = { id: 'near', ...offset(place, 6, 90) };
+    const result = stepLock(startTrying(NOW), [place, near], at(5), NOW, true);
     expect(result.state.openIDs).toEqual(['near', 'a']);
   });
 });
 
 describe('locking again', () => {
-  test('no flicker between 75 m and 110 m', () => {
+  test('no flicker between 7 m and 12 m', () => {
     let state = opened;
-    for (const metres of [80, 109, 76, 100, 109]) {
+    for (const metres of [8, 11, 7.5, 11.9, 10]) {
       const r = step(state, at(metres));
       expect(r.closed).toEqual([]);
       state = r.state;
@@ -62,17 +63,19 @@ describe('locking again', () => {
     expect(state.openIDs).toEqual(['a']);
   });
 
-  test('one stray fix does not lock, two in a row do', () => {
-    const stray = step(opened, at(300));
-    expect(stray.closed).toEqual([]);
-    const back = step(stray.state, at(20));
-    const again = step(back.state, at(300));
-    expect(again.closed).toEqual([]);
-    expect(step(again.state, at(300)).closed).toEqual(['a']);
+  test('two stray fixes do not lock, three in a row do', () => {
+    const twice = (state: LockState) => {
+      const first = step(state, at(13));
+      const second = step(first.state, at(13));
+      expect([...first.closed, ...second.closed]).toEqual([]);
+      return second.state;
+    };
+    const back = step(twice(opened), at(10));
+    expect(step(twice(back.state), at(13)).closed).toEqual(['a']);
   });
 
   test('checking the same fix twice does not count twice', () => {
-    const stray = step(opened, at(300)).state;
+    const stray = step(step(opened, at(300)).state, at(300)).state;
     expect(stepLock(stray, [place], at(300), NOW, true, false).closed).toEqual([]);
   });
 
@@ -82,7 +85,18 @@ describe('locking again', () => {
 });
 
 test('works across the 180° meridian', () => {
-  const fiji: Coordinate & { id: string } = { id: 'f', latitude: -17, longitude: 179.9999 };
-  const fix: Fix = { latitude: -17, longitude: -179.9999, accuracy: 5, timestamp: NOW };
+  const fiji: Coordinate & { id: string } = { id: 'f', latitude: -17, longitude: 179.99998 };
+  const fix: Fix = { latitude: -17, longitude: -179.99998, accuracy: 5, timestamp: NOW };
   expect(stepLock(startTrying(NOW), [fiji], fix, NOW, true).opened).toEqual(['f']);
+});
+
+test('dimmer with distance, but never gone while in sight', () => {
+  const lights = [0, 7, 8, 12, 16, 20].map(brightness);
+  expect(lights.slice(0, 2)).toEqual([1, 1]);
+  for (let i = 2; i < lights.length; i++) expect(lights[i]).toBeLessThan(lights[i - 1]!);
+  expect(brightness(20)).toBeCloseTo(0.2, 6);
+});
+
+test('a memory opens where it was made, even if it joined a place nearby', () => {
+  expect(tuning.placeMergeDistance).toBeLessThanOrEqual(tuning.unlockRadius);
 });

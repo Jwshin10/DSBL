@@ -116,7 +116,7 @@ function Content({
       </T>
       {place.friend && <T dim>{strings.place.sharedBy(place.friend.username)}</T>}
       <T dim>{place.open ? strings.place.open : place.friend ? strings.place.lockedFriend : strings.place.locked}</T>
-      {place.open && (
+      {(place.open || place.near) && (
         <Button
           kind="primary"
           icon="sparkles"

@@ -6,24 +6,33 @@ const DAY = 24 * HOUR;
 export const tuning = {
   /** Characters in a note. The server accepts no more. */
   noteMaxLength: 20_000,
-  /** A new memory this close to an existing place joins it (metres). */
-  placeMergeDistance: 40,
+  /**
+   * A new memory this close to an existing place joins it (metres). No more than `unlockRadius`,
+   * or a memory might not open where it was made.
+   */
+  placeMergeDistance: 7,
   /** How close you must be to open a place (metres). */
-  unlockRadius: 75,
+  unlockRadius: 7,
+  /** How close you must be to see that something is there, still locked (metres). */
+  viewRadius: 20,
   /** How far you must go before it locks again (metres). */
-  relockDistance: 110,
+  relockDistance: 12,
   /** Fixes in a row beyond `relockDistance` needed to lock. */
-  relockFixes: 2,
+  relockFixes: 3,
+  /** How far you must have been for opening it to count as coming back (metres). */
+  awayDistance: 110,
   /** GPS accuracy needed to unlock right away (metres). */
-  goodAccuracy: 50,
+  goodAccuracy: 10,
   /** Accuracy accepted after `fallbackAfter` of trying (metres). */
-  fallbackAccuracy: 100,
+  fallbackAccuracy: 25,
   fallbackAfter: 15_000,
+  /** Accuracy good enough for anything but unlocking, such as saving a memory (metres). */
+  usableAccuracy: 100,
   /** A location fix older than this can't unlock anything. */
   maxFixAge: 15_000,
 
-  /** Background geofence size (metres). */
-  arrivalRadius: 150,
+  /** Background geofence size (metres). iOS doesn't notice smaller ones reliably. */
+  arrivalRadius: 100,
   /** iOS allows about 20 monitored areas per app. */
   maxGeofences: 20,
   minUserCircle: 200,

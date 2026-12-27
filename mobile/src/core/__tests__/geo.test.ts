@@ -37,13 +37,13 @@ test('invalid coordinates and 0,0 are ignored', () => {
 
 describe('matching a memory to a place', () => {
   const places = [{ id: 'home', ...home }];
-  test('39 m joins, 41 m does not', () => {
-    expect(matchPlace(places, offset(home, 39, 45))?.id).toBe('home');
-    expect(matchPlace(places, offset(home, 41, 45))).toBeNull();
+  test('6 m joins, 8 m does not', () => {
+    expect(matchPlace(places, offset(home, 6, 45))?.id).toBe('home');
+    expect(matchPlace(places, offset(home, 8, 45))).toBeNull();
   });
   test('the nearest place wins', () => {
-    const other = { id: 'other', ...offset(home, 60, 90) };
-    expect(matchPlace([...places, other], offset(home, 35, 90))?.id).toBe('other');
-    expect(matchPlace([other, ...places], offset(home, 25, 90))?.id).toBe('home');
+    const other = { id: 'other', ...offset(home, 11, 90) };
+    expect(matchPlace([...places, other], offset(home, 6.5, 90))?.id).toBe('other');
+    expect(matchPlace([other, ...places], offset(home, 4.5, 90))?.id).toBe('home');
   });
 });

@@ -23,7 +23,7 @@ describe('choosing geofences', () => {
     const circle = regions[19]!;
     expect(circle.identifier).toBe(USER_CIRCLE);
     // The nearest unmonitored place is 20 km away.
-    expect(circle.radius).toBeCloseTo(20_000 - 150, 0);
+    expect(circle.radius).toBeCloseTo(20_000 - 100, 0);
     expect(distance(circle, user)).toBe(0);
   });
 

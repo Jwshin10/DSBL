@@ -28,7 +28,7 @@ test('a locked place carries no content', async () => {
   fixAt(500);
   const [place] = gate.getSnapshot().places;
   expect(Object.keys(place!).sort()).toEqual([
-    'coordinate', 'distance', 'fetched', 'friend', 'id', 'memoryCount', 'name', 'open',
+    'coordinate', 'distance', 'fetched', 'friend', 'id', 'memoryCount', 'name', 'near', 'open',
   ]);
   expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
 });
@@ -40,8 +40,9 @@ test('content comes out only while the place is open', async () => {
   expect(() => gate.memories(placeID)).toThrow(LockedError);
   expect(() => gate.setNote(memoryID, 'x')).toThrow(LockedError);
   expect(() => gate.deleteMemory(memoryID)).toThrow(LockedError);
-  fixAt(20);
+  fixAt(5);
   expect(gate.memories(placeID)[0]!.note).toBe('secret');
+  fixAt(200);
   fixAt(200);
   expect(gate.isOpen(placeID)).toBe(true);
   fixAt(200);
@@ -81,11 +82,54 @@ test('a memory saved where you stand opens at once, without counting as a return
   gate.reload();
   expect(gate.isOpen(placeID)).toBe(true);
   expect(returns).toEqual([]);
-  fixAt(300);
-  fixAt(300);
-  fixAt(10);
+  for (let i = 0; i < 3; i++) fixAt(300);
+  fixAt(5);
   expect(returns).toEqual([[placeID]]);
   expect(f.db.first('SELECT firstReturnAt FROM place')).toMatchObject({ firstReturnAt: f.clock.at });
+});
+
+test('within 20 m a place can be seen but not opened', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  const { placeID } = await save();
+  const seen = () => gate.getSnapshot().places.map((p) => [p.near, p.open])[0];
+  fixAt(21);
+  expect(seen()).toEqual([false, false]);
+  fixAt(19);
+  expect(seen()).toEqual([true, false]);
+  expect(() => gate.memories(placeID)).toThrow(LockedError);
+  expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
+  fixAt(6);
+  expect(seen()).toEqual([false, true]);
+  // Too rough to say, and too old.
+  for (let i = 0; i < 3; i++) fixAt(15);
+  fixAt(15, 60);
+  expect(seen()).toEqual([false, false]);
+  fixAt(15);
+  expect(seen()).toEqual([true, false]);
+  f.clock.at += 20_000;
+  gate.tick();
+  expect(seen()).toEqual([false, false]);
+});
+
+test('stepping out and back in is one return, going away and back is another', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  await save();
+  f.clock.at += 400 * 86_400_000;
+  const returns: string[][] = [];
+  gate.onReturn((ids) => returns.push(ids));
+  const leaveTo = (metres: number) => {
+    for (let i = 0; i < 3; i++) fixAt(metres);
+    expect(gate.getSnapshot().places[0]!.open).toBe(false);
+  };
+  fixAt(0);
+  leaveTo(15);
+  fixAt(0);
+  expect(returns).toHaveLength(1);
+  leaveTo(200);
+  fixAt(0);
+  leaveTo(15);
+  fixAt(0);
+  expect(returns).toHaveLength(2);
 });
 
 test('reports why nothing opens', async () => {
@@ -151,14 +195,14 @@ describe('correcting a location', () => {
     gate.moveMemories(groups[1]!.ids, offset(park, 200, 0), null);
     expect(gate.getSnapshot().places.map((p) => p.memoryCount).sort()).toEqual([1, 2]);
     // The whole place moves a little: nothing stays to pull it back.
-    gate.moveMemories(groups[0]!.ids, offset(park, 20, 0), 'Moved');
+    gate.moveMemories(groups[0]!.ids, offset(park, 5, 0), 'Moved');
     expect(gate.getSnapshot().places.map((p) => p.name)).toContain('Moved');
   });
   test('moving next to another place joins it', async () => {
     const { gate, save } = await setup();
     const a = await save();
     const b = await save(offset(park, 500, 0));
-    gate.moveMemories([b.memoryID], offset(park, 10, 0), null);
+    gate.moveMemories([b.memoryID], offset(park, 5, 0), null);
     expect(gate.getSnapshot().places).toMatchObject([{ id: a.placeID, memoryCount: 2 }]);
   });
 });

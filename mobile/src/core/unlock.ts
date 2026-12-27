@@ -34,6 +34,13 @@ export function fixCanUnlock(
   return fix.accuracy <= tuning.fallbackAccuracy && triedFor >= tuning.fallbackAfter;
 }
 
+/** How brightly a place glows: full when it can open, dimmer the further away it is. */
+export function brightness(metres: number): number {
+  if (metres <= tuning.unlockRadius) return 1;
+  const out = (metres - tuning.unlockRadius) / (tuning.viewRadius - tuning.unlockRadius);
+  return 0.85 - 0.65 * Math.min(1, out);
+}
+
 export function stepLock(
   state: LockState,
   places: readonly (Coordinate & { id: string })[],

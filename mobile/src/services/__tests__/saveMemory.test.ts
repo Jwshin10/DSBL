@@ -24,11 +24,11 @@ test('stores the file, the place and the record', async () => {
   expect(f.db.first('SELECT decision FROM assetDecision')).toMatchObject({ decision: 'saved' });
 });
 
-test('joins a place 39 m away, but not 41 m away', async () => {
+test('joins a place 6 m away, but not 8 m away', async () => {
   const f = fakes();
   const first = await saveMemory(f, photo);
-  const near = await saveMemory(f, { ...photo, at: offset(park, 39, 0) });
-  const far = await saveMemory(f, { ...photo, at: offset(park, 41, 180) });
+  const near = await saveMemory(f, { ...photo, at: offset(park, 6, 0) });
+  const far = await saveMemory(f, { ...photo, at: offset(park, 8, 180) });
   expect(near.placeID).toBe(first.placeID);
   expect(far.isNewPlace).toBe(true);
 });

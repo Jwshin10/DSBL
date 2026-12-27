@@ -1,3 +1,5 @@
+import { tuning } from '@/core/tuning';
+
 const IMPERIAL = /-(US|LR|MM)\b/i;
 
 function locale(): string {
@@ -7,7 +9,7 @@ function locale(): string {
 export function formatDistance(metres: number, imperial = IMPERIAL.test(locale())): string {
   if (imperial) {
     const feet = metres * 3.28084;
-    if (feet < 1000) return `${roundTo(feet, 10)} ft`;
+    if (feet < 1000) return `${feet < 100 ? Math.round(feet) : roundTo(feet, 10)} ft`;
     const miles = metres / 1609.344;
     return `${miles < 10 ? miles.toFixed(1) : Math.round(miles).toLocaleString()} mi`;
   }
@@ -15,6 +17,9 @@ export function formatDistance(metres: number, imperial = IMPERIAL.test(locale()
   const km = metres / 1000;
   return `${km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString()} km`;
 }
+
+/** How much closer the user must get to open a place this far away. */
+export const formatToGo = (metres: number) => formatDistance(Math.max(1, metres - tuning.unlockRadius));
 
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 
