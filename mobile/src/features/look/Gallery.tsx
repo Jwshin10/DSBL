@@ -1,0 +1,57 @@
+import { useCallback, useState } from 'react';
+import { FlatList, useWindowDimensions, View, type ListViewToken } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { OpenMemory } from '@/services/unlockGate';
+import { strings } from '@/strings';
+import { space, T } from '@/ui';
+
+import { MemoryActions } from './MemoryActions';
+import { MemoryPage } from './MemoryPage';
+
+const MOSTLY_VISIBLE = { itemVisiblePercentThreshold: 60 };
+
+/** Open memories as full-screen pages, for when the camera isn't available or wanted. */
+export function Gallery({ memories }: { memories: OpenMemory[] }) {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const [current, setCurrent] = useState(0);
+  const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    const index = viewableItems[0]?.index;
+    if (typeof index === 'number') setCurrent(index);
+  }, []);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <FlatList
+        data={memories}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(m) => m.id}
+        getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
+        onViewableItemsChanged={onViewable}
+        viewabilityConfig={MOSTLY_VISIBLE}
+        initialNumToRender={1}
+        windowSize={3}
+        renderItem={({ item, index }) => (
+          <View style={{ width, height }}>
+            <MemoryPage memory={item} active={index === current}>
+              <MemoryActions memory={item} onGone={() => undefined} />
+            </MemoryPage>
+          </View>
+        )}
+      />
+      {memories.length > 1 && (
+        <T
+          variant="small"
+          color="#fff"
+          center
+          style={{ position: 'absolute', top: insets.top + space.m + 4, left: 70, right: 70 }}
+        >
+          {strings.look.page(Math.min(current, memories.length - 1) + 1, memories.length)}
+        </T>
+      )}
+    </View>
+  );
+}

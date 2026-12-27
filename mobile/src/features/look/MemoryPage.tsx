@@ -1,0 +1,98 @@
+import { useEvent } from 'expo';
+import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useEffect } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { howLongAgo } from '@/core/dates';
+import { useAppActive } from '@/features/hooks';
+import { clock } from '@/services/app';
+import type { OpenMemory } from '@/services/unlockGate';
+import { strings } from '@/strings';
+import { darkTheme, space, T } from '@/ui';
+import { formatDate } from '@/ui/format';
+
+/** One open memory, full screen. Only the `active` one plays. */
+export function MemoryPage({
+  memory, active, children,
+}: {
+  memory: OpenMemory;
+  active: boolean;
+  children?: React.ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const caption = `${formatDate(memory.capturedAt, memory.timeZoneID)} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
+  const isNote = memory.kind === 'note';
+  return (
+    <View style={styles.page}>
+      {memory.kind === 'photo' && (
+        <Image
+          source={memory.mediaUri}
+          placeholder={memory.thumbnailUri}
+          placeholderContentFit="contain"
+          contentFit="contain"
+          transition={200}
+          style={StyleSheet.absoluteFill}
+          accessible
+          accessibilityLabel={`${strings.look.photo}, ${caption}`}
+        />
+      )}
+      {memory.kind === 'video' && memory.mediaUri && <Video uri={memory.mediaUri} active={active} />}
+      {isNote && (
+        <ScrollView contentContainerStyle={styles.note} style={{ marginTop: insets.top + 60 }}>
+          <T style={styles.noteText} color={darkTheme.text}>{memory.note}</T>
+        </ScrollView>
+      )}
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.caption,
+          { paddingBottom: insets.bottom + space.m },
+          // Leave the player's own controls free.
+          memory.kind === 'video' && styles.aboveControls,
+        ]}
+      >
+        {!isNote && memory.note && <T color="#fff" style={styles.shadow}>{memory.note}</T>}
+        <T variant="small" color="rgba(255,255,255,0.85)" style={styles.shadow}>{caption}</T>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+function Video({ uri, active }: { uri: string; active: boolean }) {
+  const inForeground = useAppActive();
+  const playing = active && inForeground;
+  const player = useVideoPlayer(uri, (p) => {
+    // Sound follows the silent switch: nothing here asks iOS to play through it.
+    p.loop = false;
+  });
+  const { status } = useEvent(player, 'statusChange', { status: player.status });
+  useEffect(() => {
+    if (playing) player.play();
+    else player.pause();
+  }, [player, playing]);
+  return (
+    <>
+      <VideoView
+        player={player}
+        style={StyleSheet.absoluteFill}
+        contentFit="contain"
+        nativeControls={active}
+        fullscreenOptions={{ enable: false }}
+        accessibilityLabel={strings.look.video}
+      />
+      {status === 'loading' && <ActivityIndicator style={StyleSheet.absoluteFill} color="#fff" />}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: '#000' },
+  caption: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, gap: space.s },
+  aboveControls: { bottom: 90 },
+  shadow: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
+  note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 180 },
+  noteText: { fontSize: 24, lineHeight: 33 },
+});

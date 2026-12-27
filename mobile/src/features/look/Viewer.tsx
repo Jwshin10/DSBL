@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { Modal, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { OpenMemory } from '@/services/unlockGate';
+import { strings } from '@/strings';
+import { darkTheme, RoundButton, space } from '@/ui';
+
+import { MemoryActions } from './MemoryActions';
+import { MemoryPage } from './MemoryPage';
+
+/**
+ * One memory brought forward. It holds its own copy, so if the place locks while someone is
+ * watching they can finish. Changing it still goes through the gate.
+ */
+export function Viewer({ memory: initial, onClose }: { memory: OpenMemory; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  const [memory, setMemory] = useState(initial);
+  return (
+    <Modal visible animationType="fade" onRequestClose={onClose}>
+      <MemoryPage memory={memory} active>
+        <MemoryActions memory={memory} onChanged={(note) => setMemory({ ...memory, note })} onGone={onClose} />
+      </MemoryPage>
+      <View style={{ position: 'absolute', top: insets.top + space.s, right: space.m }}>
+        <RoundButton
+          icon="xmark" size={44} tint="#fff" background={darkTheme.raised}
+          label={strings.common.close} onPress={onClose}
+        />
+      </View>
+    </Modal>
+  );
+}

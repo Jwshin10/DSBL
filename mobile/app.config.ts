@@ -1,0 +1,77 @@
+import type { ExpoConfig } from 'expo/config';
+
+/**
+ * Free Apple IDs can't share a bundle ID, so each person can set their own for local builds:
+ * DSBL_BUNDLE_ID in the environment. Released builds use the default.
+ */
+const bundleIdentifier = process.env.DSBL_BUNDLE_ID ?? 'com.dsbl.app.dev';
+
+const uses = {
+  photos: 'DSBL looks for photos and videos you’ve taken and asks which ones to keep as memories.',
+  savePhotos: 'DSBL saves photos and videos you take in the app to your library, so you don’t lose them.',
+  locationInUse: 'DSBL uses your location to open memories when you’re back where they happened, and to place new ones.',
+  locationAlways: 'DSBL can tell you when you return to a place with a memory, even when the app is closed. Your location never leaves your iPhone.',
+  camera: 'DSBL shows your memories over what’s in front of you, and lets you take new ones.',
+  microphone: 'DSBL records sound with the videos you take.',
+  motion: 'DSBL uses the way you hold your iPhone to show each memory in the direction it was taken.',
+};
+
+const config: ExpoConfig = {
+  name: 'DSBL',
+  slug: 'dsbl',
+  scheme: 'dsbl',
+  version: '0.1.0',
+  platforms: ['ios'],
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  userInterfaceStyle: 'automatic',
+  ios: {
+    bundleIdentifier,
+    supportsTablet: false,
+    config: { usesNonExemptEncryption: false },
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [],
+      // Reasons declared by the app's packages. iOS wants them in the app's own manifest too.
+      NSPrivacyAccessedAPITypes: [
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+          NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace',
+          NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'],
+        },
+        {
+          NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+          NSPrivacyAccessedAPITypeReasons: ['CA92.1'],
+        },
+      ],
+    },
+  },
+  plugins: [
+    'expo-router',
+    'expo-sqlite',
+    'expo-background-task',
+    ['expo-splash-screen', { image: './assets/images/splash.png', imageWidth: 120, backgroundColor: '#FAF7F2', dark: { image: './assets/images/splash.png', backgroundColor: '#0F0E0D' } }],
+    ['expo-media-library', { photosPermission: uses.photos, savePhotosPermission: uses.savePhotos, preventAutomaticLimitedAccessAlert: true }],
+    ['expo-image-picker', { photosPermission: uses.photos, cameraPermission: uses.camera, microphonePermission: uses.microphone }],
+    ['expo-location', {
+      locationWhenInUsePermission: uses.locationInUse,
+      locationAlwaysAndWhenInUsePermission: uses.locationAlways,
+      locationAlwaysPermission: uses.locationAlways,
+      motionUsagePermission: uses.motion,
+      // Precise Location is changed in Settings, so the temporary prompt isn't used.
+      locationFullAccuracyPermission: false,
+    }],
+    ['expo-camera', { cameraPermission: uses.camera, microphonePermission: uses.microphone, barcodeScannerEnabled: false }],
+    ['expo-sensors', { motionPermission: uses.motion }],
+    ['expo-video', { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
+    // Local notifications only: free Apple accounts can't sign apps that use remote push.
+    ['expo-notifications', { enableRemoteNotifications: false }],
+  ],
+  experiments: { typedRoutes: true },
+};
+
+export default config;

@@ -1,0 +1,88 @@
+import { plausibleDate } from '@/core/dates';
+import { assetCoordinate } from '@/core/moments';
+import type { Coordinate, FoundAsset, LocationSource, MemoryKind } from '@/core/types';
+import { clock, photos, save, settings, suggestions } from '@/services/app';
+import { orCancelled } from '@/services/ports';
+
+/** Something the user chose to keep, before it has everything a memory needs. */
+export type Draft = {
+  key: string;
+  kind: MemoryKind;
+  /** The photo's ID in the library, if it has one. */
+  assetID: string | null;
+  /** A file made by the camera or the system picker. Library items get theirs when saving. */
+  fileUri: string | null;
+  capturedAt: number | null;
+  at: Coordinate | null;
+  accuracy: number | null;
+  locationSource: LocationSource;
+  heading: number | null;
+  note: string | null;
+  durationMs: number | null;
+  pixelWidth: number | null;
+  pixelHeight: number | null;
+  /** Taken in the app, so it should also go to Photos. */
+  isCapture: boolean;
+};
+
+export function draftFromAsset(asset: FoundAsset, note: string): Draft {
+  return {
+    key: asset.assetID,
+    kind: asset.kind,
+    assetID: asset.assetID,
+    fileUri: null,
+    capturedAt: asset.capturedAt,
+    at: assetCoordinate(asset),
+    accuracy: null,
+    locationSource: 'photoMetadata',
+    heading: null,
+    note: note.trim() || null,
+    durationMs: asset.durationMs,
+    pixelWidth: asset.pixelWidth,
+    pixelHeight: asset.pixelHeight,
+    isCapture: false,
+  };
+}
+
+export const previewUri = (draft: Draft) => draft.fileUri ?? draft.assetID;
+export const needsPlace = (draft: Draft) => draft.at === null;
+export const needsDate = (draft: Draft) => !plausibleDate(draft.capturedAt, clock.now());
+
+/** Saves one draft that has a place and a date. */
+export async function saveDraft(draft: Draft, signal: AbortSignal) {
+  if (!draft.at || draft.capturedAt === null) throw new Error('Draft is incomplete');
+  let { heading } = draft;
+  let uri = draft.fileUri;
+  if (draft.kind !== 'note' && !uri) {
+    // May download from iCloud, so it can be cancelled.
+    uri = await orCancelled(photos.file(draft.assetID!), signal);
+    if (draft.kind === 'photo') heading = await orCancelled(photos.heading(draft.assetID!), signal);
+  }
+  if (draft.isCapture && uri && !draft.assetID && settings.get('saveCapturesToPhotos')) {
+    try {
+      draft.assetID = await photos.add(uri);
+      if (draft.assetID) {
+        suggestions.markSaved(draft.assetID, draft.kind === 'video' ? 'video' : 'photo');
+      }
+    } catch {
+      // The memory matters more than the extra copy.
+    }
+  }
+  return save(
+    {
+      kind: draft.kind,
+      capturedAt: draft.capturedAt,
+      at: draft.at,
+      horizontalAccuracy: draft.accuracy,
+      locationSource: draft.locationSource,
+      heading,
+      note: draft.note,
+      media:
+        draft.kind === 'note' || !uri
+          ? undefined
+          : { kind: draft.kind, uri, temporary: draft.fileUri !== null },
+      sourceAssetID: draft.assetID,
+    },
+    signal,
+  );
+}
