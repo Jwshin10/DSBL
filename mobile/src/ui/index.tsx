@@ -83,7 +83,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         { backgroundColor: background, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
-        selected && { boxShadow: `inset 0 0 0 2px ${theme.glow}` },
+        selected && { boxShadow: `inset 0 0 0 2px ${theme.sea}` },
         style,
       ]}
     >

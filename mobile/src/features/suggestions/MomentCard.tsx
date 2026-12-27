@@ -122,11 +122,11 @@ export function Tile({
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.tile, { backgroundColor: theme.raised }, selected && { borderColor: theme.glow, borderWidth: 3 }]}
+      style={[styles.tile, { backgroundColor: theme.raised }, selected && { borderColor: theme.sea, borderWidth: 3 }]}
     >
       <Image source={uri} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={asset.assetID} />
-      <View style={[styles.check, { backgroundColor: selected ? theme.glow : 'rgba(0,0,0,0.35)' }]}>
-        {selected && <Icon name="checkmark" size={14} color={theme.onGlow} />}
+      <View style={[styles.check, { backgroundColor: selected ? theme.sea : 'rgba(0,0,0,0.35)' }]}>
+        {selected && <Icon name="checkmark" size={14} color={theme.onSea} />}
       </View>
       <View style={styles.tags}>
         {asset.kind === 'video' && (

@@ -39,7 +39,7 @@ export const Pin = memo(
               {
                 width: size, height: size, borderRadius: size / 2,
                 backgroundColor: open ? theme.glow : theme.surface,
-                borderColor: open || selected ? theme.glow : theme.line,
+                borderColor: open ? theme.glow : selected ? theme.sea : theme.line,
               },
             ]}
           >

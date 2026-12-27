@@ -224,7 +224,7 @@ function Toggle({
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        trackColor={{ true: theme.glow }}
+        trackColor={{ true: theme.sea }}
         accessibilityLabel={label}
         accessibilityHint={body}
       />

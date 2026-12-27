@@ -69,7 +69,7 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-sqlite',
     'expo-background-task',
-    ['expo-splash-screen', { image: './assets/images/splash.png', imageWidth: 120, backgroundColor: '#FAF7F2', dark: { image: './assets/images/splash-dark.png', backgroundColor: '#0F0E0D' } }],
+    ['expo-splash-screen', { image: './assets/images/splash.png', imageWidth: 120, backgroundColor: '#FCF5EB', dark: { image: './assets/images/splash-dark.png', backgroundColor: '#171017' } }],
     ['expo-media-library', { photosPermission: uses.photos, savePhotosPermission: uses.savePhotos, preventAutomaticLimitedAccessAlert: true }],
     ['expo-image-picker', { photosPermission: uses.photos, cameraPermission: uses.camera, microphonePermission: uses.microphone }],
     ['expo-location', {
