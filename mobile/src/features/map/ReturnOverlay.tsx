@@ -6,18 +6,17 @@ import Animated, {
   withTiming, type SharedValue,
 } from 'react-native-reanimated';
 
-import { strings } from '@/strings';
 import { Icon, space, T, useTheme } from '@/ui';
 
 /** The one moment that gets a real animation: a place opens because the user came back. */
-export function ReturnOverlay({ name, onDone }: { name: string; onDone: () => void }) {
+export function ReturnOverlay({ title, name, onDone }: { title: string; name: string; onDone: () => void }) {
   const theme = useTheme();
   const still = useReducedMotion();
   const progress = useSharedValue(still ? 1 : 0);
 
   useEffect(() => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    AccessibilityInfo.announceForAccessibility(`${strings.map.returnTitle}. ${name}`);
+    AccessibilityInfo.announceForAccessibility(`${title}. ${name}`);
     if (!still) progress.set(withTiming(1, { duration: 1800, easing: Easing.out(Easing.cubic) }));
     const timer = setTimeout(onDone, 2600);
     return () => clearTimeout(timer);
@@ -37,7 +36,7 @@ export function ReturnOverlay({ name, onDone }: { name: string; onDone: () => vo
         <Badge progress={progress} />
       </View>
       <View style={{ gap: space.xs, padding: space.l }}>
-        <T variant="title" center>{strings.map.returnTitle}</T>
+        <T variant="title" center>{title}</T>
         <T variant="heading" dim center>{name}</T>
       </View>
     </Animated.View>

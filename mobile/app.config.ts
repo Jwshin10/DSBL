@@ -18,8 +18,8 @@ const forExpoGo = process.env.DSBL_PUBLISH === '1' && projectId;
 const uses = {
   photos: 'Linger looks for photos and videos you’ve taken and asks which ones to keep as memories.',
   savePhotos: 'Linger saves photos and videos you take in the app to your library, so you don’t lose them.',
-  locationInUse: 'Linger uses your location to open memories when you’re back where they happened, and to place new ones.',
-  locationAlways: 'Linger can tell you when you return to a place with a memory, even when the app is closed. Your location never leaves your iPhone.',
+  locationInUse: 'Linger uses your location to open memories when you’re back where they happened, to place new ones, and to find friends nearby when you ask.',
+  locationAlways: 'Linger can tell you when you return to a place with a memory, even when the app is closed. That check happens on your iPhone.',
   camera: 'Linger shows your memories over what’s in front of you, and lets you take new ones.',
   microphone: 'Linger records sound with the videos you take.',
   motion: 'Linger uses the way you hold your iPhone to show each memory in the direction it was taken.',
@@ -47,7 +47,13 @@ const config: ExpoConfig = {
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyTrackingDomains: [],
-      NSPrivacyCollectedDataTypes: [],
+      // Only from people who add friends: their account, and what they choose to share.
+      NSPrivacyCollectedDataTypes: ['EmailAddress', 'UserID', 'PhotosorVideos', 'PreciseLocation', 'OtherUserContent'].map((type) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      })),
       // Reasons declared by the app's packages. iOS wants them in the app's own manifest too.
       NSPrivacyAccessedAPITypes: [
         {

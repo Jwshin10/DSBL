@@ -10,7 +10,7 @@ It fills itself from your photo library: the app finds photos you've taken, read
 
 ### Rules that must always hold
 
-1. **Private.** You only ever see your own memories. There are no accounts, feeds, sharing or followers, and no server.
+1. **Private unless you share it.** A memory stays on the phone unless its owner picks friends to share it with. An account is needed only for friends. There are no feeds, followers or public profiles.
 2. **Location is the only lock.** Time and weather never affect whether a memory opens. The date is shown once it's open.
 3. **No way around the lock.** No preview, search, scrolling or payment reveals a locked memory.
 4. **Nothing is saved without asking.** The app suggests; the user chooses.
@@ -18,7 +18,7 @@ It fills itself from your photo library: the app finds photos you've taken, read
 
 ### Not in version 1
 
-Android, iPad layouts, a web version, accounts, sharing, AI captions, editing tools, payments, analytics, iCloud sync (see section 12).
+Android, iPad layouts, a web version, AI captions, editing tools, payments, analytics, iCloud sync (see section 12).
 
 ## 2. Platform
 
@@ -37,6 +37,7 @@ The app is built by two people, one on Windows and one on a Mac. Everything here
 | Media | `expo-image`, `expo-video`, `expo-image-manipulator` |
 | Notifications | `expo-notifications`, local only |
 | Background work | `expo-task-manager`, `expo-background-task` |
+| Friends' server | Supabase: `supabase/schema.sql`, called with `@supabase/supabase-js` |
 | Animation | `react-native-reanimated`, `expo-haptics` |
 | Tests | Jest with `jest-expo` |
 
@@ -173,6 +174,10 @@ Stored in SQLite. Turn on foreign keys. Store times as UTC milliseconds and IDs 
 - `id`, `name`, `latitude`, `longitude`, `radius` (default 150 m)
 
 **Setting**: `key` and `value`, including the time of the last successful photo scan and the monitored geofences.
+
+**FriendPlace**: a copy of what the server says about a place a friend shared: who, where, its name and how many memories. Never what they are.
+
+**Share**: `memoryID`, `accountID`, the chosen `people`, and what was last `sent`, so sharing catches up after being offline.
 
 ### Media files
 
@@ -365,11 +370,13 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button hides every pin and the nearest place; memories still open on arrival |
+| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Permissions and their status, notifications, showing memories on the map, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Permissions and their status, notifications, which memories the map shows, ignored areas, save captures to Photos, storage used, delete everything |
+| **Friends** | Sign in, username, adding by username, requests, friends, blocked people, account |
+| **Nearby** | People within about 150 m who have this screen open |
 | **Developer** | Fake location and live distances. Development only |
 
 There is no search and no list of memories, by design.
@@ -403,17 +410,27 @@ Every permission can be refused without a dead end. Show what still works and a 
 
 Quiet and personal. Dark-friendly, large imagery, little text, no streaks or scores. Opening a place is the one moment that gets a real animation and a haptic. Support light and dark mode, Dynamic Type, VoiceOver and Reduce Motion. Use system fonts. Keep all text in one strings file.
 
+### Friends and sharing
+
+- People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
+- **Nearby** works only while both people have it open. It shows usernames, never distances or positions, and the server forgets a position after 30 seconds.
+- When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
+- A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
+- Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
+- A friend can remove a place from their map or report a memory.
+- Arrival alerts cover only the user's own places.
+
 ## 12. Privacy
 
-- Memories stay on the phone. The app has no backend, analytics or crash reporting service. Expo is used to build the app and never receives memories.
+- Memories stay on the phone, except those the user shares: these go to the app's Supabase project with their place, and only the chosen friends can open them. The server also holds email addresses, usernames and friendships. The location is sent only while Nearby is open and when a friend's place opens. There are no analytics or crash reporting services. Expo is used to build the app and never receives memories.
 - The exception to disclose: Apple Maps receives coordinates and search text to draw maps and look up names. iOS device backups may also include the app's files.
 - Set plain-language permission reasons through the package plugins in `app.config.ts`: photo library access, saving to the library, location while in use, location always, camera, microphone and motion.
 - Declare the "required reason" APIs the app and its packages use under `ios.privacyManifests` in `app.config.ts`.
-- **Delete everything** removes all records, files, geofences and pending notifications, and never touches Photos.
+- **Delete everything** removes all records, files, geofences and pending notifications, stops sharing everything, and never touches Photos.
 
 ### Later: iCloud sync
 
-Version 1 keeps memories on one phone, recovered only through a device backup. The natural next step is syncing through the user's own private iCloud database, which still needs no server but does need the paid Apple membership and native code. Don't build it now.
+Version 1 keeps the user's own memories on one phone, recovered only through a device backup. The natural next step is syncing through the user's own private iCloud database, which doesn't use the friends' server but does need the paid Apple membership and native code. Don't build it now.
 
 ## 13. Build order
 

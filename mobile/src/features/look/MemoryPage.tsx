@@ -22,7 +22,7 @@ export function MemoryPage({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const caption = `${formatDate(memory.capturedAt, memory.timeZoneID)} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
+  const caption = `${memory.from ? `${strings.look.from(memory.from.username)} · ` : ''}${formatDate(memory.capturedAt, memory.timeZoneID)} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
   const isNote = memory.kind === 'note';
   return (
     <View style={styles.page}>

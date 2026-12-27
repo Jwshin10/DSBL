@@ -1,8 +1,10 @@
+import type { Person } from '@/core/friends';
 import { distance } from '@/core/geo';
 import { matchPlace } from '@/core/places';
 import { tuning } from '@/core/tuning';
 import type { Coordinate, Fix, LockedPlace, MemoryKind } from '@/core/types';
 import { fixCanUnlock, startTrying, stepLock, type LockState } from '@/core/unlock';
+import { friendPlaces, setFriendPlaceOpened } from '@/db/friends';
 import * as memories from '@/db/memories';
 import * as places from '@/db/places';
 import type { Db } from '@/db/types';
@@ -21,12 +23,24 @@ export type OpenMemory = {
   note: string | null;
   mediaUri: string | null;
   thumbnailUri: string | null;
+  /** The friend who shared it; null for the user's own. */
+  from: Person | null;
+};
+
+/** Content of friends' places, which has to be fetched once they are open. */
+export type FriendContent = {
+  status(placeID: string): 'loading' | 'ready' | 'failed';
+  memories(placeID: string): OpenMemory[];
 };
 
 export type PlaceView = LockedPlace & {
   open: boolean;
   /** Metres, or null while the location is unknown. */
   distance: number | null;
+  /** The friend whose place it is; null for the user's own. */
+  friend: Person | null;
+  /** Whether what's at a friend's place has arrived. Null while it's locked. */
+  fetched: 'loading' | 'ready' | 'failed' | null;
 };
 
 export type GateStatus =
@@ -73,10 +87,12 @@ export function createUnlockGate(deps: {
   clock: Clock;
   media: Pick<MediaFiles, 'uri' | 'remove'>;
   makeID: MakeID;
+  friendContent?: FriendContent;
 }) {
   const { db, clock, media } = deps;
   const changed = createSignal();
   const returned = createSignal<string[]>();
+  const friendOpened = createSignal<string>();
   /** Places seen from outside since launch, so opening them counts as a return. */
   const seenFromOutside = new Set<string>();
   let lock: LockState = startTrying(clock.now());
@@ -96,11 +112,20 @@ export function createUnlockGate(deps: {
 
   function build(): GateSnapshot {
     const open = new Set(lock.openIDs);
+    const away = (at: Coordinate) => (fix && precise ? distance(at, fix) : null);
     const views = places.placeSummaries(db).map((p): PlaceView => ({
-      ...p,
-      open: open.has(p.id),
-      distance: fix && precise ? distance(p.coordinate, fix) : null,
+      ...p, open: open.has(p.id), distance: away(p.coordinate), friend: null, fetched: null,
     }));
+    for (const p of friendPlaces(db)) {
+      const coordinate = { latitude: p.latitude, longitude: p.longitude };
+      views.push({
+        id: p.id, name: p.name, coordinate, memoryCount: p.memoryCount,
+        open: open.has(p.id),
+        distance: away(coordinate),
+        friend: { id: p.ownerID, username: p.ownerName },
+        fetched: open.has(p.id) ? (deps.friendContent?.status(p.id) ?? 'failed') : null,
+      });
+    }
     views.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
     return { status: status(), fix, places: views };
   }
@@ -113,12 +138,13 @@ export function createUnlockGate(deps: {
   function evaluate(isNewFix: boolean) {
     if (!running || !fix) return publish();
     const now = clock.now();
-    const all = places.allPlaces(db);
-    const step = stepLock(lock, all, fix, now, precise, isNewFix);
+    const own = places.allPlaces(db);
+    const shared = friendPlaces(db);
+    const step = stepLock(lock, [...own, ...shared], fix, now, precise, isNewFix);
     lock = step.state;
 
     const comebacks: string[] = [];
-    for (const place of all) {
+    for (const place of own) {
       if (step.opened.includes(place.id)) {
         places.setPlaceTime(db, place.id, 'lastOpenedAt', now);
         const isReturn =
@@ -130,6 +156,15 @@ export function createUnlockGate(deps: {
           comebacks.push(place.id);
         }
       }
+    }
+    const reached: string[] = [];
+    for (const place of shared) {
+      if (!step.opened.includes(place.id)) continue;
+      if (place.openedAt === null || seenFromOutside.has(place.id)) comebacks.push(place.id);
+      if (place.openedAt === null) setFriendPlaceOpened(db, place.id, now);
+      reached.push(place.id);
+    }
+    for (const place of [...own, ...shared]) {
       if (
         !lock.openIDs.includes(place.id) &&
         fix.accuracy <= tuning.fallbackAccuracy &&
@@ -139,6 +174,7 @@ export function createUnlockGate(deps: {
       }
     }
     publish();
+    for (const id of reached) friendOpened.emit(id);
     if (comebacks.length > 0) returned.emit(comebacks);
   }
 
@@ -154,6 +190,8 @@ export function createUnlockGate(deps: {
     subscribe: changed.subscribe,
     /** Fires when the user comes back to a place and it opens. */
     onReturn: returned.subscribe,
+    /** A friend's place opened, so its content can be fetched. */
+    onFriendOpened: friendOpened.subscribe,
     getSnapshot: () => snapshot,
     isOpen,
 
@@ -192,6 +230,9 @@ export function createUnlockGate(deps: {
 
     memories(placeID: string): OpenMemory[] {
       if (!isOpen(placeID)) throw new LockedError();
+      if (snapshot.places.some((p) => p.id === placeID && p.friend)) {
+        return deps.friendContent?.memories(placeID) ?? [];
+      }
       return memories.memoriesAt(db, placeID).map((row) => ({
         id: row.id,
         placeID: row.placeID,
@@ -202,6 +243,7 @@ export function createUnlockGate(deps: {
         note: row.note,
         mediaUri: row.mediaFilename && media.uri(row.mediaFilename),
         thumbnailUri: row.thumbnailFilename && media.uri(row.thumbnailFilename),
+        from: null,
       }));
     },
 

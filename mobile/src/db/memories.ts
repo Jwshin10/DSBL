@@ -3,8 +3,8 @@ import type { LocationSource, MemoryKind } from '@/core/types';
 import type { Db } from './types';
 
 /**
- * Memory content. Only `unlockGate`, `saveMemory` and file clean-up may import this: ESLint
- * stops screens from doing so (see eslint.config.js).
+ * Memory content. Only `unlockGate`, `saveMemory`, `friends` (to send what was shared) and
+ * file clean-up may import this: ESLint stops screens from doing so (see eslint.config.js).
  */
 export type MemoryRow = {
   id: string;

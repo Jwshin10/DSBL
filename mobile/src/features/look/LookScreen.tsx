@@ -1,16 +1,16 @@
 import { useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tuning } from '@/core/tuning';
-import { useAppActive, useData, useScreenReader } from '@/features/hooks';
-import { settings } from '@/services/app';
+import { useAppActive, useData, useGate, useScreenReader } from '@/features/hooks';
+import { loadFriendPlace, settings } from '@/services/app';
 import { aimAvailable } from '@/services/native/aim';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, darkTheme, Message, RoundButton, Screen, space } from '@/ui';
+import { Button, darkTheme, Message, RoundButton, Screen, space, T } from '@/ui';
 
 import { CameraCards } from './CameraCards';
 import { Gallery } from './Gallery';
@@ -25,6 +25,7 @@ export function LookScreen() {
   const screenReader = useScreenReader();
   const preferGallery = useData(() => settings.get('preferGallery'));
   const memories = useOpenMemories();
+  const friendPlaces = useGate().places.filter((p) => p.open && p.friend);
   const [camera, askForCamera] = useCameraPermissions();
   const [sensors, setSensors] = useState<boolean | null>(null);
   /** The user's choice on this visit. */
@@ -56,6 +57,26 @@ export function LookScreen() {
   const asking = !gallery && camera !== null && !cameraOn;
 
   function body() {
+    if (locked && friendPlaces.some((p) => p.fetched === 'loading')) {
+      return (
+        <Screen center>
+          <ActivityIndicator size="large" />
+          <T center>{strings.look.fetching}</T>
+          <Button kind="plain" label={strings.common.close} onPress={() => router.back()} />
+        </Screen>
+      );
+    }
+    const failed = friendPlaces.filter((p) => p.fetched === 'failed');
+    if (locked && failed.length > 0) {
+      return (
+        <Screen center>
+          <Message title={strings.look.fetchFailed} body={strings.look.fetchFailedBody}>
+            <Button kind="primary" label={strings.common.tryAgain} onPress={() => failed.forEach((p) => loadFriendPlace(p.id))} />
+            <Button kind="plain" label={strings.common.close} onPress={() => router.back()} />
+          </Message>
+        </Screen>
+      );
+    }
     if (locked) {
       return (
         <Screen center>

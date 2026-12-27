@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, AppState } from 'react-native';
 
 import type { Coordinate } from '@/core/types';
-import { dataChanged, dataVersion, gate, geocoder } from '@/services/app';
+import { dataChanged, dataVersion, friends, gate, geocoder } from '@/services/app';
 import { location } from '@/services/native/location';
 
 export const useGate = () => useSyncExternalStore(gate.subscribe, gate.getSnapshot);
+
+export const useFriends = () => useSyncExternalStore(friends.subscribe, friends.getSnapshot);
 
 export const useLocationState = () =>
   useSyncExternalStore(location.subscribe, location.getSnapshot);

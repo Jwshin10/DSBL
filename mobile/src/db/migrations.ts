@@ -63,6 +63,30 @@ export const migrations: readonly string[] = [
     value TEXT NOT NULL
   );
   `,
+  // 2: friends and sharing, and four choices for the map instead of on or off
+  `
+  CREATE TABLE friendPlace (
+    id TEXT PRIMARY KEY NOT NULL,
+    ownerID TEXT NOT NULL,
+    ownerName TEXT NOT NULL,
+    placeID TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    name TEXT,
+    memoryCount INTEGER NOT NULL,
+    openedAt INTEGER
+  );
+  CREATE TABLE share (
+    memoryID TEXT NOT NULL,
+    accountID TEXT NOT NULL,
+    people TEXT NOT NULL,
+    sent TEXT,
+    problem TEXT,
+    PRIMARY KEY (memoryID, accountID)
+  );
+  INSERT INTO setting (key, value) SELECT 'mapFilter', '"none"' FROM setting WHERE key = 'showPins' AND value = 'false';
+  DELETE FROM setting WHERE key = 'showPins';
+  `,
 ];
 
 export function migrate(db: Db, steps: readonly string[] = migrations): void {

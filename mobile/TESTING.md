@@ -18,7 +18,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Location and lock**
 - [ ] A blue dot shows where you are, above the pins, and follows you as you walk. The arrow button moves the map to it.
-- [ ] The eye button hides and shows every pin, and Settings has the same switch. Hidden, the card names no place, the choice survives a restart, and a memory still opens when you arrive.
+- [ ] The eye button offers all, only mine, only friends' and none, and so does Settings. The pins and the card follow the choice, it survives a restart, and a hidden memory still opens when you arrive.
 - [ ] Standing at a place, tapping the dot opens that place.
 - [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
 - [ ] With a faked location: locked at 90 m, opens when you go there, locks at 500 m.
@@ -34,6 +34,18 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Next to a magnet or a car, cards fall back to an arc in front of you.
 - [ ] Videos follow the silent switch.
 - [ ] With the camera denied, the gallery opens instead.
+
+**Friends** (two iPhones, once the server is set up)
+- [ ] A code arrives by email for a new and a returning address, and signs in. A wrong code says so.
+- [ ] Adding by username: the request shows on the other phone, and Accept makes both friends.
+- [ ] Nearby: with the screen open on both phones, each sees the other within about 10 seconds. Leaving it removes you within 30.
+- [ ] Saving asks who to share with, once per batch. The friend gets a pin with your name and nothing else.
+- [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
+- [ ] Shared in flight mode, a memory arrives after reopening Linger with a connection.
+- [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.
+- [ ] A video over 50 MB saves, and Friends says it couldn't be shared.
+- [ ] Remove friend and Block take the pins off both maps. Report removes the memory and adds a row in Supabase.
+- [ ] Still signed in after a day and a restart. Delete account works.
 
 **Capture**
 - [ ] In Photo and Video, the switch-camera button sits just right of the shutter and is easy to reach. It dims while recording.
