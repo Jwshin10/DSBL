@@ -218,7 +218,7 @@ This lock is part of the experience, not security. The originals are still in th
 
 ### What a locked place shows
 
-Within 50 m, a pin on the map with the place name, how many memories are there and how far away it is, and an orb in the camera. Further away there is no pin, only a faint glow over an area of about 150 m that the place is somewhere in, brighter the more memories the area holds. The glow is placed from the area, never from the place. Tapping it lists the places by name, so they can still be renamed or deleted. No date, thumbnail, type or note.
+Within 50 m, a pin on the map with the place name, how many memories are there and how far away it is, and an orb in the camera. Further away there is no pin, only a faint glow over an area of about 70 m that the place is somewhere in, brighter the more memories the area holds. From the middle of the area the place is always within 50 m. The glow has the same size at every zoom. The glow is placed from the area, never from the place. Tapping it lists the places by name, so they can still be renamed or deleted. No date, thumbnail, type or note.
 
 ### Edits and deletion
 
