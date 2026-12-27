@@ -99,6 +99,26 @@ export function projectToScreen(
   return { x: width / 2 + (focal * x) / d, y: height / 2 - (focal * y) / d, inFront };
 }
 
+/**
+ * Which way to turn the phone to face `v`: degrees clockwise from the top of the screen, and how
+ * far. Based on turning and tilting rather than on screen position, which would send someone over
+ * the top for a card behind them.
+ */
+export function wayTo(m: Matrix, v: Vector): { angle: number; away: number } {
+  'worklet';
+  const from = cameraDirection(m);
+  const turn = turnBetween(from.heading, (Math.atan2(-v[1], v[0]) * 180) / Math.PI);
+  const rise = (Math.asin(Math.max(-1, Math.min(1, v[2]))) * 180) / Math.PI - from.tilt;
+  // Which way is up on screen, for a phone held at an angle.
+  const length = Math.hypot(m[6], m[7]);
+  const ux = length > 0.1 ? m[6] / length : 0;
+  const uy = length > 0.1 ? m[7] / length : 1;
+  return {
+    angle: normalizeDegrees((Math.atan2(turn * uy + rise * ux, rise * uy - turn * ux) * 180) / Math.PI),
+    away: Math.hypot(turn, rise),
+  };
+}
+
 /** Moves a matrix part of the way towards another and keeps it a valid rotation. */
 export function easeMatrix(from: Matrix, to: Matrix, amount: number): Matrix {
   'worklet';

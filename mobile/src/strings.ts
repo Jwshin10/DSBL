@@ -254,6 +254,10 @@ export const strings = {
     photo: 'Photo',
     video: 'Video',
     note: 'Note',
+    /** On the user's own memories, before they have a username. */
+    you: 'You',
+    orb: (name: string) => `Memory from ${name}`,
+    orbHint: 'Shows what it is',
   },
 
   memory: {

@@ -1,7 +1,6 @@
 import { CameraView } from 'expo-camera';
-import { Image } from 'expo-image';
-import { useCallback, useEffect, useMemo } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming,
@@ -10,17 +9,21 @@ import Animated, {
 
 import {
   directionVector, easeMatrix, focalLength, layoutCards, projectToScreen,
-  type Matrix, type Vector,
+  wayTo, type Matrix, type Vector,
 } from '@/core/aim';
+import { edgePoint } from '@/core/hints';
 import { tuning } from '@/core/tuning';
+import { useFriends } from '@/features/hooks';
 import { cardSpots } from '@/services/app';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { darkTheme, Icon, radius, space, T } from '@/ui';
+import { Icon, radius, space, T } from '@/ui';
+import { Glow } from '@/ui/Glow';
 
+import { CARD, CardFace } from './CardFace';
 import { useCardFrame } from './useCardFrame';
 
-const CARD = { width: 156, height: 208 };
+const EDGE_GLOW = 340;
 /** How fast cards catch up with the phone. Higher is snappier but shakier. */
 const FOLLOW_PER_SECOND = 14;
 
@@ -29,15 +32,19 @@ const FOLLOW_PER_SECOND = 14;
  * thread; smoothing and placement run on the UI thread, so cards never stutter.
  */
 export function CameraCards({
-  memories, paused, onOpen,
+  memories, revealed, paused, onReveal, onOpen,
 }: {
   memories: OpenMemory[];
+  /** Memories whose orb was tapped. */
+  revealed: ReadonlySet<string>;
   /** A memory is being shown on top. */
   paused: boolean;
+  onReveal: (id: string) => void;
   onOpen: (memory: OpenMemory) => void;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const me = useFriends().overview?.username ?? strings.look.you;
   const target = useSharedValue<Matrix | null>(null);
   const current = useSharedValue<Matrix | null>(null);
   const onMatrix = useCallback((matrix: Matrix) => target.set(matrix), [target]);
@@ -75,16 +82,25 @@ export function CameraCards({
     <View style={styles.fill}>
       <CameraView style={StyleSheet.absoluteFill} facing="back" active={!paused} animateShutter={false} />
       {cards.map(({ memory, vector }) => (
+        <EdgeGlow key={memory.id} vector={vector} matrix={current} focal={focal} width={width} height={height} />
+      ))}
+      {cards.map(({ memory, vector }) => (
         <FloatingCard
           key={memory.id}
-          memory={memory}
           vector={vector}
           matrix={current}
           focal={focal}
           width={width}
           height={height}
-          onPress={() => onOpen(memory)}
-        />
+        >
+          <CardFace
+            memory={memory}
+            owner={memory.from?.username ?? me}
+            revealed={revealed.has(memory.id)}
+            onReveal={() => onReveal(memory.id)}
+            onOpen={() => onOpen(memory)}
+          />
+        </FloatingCard>
       ))}
       <EdgeArrow side="left" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       <EdgeArrow side="right" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
@@ -104,8 +120,8 @@ export function CameraCards({
 type View3D = { matrix: SharedValue<Matrix | null>; focal: number; width: number; height: number };
 
 function FloatingCard({
-  memory, vector, matrix, focal, width, height, onPress,
-}: { memory: OpenMemory; vector: Vector; onPress: () => void } & View3D) {
+  vector, matrix, focal, width, height, children,
+}: { vector: Vector; children: ReactNode } & View3D) {
   const style = useAnimatedStyle(() => {
     const m = matrix.get();
     const p = m && projectToScreen(m, vector, focal, width, height);
@@ -115,27 +131,31 @@ function FloatingCard({
       transform: [{ translateX: p.x - CARD.width / 2 }, { translateY: p.y - CARD.height / 2 }],
     };
   });
-  const label = { photo: strings.look.photo, video: strings.look.video, note: strings.look.note }[memory.kind];
+  return <Animated.View pointerEvents="box-none" style={[styles.card, style]}>{children}</Animated.View>;
+}
+
+/** A faint light at the edge of the screen toward a memory out of view, stronger as it gets nearer. */
+function EdgeGlow({ vector, matrix, focal, width, height }: { vector: Vector } & View3D) {
+  const shown = useDerivedValue(() => {
+    const m = matrix.get();
+    if (!m) return 0;
+    const p = projectToScreen(m, vector, focal, width, height);
+    return !p.inFront || p.x < 0 || p.x > width || p.y < 0 || p.y > height ? 1 : 0;
+  });
+  const fade = useDerivedValue(() => withTiming(shown.get(), { duration: 250 }));
+  const style = useAnimatedStyle(() => {
+    const m = matrix.get();
+    if (!m) return { opacity: 0 };
+    const { angle, away } = wayTo(m, vector);
+    const at = edgePoint(angle, { left: 0, top: 0, right: width, bottom: height });
+    return {
+      opacity: fade.get() * (0.65 - 0.35 * Math.min(1, away / 180)),
+      transform: [{ translateX: at.x - EDGE_GLOW / 2 }, { translateY: at.y - EDGE_GLOW / 2 }],
+    };
+  });
   return (
-    <Animated.View style={[styles.card, style]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.cardBody}>
-        {memory.thumbnailUri ? (
-          <Image source={memory.thumbnailUri} style={StyleSheet.absoluteFill} contentFit="cover" />
-        ) : (
-          <View style={styles.noteCard}>
-            {memory.kind === 'note' ? (
-              <T color={darkTheme.text} numberOfLines={7} maxFontSizeMultiplier={1.4}>{memory.note}</T>
-            ) : (
-              <Icon name="photo" size={36} color={darkTheme.secondary} />
-            )}
-          </View>
-        )}
-        {memory.kind === 'video' && (
-          <View style={styles.play}>
-            <Icon name="play.fill" size={22} color="#fff" />
-          </View>
-        )}
-      </Pressable>
+    <Animated.View pointerEvents="none" style={[styles.glow, style]}>
+      <Glow size={EDGE_GLOW} />
     </Animated.View>
   );
 }
@@ -172,16 +192,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.m, backgroundColor: 'rgba(0,0,0,0.6)',
   },
   fill: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
-  card: {
-    position: 'absolute', left: 0, top: 0, ...CARD,
-    shadowColor: '#000', shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 },
-  },
-  cardBody: {
-    flex: 1, borderRadius: radius.m, overflow: 'hidden', backgroundColor: darkTheme.surface,
-    borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)',
-  },
-  noteCard: { flex: 1, padding: space.m, justifyContent: 'center', alignItems: 'center' },
-  play: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  card: { position: 'absolute', left: 0, top: 0, ...CARD },
+  glow: { position: 'absolute', left: 0, top: 0 },
   arrow: {
     position: 'absolute', top: '46%', width: 44, height: 44, borderRadius: 22,
     backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center',

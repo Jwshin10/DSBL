@@ -1,6 +1,6 @@
 import {
   cameraDirection, declinationFrom, directionVector, easeMatrix, focalLength, layoutCards,
-  projectToScreen, rotationMatrix, turnBetween, type Matrix,
+  projectToScreen, rotationMatrix, turnBetween, wayTo, type Matrix,
 } from '../aim';
 
 const RAD = Math.PI / 180;
@@ -125,5 +125,28 @@ describe('laying out cards', () => {
     const cards = Array.from({ length: 8 }, (_, i) => card(`${i}`, i % 2 ? null : 100));
     const spots = [...layoutCards(cards, 100, true).values()].map((d) => `${d.heading}/${d.tilt}`);
     expect(new Set(spots).size).toBe(8);
+  });
+});
+
+describe('the way to a card out of view', () => {
+  const to = (m: Matrix, heading: number, tilt = 0) => wayTo(m, directionVector({ heading, tilt }));
+  test('right, left, up and down, the shorter way round', () => {
+    expect(to(facing(350), 80).angle).toBeCloseTo(90, 6);
+    expect(to(facing(350), 80).away).toBeCloseTo(90, 6);
+    expect(to(facing(10), 300).angle).toBeCloseTo(270, 6);
+    expect(turnBetween(to(facing(90), 90, 60).angle, 0)).toBeCloseTo(0, 6);
+    expect(to(facing(90), 90, -60).angle).toBeCloseTo(180, 6);
+  });
+  test('behind means turning round, even with the phone tilted up', () => {
+    expect(to(facing(0, 20), 170).angle).toBeGreaterThan(80);
+    expect(to(facing(0, 20), 170).angle).toBeLessThan(110);
+  });
+  test('follows a phone held on its side', () => {
+    // Turned a quarter clockwise, the phone's top points right, so a card to the right is that way.
+    const m = facing(0);
+    const side = [-m[1], m[0], m[2], -m[4], m[3], m[5], -m[7], m[6], m[8]] as const;
+    const angle = to(side, 80).angle;
+    const p = projectToScreen(side, directionVector({ heading: 20, tilt: 0 }), focal, W, H);
+    expect(Math.abs(turnBetween(angle, p.y < H / 2 ? 0 : 180))).toBeLessThan(1e-6);
   });
 });

@@ -29,6 +29,10 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Locking and opening work in flight mode with GPS on.
 - [ ] Putting the app in the background and returning checks the location again.
 
+**Map**
+- [ ] Fog lies around the edges of the map, under every button and card. The map can still be dragged and pinched there, in light and dark mode.
+- [ ] With a pin out of view, a faint glow at the edge points to it, also after turning the map. Hidden pins never glow.
+
 **Look around**
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.
 - [ ] Tilting up and down moves the cards the right way, and turning past north doesn't make them jump.
@@ -36,6 +40,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Close and reopen the camera, starting in a different direction each time: every card is roughly where it was, notes and videos included.
 - [ ] Open a memory, turn around and close it: no card has moved.
 - [ ] Opened next to a magnet or a car, cards are in an arc in front of you with a message about the compass. After walking away and a figure of eight, they move once to their own places.
+- [ ] Each memory starts as a yellow orb with its owner's name. One tap turns it into its card, a second opens it full screen. Closing the camera brings the orbs back.
+- [ ] A faint glow sits at the edge of the screen toward each memory out of view, on the way that's shorter to turn. It brightens as you turn closer and fades once the memory is in view.
 - [ ] Videos follow the silent switch.
 - [ ] With the camera denied, the gallery opens instead.
 
@@ -74,7 +80,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Accessibility**
 - [ ] The whole app at the largest text size, and with VoiceOver.
-- [ ] Reduce Motion: no expanding rings, the rest still works.
+- [ ] Reduce Motion: no expanding rings, orbs don't pulse, the rest still works.
 - [ ] Light and dark mode.
 
 ## In a full build

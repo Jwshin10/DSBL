@@ -11,13 +11,16 @@ import { useMoments } from '@/features/suggestions/moments';
 import { gate, refreshArrivals, settings } from '@/services/app';
 import { location } from '@/services/native/location';
 import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/system';
+import { createSignal } from '@/services/signal';
 import { strings } from '@/strings';
 import { Button, Card, RoundButton, Sheet, space, T, useTheme } from '@/ui';
 import { formatDistance } from '@/ui/format';
 
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
+import { Fog } from './Fog';
 import { MapFilterSheet } from './MapFilterSheet';
+import { MemoryHints } from './MemoryHints';
 import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
 import { ReturnOverlay } from './ReturnOverlay';
@@ -39,6 +42,8 @@ export function MapScreen() {
   const requests = overview?.incoming.length ?? 0;
   const map = useRef<MapView>(null);
   const centred = useRef(false);
+  const [moved] = useState(() => createSignal());
+  const pins = useMemo(() => places.filter((p) => isShown(filter, p.friend !== null)), [filter, places]);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [filtering, setFiltering] = useState(false);
@@ -106,15 +111,16 @@ export function MapScreen() {
         showsUserLocation={phoneMarker}
         showsCompass={false}
         mapPadding={{ top: insets.top + 60, left: 0, right: 0, bottom: 200 }}
+        onRegionChangeComplete={() => moved.emit()}
         accessibilityLabel={strings.map.title}
       >
-        {places
-          .filter((p) => isShown(filter, p.friend !== null))
-          .map((place) => (
-            <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
-          ))}
+        {pins.map((place) => (
+          <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
+        ))}
         <YouAreHere onPress={selectHere} />
       </MapView>
+      <Fog />
+      <MemoryHints map={map} places={pins} moved={moved} />
 
       <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
         <RoundButton

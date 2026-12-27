@@ -301,9 +301,9 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 This is the heart of the app. When a place is open, the main button becomes **Look around**.
 
 1. The camera opens full screen.
-2. Memories float as cards over the view, roughly at eye level.
+2. Memories float over the view, roughly at eye level, each as a glowing yellow orb with its owner's name. Tapping an orb turns it into the memory's card for the rest of the visit.
 3. A memory with a saved direction appears that way, so you face the same view as when you took it. Others are spread in an arc in front of you the first time, and stay there from then on.
-4. Small arrows at the screen edge point toward cards out of view.
+4. Small arrows and a faint glow at the screen edge point toward memories out of view.
 5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
 6. Show at most 8 cards at once, with a control for the next set.
 
@@ -370,7 +370,7 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. A Friends button shows waiting requests |
+| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Light fog lies around the edges, and a faint glow there points toward the nearest shown places out of view. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |

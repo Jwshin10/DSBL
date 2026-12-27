@@ -31,6 +31,16 @@ export function offset(from: Coordinate, metres: number, bearing: number): Coord
   return { latitude: lat2 / RAD, longitude: ((lng2 / RAD + 540) % 360) - 180 };
 }
 
+/** The compass direction to set off in from one point to another, in degrees from true north. */
+export function bearing(from: Coordinate, to: Coordinate): number {
+  const lat1 = from.latitude * RAD;
+  const lat2 = to.latitude * RAD;
+  const dLng = (to.longitude - from.longitude) * RAD;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+
 /** Rejects missing or impossible coordinates, and exactly 0,0 which means "unknown". */
 export function validCoordinate(
   latitude: unknown,
