@@ -4,6 +4,10 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 ## In Expo Go
 
+**The published version** (see "Run it without a computer" in the README)
+- [ ] It opens on a real iPhone with no computer running, and again in flight mode afterwards.
+- [ ] After a new version is published, closing and reopening the project shows it, and saved memories are still there.
+
 **Photos**
 - [ ] Onboarding asks for Photos, and suggestions appear for the chosen period.
 - [ ] Hidden photos, screenshots, screen recordings, extra burst shots and **shared albums** are not suggested.

@@ -6,6 +6,15 @@ import type { ExpoConfig } from 'expo/config';
  */
 const bundleIdentifier = process.env.DSBL_BUNDLE_ID ?? 'com.dsbl.app.dev';
 
+/** The project on expo.dev, set by whatever publishes or builds there. Not a secret. */
+const projectId = process.env.EXPO_PROJECT_ID;
+
+/**
+ * Only the version published for Expo Go updates over the internet (see
+ * .github/workflows/publish.yml). Full builds never contact Expo: see SPEC.md section 12.
+ */
+const forExpoGo = process.env.DSBL_PUBLISH === '1' && projectId;
+
 const uses = {
   photos: 'DSBL looks for photos and videos you’ve taken and asks which ones to keep as memories.',
   savePhotos: 'DSBL saves photos and videos you take in the app to your library, so you don’t lose them.',
@@ -71,6 +80,10 @@ const config: ExpoConfig = {
     // Local notifications only: free Apple accounts can't sign apps that use remote push.
     ['expo-notifications', { enableRemoteNotifications: false }],
   ],
+  // Expo Go accepts only updates made for its own SDK version.
+  runtimeVersion: { policy: 'sdkVersion' },
+  updates: forExpoGo ? { url: `https://u.expo.dev/${projectId}` } : { enabled: false },
+  extra: projectId ? { eas: { projectId } } : undefined,
   experiments: { typedRoutes: true },
 };
 
