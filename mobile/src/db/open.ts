@@ -22,6 +22,7 @@ function wrap(sqlite: SQLiteDatabase): Db {
 }
 
 export function openAppDatabase(): Db {
+  // The app's old name. A new one here would start with an empty database.
   const sqlite = openDatabaseSync('dsbl.db');
   sqlite.execSync('PRAGMA journal_mode = WAL');
   const db = wrap(sqlite);

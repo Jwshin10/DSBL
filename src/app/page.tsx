@@ -1,7 +1,7 @@
 export default function Home() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">DSBL</h1>
+      <h1 className="text-4xl font-semibold tracking-tight">Linger</h1>
       <p className="opacity-70">Something is getting built here.</p>
     </main>
   );

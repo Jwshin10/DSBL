@@ -1,4 +1,4 @@
-# DSBL for iPhone
+# Linger for iPhone
 
 A private app that ties photos, videos and notes to the places they happened. They stay locked until you're back there. See [`../SPEC.md`](../SPEC.md) for how it should work.
 
@@ -35,7 +35,7 @@ One-time setup, all in a browser:
 3. On GitHub, open the repository's **Settings → Secrets and variables → Actions**. Add a **secret** named `EXPO_TOKEN` with the token, and a **variable** named `EXPO_PROJECT_ID` with the ID.
 4. Under **Actions → Publish to Expo Go**, choose **Run workflow** on `main`. Until step 3 is done, the job is skipped.
 
-Then sign in to Expo Go with the account that owns the project and open DSBL. Each run's summary also has a link to paste into Safari on the iPhone. This version includes the developer screen. To get a newer version, close the project in Expo Go and open it again.
+Then sign in to Expo Go with the account that owns the project and open Linger (Expo may list it as `dsbl`). Each run's summary also has a link to paste into Safari on the iPhone. This version includes the developer screen. To get a newer version, close the project in Expo Go and open it again.
 
 ## Try it without going outside
 
