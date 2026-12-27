@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<filter id="b" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="66"/></filter><filter id="s" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="30"/></filter><filter id="e" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="12"/></filter>
+<filter id="rough" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".004" numOctaves="1" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="40" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="gd" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".32" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 0.15 0 0 0 0 0.07 0 0 0 0 0.09 5 0 0 0 -2.65"/></filter>
+<filter id="gl" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".28" numOctaves="2" seed="21"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 0.9 0 0 0 0 0.72 0 5 0 0 -2.75"/></filter>
+<clipPath id="p"><path d="M498 884 C424 880 404 806 340 742 C262 664 186 588 192 440 C198 268 338 142 520 146 C704 150 836 282 828 454 C822 596 742 672 672 752 C618 814 578 888 498 884 Z"/></clipPath>
+<radialGradient id="orb" cx=".42" cy=".38" r=".68"><stop offset="0" stop-color="#FFF6DA"/><stop offset=".55" stop-color="#FBDD94"/><stop offset="1" stop-color="#EFAE4C"/></radialGradient>
+</defs>
+<rect width="1024" height="1024" fill="#231A20"/>
+<path d="M498 884 C424 880 404 806 340 742 C262 664 186 588 192 440 C198 268 338 142 520 146 C704 150 836 282 828 454 C822 596 742 672 672 752 C618 814 578 888 498 884 Z" fill="#DB5A3C" opacity="0.5" transform="translate(20 18)" filter="url(#rough)"/>
+<g filter="url(#rough)"><g clip-path="url(#p)">
+<rect width="1024" height="1024" fill="#8A5480"/>
+<g filter="url(#b)"><circle cx="320" cy="230" r="220" fill="#EBAE34"/><circle cx="740" cy="250" r="205" fill="#DB5A3C"/><circle cx="220" cy="580" r="170" fill="#7F9A55"/><circle cx="800" cy="590" r="140" fill="#8A5480"/><circle cx="490" cy="820" r="190" fill="#3F7C94"/></g>
+<path d="M498 884 C424 880 404 806 340 742 C262 664 186 588 192 440 C198 268 338 142 520 146 C704 150 836 282 828 454 C822 596 742 672 672 752 C618 814 578 888 498 884 Z" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="50" filter="url(#s)" transform="translate(14 18)"/>
+<circle cx="506" cy="446" r="206" fill="#FBDD94" opacity=".65" filter="url(#s)"/>
+<ellipse cx="506" cy="446" rx="182" ry="176" transform="rotate(-12 506 446)" fill="url(#orb)" filter="url(#e)"/>
+<g opacity="1"><rect width="1024" height="1024" filter="url(#gd)" opacity=".5"/><rect width="1024" height="1024" filter="url(#gl)" opacity=".6"/></g>
+</g></g>
+<rect width="1024" height="1024" filter="url(#gd)" opacity="0.13"/>
+</svg>
