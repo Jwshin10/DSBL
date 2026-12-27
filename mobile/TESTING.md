@@ -10,6 +10,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Photos**
 - [ ] Onboarding asks for Photos, and suggestions appear for the chosen period.
+- [ ] Every suggestion shows its pictures, videos included, also for items that are only in iCloud. Scrolling a long list stays smooth.
+- [ ] Videos chosen with "Add from Photos" show a picture.
 - [ ] Hidden photos, screenshots, screen recordings, extra burst shots and **shared albums** are not suggested.
 - [ ] With "Limited" access, only shared photos appear and "Share more" works.
 - [ ] A photo that is only in iCloud saves. In flight mode, "Carry on without it" appears and works.
