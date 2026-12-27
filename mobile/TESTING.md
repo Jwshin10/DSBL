@@ -17,6 +17,10 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] "Add from Photos" works with Photos access denied, and finds the photo's date and location.
 
 **Location and lock**
+- [ ] A blue dot shows where you are, above the pins, and follows you as you walk. The arrow button moves the map to it.
+- [ ] The eye button hides and shows every pin, and Settings has the same switch. Hidden, the card names no place, the choice survives a restart, and a memory still opens when you arrive.
+- [ ] Standing at a place, tapping the dot opens that place.
+- [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
 - [ ] With a faked location: locked at 90 m, opens when you go there, locks at 500 m.
 - [ ] Outside: walk away from a saved place and back. It opens at about 75 m and doesn't flicker.
 - [ ] Turning Precise Location off shows the explanation and nothing opens.
@@ -32,6 +36,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] With the camera denied, the gallery opens instead.
 
 **Capture**
+- [ ] In Photo and Video, the switch-camera button sits just right of the shutter and is easy to reach. It dims while recording.
 - [ ] A photo taken in the app shows up in Photos **with its location**, once, and is never suggested back.
 - [ ] A video records with sound, and without it when the microphone is denied. It stops at 3 minutes.
 

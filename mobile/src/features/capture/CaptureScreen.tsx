@@ -21,6 +21,8 @@ import { formatDuration } from '@/ui/format';
 
 type Mode = 'photo' | 'video' | 'note';
 
+const FLIP_SIZE = 56;
+
 /** Making a memory on the spot, with the current time, location and direction. */
 export function CaptureScreen() {
   const { mode = 'photo' } = useLocalSearchParams<{ mode?: Mode }>();
@@ -204,32 +206,38 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
       <View style={[styles.top, { top: insets.top + space.s }]}>
         <RoundButton icon="xmark" size={44} tint="#fff" background={darkTheme.raised} label={strings.common.close} onPress={onClose} />
         {recordingSince !== null && <Elapsed since={recordingSince} />}
-        <RoundButton
-          icon="arrow.triangle.2.circlepath.camera" size={44} tint="#fff" background={darkTheme.raised}
-          label={strings.capture.flip} disabled={busy}
-          onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
-        />
+        {/* As wide as the close button, so the time stays centred. */}
+        <View style={{ width: 44 }} />
       </View>
       <View style={[styles.bottom, { bottom: insets.bottom + space.l }]}>
         {failed && <T color="#fff" center>{strings.capture.failed}</T>}
         {muted && <T variant="small" color="#fff" center>{strings.capture.microphoneDenied}</T>}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            mode === 'photo' ? strings.capture.takePhoto : recordingSince !== null ? strings.capture.stop : strings.capture.record
-          }
-          disabled={!ready || (busy && recordingSince === null)}
-          onPress={() => void (mode === 'photo' ? takePhoto() : record())}
-          style={({ pressed }) => [styles.shutter, { opacity: !ready || pressed ? 0.6 : 1 }]}
-        >
-          <View
-            style={[
-              styles.shutterInner,
-              mode === 'video' && { backgroundColor: '#E5342B' },
-              recordingSince !== null && { borderRadius: 8, width: 32, height: 32 },
-            ]}
+        <View style={styles.controls}>
+          {/* As wide as the switch button, so the shutter stays centred. */}
+          <View style={{ width: FLIP_SIZE }} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              mode === 'photo' ? strings.capture.takePhoto : recordingSince !== null ? strings.capture.stop : strings.capture.record
+            }
+            disabled={!ready || (busy && recordingSince === null)}
+            onPress={() => void (mode === 'photo' ? takePhoto() : record())}
+            style={({ pressed }) => [styles.shutter, { opacity: !ready || pressed ? 0.6 : 1 }]}
+          >
+            <View
+              style={[
+                styles.shutterInner,
+                mode === 'video' && { backgroundColor: '#E5342B' },
+                recordingSince !== null && { borderRadius: 8, width: 32, height: 32 },
+              ]}
+            />
+          </Pressable>
+          <RoundButton
+            icon="arrow.triangle.2.circlepath" size={FLIP_SIZE} tint="#fff" background={darkTheme.raised}
+            label={strings.capture.flip} disabled={busy}
+            onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
           />
-        </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -323,6 +331,7 @@ const styles = StyleSheet.create({
   camera: { flex: 1, backgroundColor: '#000' },
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
   shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
   elapsed: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },

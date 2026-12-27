@@ -365,11 +365,11 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open |
+| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button hides every pin and the nearest place; memories still open on arrival |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Permissions and their status, notifications, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Permissions and their status, notifications, showing memories on the map, ignored areas, save captures to Photos, storage used, delete everything |
 | **Developer** | Fake location and live distances. Development only |
 
 There is no search and no list of memories, by design.
