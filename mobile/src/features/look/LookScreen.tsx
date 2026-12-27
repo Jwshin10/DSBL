@@ -31,6 +31,8 @@ export function LookScreen() {
   /** The user's choice on this visit. */
   const [chosen, setChosen] = useState<'camera' | 'gallery' | null>(null);
   const [set, setSet] = useState(0);
+  /** Orbs tapped on this visit, which now show their card. */
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
   const [viewing, setViewing] = useState<OpenMemory | null>(null);
 
   const wantsGallery = chosen ? chosen === 'gallery' : preferGallery || screenReader;
@@ -100,7 +102,15 @@ export function LookScreen() {
     if (!camera || sensors === null) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
     // Leaving the app stops the camera and the sensors.
     if (!active) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
-    return <CameraCards memories={shown} paused={viewing !== null} onOpen={setViewing} />;
+    return (
+      <CameraCards
+        memories={shown}
+        revealed={revealed}
+        paused={viewing !== null}
+        onReveal={(id) => setRevealed((ids) => new Set(ids).add(id))}
+        onOpen={setViewing}
+      />
+    );
   }
 
   const canSwitch = !locked && !asking && cameraOn && sensors !== false && !screenReader;

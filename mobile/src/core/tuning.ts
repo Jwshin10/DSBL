@@ -59,6 +59,9 @@ export const tuning = {
 
   /** Most cards shown at once when looking around. */
   cardsPerSet: 8,
+  /** Most glows at the edge of the map, and how many of the nearest places they are chosen from. */
+  mapHints: 3,
+  mapHintCandidates: 12,
   /** How long to wait for a good compass before showing cards without it. */
   compassWait: 4000,
   /** Vertical field of view of the camera preview in portrait (degrees). */
