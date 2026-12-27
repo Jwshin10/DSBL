@@ -28,3 +28,15 @@ test('the sky looks different a minute later', () => {
   const moved = sky(60).map((d, i) => Math.hypot(d.x - sky(0)[i]!.x, d.y - sky(0)[i]!.y));
   expect(Math.max(...moved)).toBeGreaterThan(15);
 });
+
+test('clouds never push far into the map', () => {
+  CLOUDS.forEach((cloud, index) => {
+    for (let second = 0; second < 600; second++) {
+      const { x, y } = driftOf(index, second);
+      if (cloud.x < 0.15) expect(x).toBeLessThan(18);
+      if (cloud.x > 0.85) expect(x).toBeGreaterThan(-18);
+      if (cloud.y < 0.1) expect(y).toBeLessThan(18);
+      if (cloud.y > 0.95) expect(y).toBeGreaterThan(-18);
+    }
+  });
+});

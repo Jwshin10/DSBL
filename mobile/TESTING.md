@@ -33,7 +33,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Putting the app in the background and returning checks the location again.
 
 **Map**
-- [ ] Clouds lie around the edges of the map, thickest at the very edge, under every button and card. They keep drifting, and the map can still be dragged and pinched there, in light and dark mode.
+- [ ] Clouds lie around the edges of the map, thickest at the very edge, under every button and card. They keep drifting without ever pushing far into the map, and the map can still be dragged and pinched there, in light and dark mode.
 - [ ] Dragging and zooming the map stays as smooth as before with the clouds moving, and the phone doesn't get warm after a few minutes on the map.
 - [ ] After opening another screen or leaving the app and coming back, the clouds carry on without a jump.
 - [ ] With a pin out of view, a faint glow at the edge points to it. Hidden pins never glow.
