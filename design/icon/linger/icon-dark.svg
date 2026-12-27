@@ -1,13 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
 <defs>
 <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B2029"/><stop offset="0.34" stop-color="#5A3438"/><stop offset="0.62" stop-color="#9A5A45"/><stop offset="0.8" stop-color="#8A4E42"/><stop offset="1" stop-color="#3A2529"/></linearGradient>
-<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="520" x2="0" y2="800"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="830"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
 <linearGradient id="sun" gradientUnits="userSpaceOnUse" x1="0" y1="310" x2="0" y2="800"><stop offset="0" stop-color="#FFF3D2"/><stop offset="1" stop-color="#F6BE78"/></linearGradient>
 <mask id="k" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><rect width="1024" height="1024" fill="url(#fade)"/></mask>
-<filter id="m" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="9"/></filter><filter id="g" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="90"/></filter><filter id="w" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="60"/></filter>
+<g id="scene"><circle cx="512" cy="570" r="380" fill="#EDA866" opacity="0.5" filter="url(#g)"/>
+<ellipse cx="512" cy="770" rx="620" ry="70" fill="#EDA866" opacity="0.35" filter="url(#w)"/>
+<g mask="url(#k)"><circle cx="512" cy="530" r="270" fill="url(#sun)" filter="url(#m)"/></g></g>
+<clipPath id="s0"><rect y="0" width="1024" height="440"/></clipPath><clipPath id="s1"><rect y="440" width="1024" height="74"/></clipPath><clipPath id="s2"><rect y="514" width="1024" height="66"/></clipPath><clipPath id="s3"><rect y="580" width="1024" height="58"/></clipPath><clipPath id="s4"><rect y="638" width="1024" height="52"/></clipPath><clipPath id="s5"><rect y="690" width="1024" height="46"/></clipPath><clipPath id="s6"><rect y="736" width="1024" height="40"/></clipPath><clipPath id="s7"><rect y="776" width="1024" height="248"/></clipPath>
+<filter id="gr" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".3" numOctaves="2" seed="8"/><feColorMatrix values="0 0 0 0 .3 0 0 0 0 .12 0 0 0 0 .1 5 0 0 0 -2.7"/></filter>
+<filter id="gw" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".3" numOctaves="2" seed="21"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 .94 0 0 0 0 .8 0 5 0 0 -2.8"/></filter>
+<filter id="m" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/></filter><filter id="g" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="90"/></filter><filter id="w" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="60"/></filter>
 </defs>
 <rect width="1024" height="1024" fill="url(#sky)"/>
-<circle cx="512" cy="570" r="380" fill="#EDA866" opacity="0.5" filter="url(#g)"/>
-<ellipse cx="512" cy="770" rx="620" ry="70" fill="#EDA866" opacity="0.35" filter="url(#w)"/>
-<g mask="url(#k)"><circle cx="512" cy="560" r="252" fill="url(#sun)" filter="url(#m)"/></g>
+<g clip-path="url(#s0)"><use href="#scene" x="0"/></g><g clip-path="url(#s1)"><use href="#scene" x="44"/></g><g clip-path="url(#s2)"><use href="#scene" x="-52"/></g><g clip-path="url(#s3)"><use href="#scene" x="64"/></g><g clip-path="url(#s4)"><use href="#scene" x="-72"/></g><g clip-path="url(#s5)"><use href="#scene" x="58"/></g><g clip-path="url(#s6)"><use href="#scene" x="-40"/></g><g clip-path="url(#s7)"><use href="#scene" x="0"/></g>
+<rect width="1024" height="1024" filter="url(#gr)" opacity="0.3"/><rect width="1024" height="1024" filter="url(#gw)" opacity="0.24"/>
 </svg>
