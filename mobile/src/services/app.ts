@@ -8,7 +8,9 @@ import { openAppDatabase } from '@/db/open';
 import { getSetting, setSetting, type Settings } from '@/db/settings';
 
 import { createArrivals } from './arrivals';
+import { createFriends } from './friends';
 import { localNotifier, regionMonitor } from './native/arrivals';
+import { supabaseBackend } from './native/backend';
 import { appleGeocoder } from './native/geocoder';
 import { location } from './native/location';
 import { mediaFiles } from './native/media';
@@ -27,7 +29,18 @@ export const clock = systemClock;
 export const photos = photoLibrary;
 export const geocoder = appleGeocoder;
 
-export const gate = createUnlockGate({ db, clock, media: mediaFiles, makeID });
+export const friends = createFriends({
+  db, backend: supabaseBackend, media: mediaFiles,
+  onPlaces: () => gate.reload(),
+  onRestored: () => {
+    gate.reload();
+    dataChanged.emit();
+    refreshArrivals();
+  },
+});
+export const gate = createUnlockGate({
+  db, clock, media: mediaFiles, makeID, friendContent: friends.friendContent,
+});
 export const arrivals = createArrivals({
   db, clock, monitor: regionMonitor, notifier: localNotifier, position: location.position,
 });
@@ -62,11 +75,51 @@ export function refreshArrivals() {
   });
 }
 
-/** Call after places were added, moved or removed. */
+/** Fetches what friends left at a place that is open. */
+export function loadFriendPlace(id: string) {
+  const { fix } = gate.getSnapshot();
+  if (fix && gate.isOpen(id)) void friends.load(id, fix);
+}
+gate.onFriendOpened(loadFriendPlace);
+
+/** Without a connection, sharing and backup wait until the app is next opened. */
+function syncShares() {
+  friends.sync().catch((error: unknown) => {
+    if (__DEV__) console.warn('Could not share yet', error);
+  });
+}
+
+function refreshFriends() {
+  friends
+    .refresh()
+    .then(() => {
+      for (const p of gate.getSnapshot().places) if (p.friend && p.open) loadFriendPlace(p.id);
+    })
+    .catch((error: unknown) => {
+      if (__DEV__) console.warn('Could not reach the server', error);
+    });
+}
+
+/** Call after places or memories were added, changed, moved or removed. */
 export function placesChanged() {
   gate.reload();
   dataChanged.emit();
   refreshArrivals();
+  syncShares();
+}
+
+/** Lets these friends open a memory where it happened, and nobody else. */
+export function shareMemory(memoryID: string, people: readonly string[]) {
+  friends.share(memoryID, people);
+  syncShares();
+}
+
+/** Copies every memory to the server from now on, or stops and removes the copies. */
+export function setBackup(on: boolean) {
+  friends.setBackup(on);
+  friends.sync().then(friends.refreshOverview).catch((error: unknown) => {
+    if (__DEV__) console.warn('Backup is not finished yet', error);
+  });
 }
 
 export async function save(input: SaveInput, signal?: AbortSignal): Promise<SaveResult> {
@@ -112,7 +165,10 @@ export const ignored = {
 
 export const storageUsed = () => mediaFiles.totalBytes();
 
+/** Fails, erasing nothing, if the user is signed in and the server can't be reached. */
 export async function eraseEverything() {
+  await friends.removeAll();
+  if (friends.getSnapshot().accountID) await friends.signOut();
   await deleteEverything({
     db, media: mediaFiles, monitor: regionMonitor, notifier: localNotifier,
   });
@@ -121,12 +177,15 @@ export async function eraseEverything() {
 }
 
 export async function fillNames() {
-  if (await fillPlaceNames(db, geocoder)) gate.reload();
+  if (!(await fillPlaceNames(db, geocoder))) return;
+  gate.reload();
+  syncShares();
 }
 
 /** Once per launch, before anything can be saved. */
 export function tidyUp() {
   removeStrayFiles(db, mediaFiles);
+  supabaseBackend.clearDownloads();
 }
 
 let foreground = false;
@@ -141,6 +200,7 @@ export async function enterForeground() {
   await location.start();
   refreshArrivals();
   scan();
+  refreshFriends();
   fillNames().catch(() => undefined);
 }
 

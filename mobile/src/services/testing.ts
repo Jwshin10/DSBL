@@ -35,6 +35,11 @@ export function fakes() {
       files.add(mediaFilename).add(thumbnailFilename);
       return { mediaFilename, thumbnailFilename };
     },
+    async adopt(uri) {
+      const name = `r${++id}${uri.slice(uri.lastIndexOf('.'))}`;
+      files.add(name);
+      return name;
+    },
     uri: (name: string) => `file:///media/${name}`,
     remove: (names: readonly string[]) => names.forEach((n) => files.delete(n)),
     list: () => [...files],

@@ -6,11 +6,13 @@ import { Alert, Pressable, Switch, View } from 'react-native';
 
 import { lookBackStart } from '@/core/scan';
 import { tuning } from '@/core/tuning';
-import { useAppActive, useData, useGate, useLocationState } from '@/features/hooks';
+import { useAppActive, useData, useFriends, useGate, useLocationState } from '@/features/hooks';
+import { askToTurnOff, askToTurnOn, backupStatus } from '@/features/friends/backup';
 import { turnOnArrivals } from '@/features/map/ArrivalOffer';
+import { MapFilterSheet } from '@/features/map/MapFilterSheet';
 import { LookBackChoice } from '@/features/onboarding/LookBackChoice';
 import {
-  clock, eraseEverything, geocoder, ignored, photos, refreshArrivals, scan, settings, storageUsed,
+  clock, eraseEverything, friends, geocoder, ignored, photos, refreshArrivals, scan, settings, storageUsed,
 } from '@/services/app';
 import { location } from '@/services/native/location';
 import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/system';
@@ -26,7 +28,8 @@ export function SettingsScreen() {
   const { places } = useGate();
   const alerts = useData(() => settings.get('arrivalAlerts'));
   const saveCaptures = useData(() => settings.get('saveCapturesToPhotos'));
-  const showPins = useData(() => settings.get('showPins'));
+  const mapFilter = useData(() => settings.get('mapFilter'));
+  const [filtering, setFiltering] = useState(false);
   const preferGallery = useData(() => settings.get('preferGallery'));
   const lookBackFrom = useData(() => settings.get('lookBackFrom'));
   const areas = useData(ignored.all);
@@ -56,7 +59,7 @@ export function SettingsScreen() {
           eraseEverything()
             // The map sends a fresh start to onboarding.
             .then(() => router.dismissAll())
-            .catch(() => Alert.alert(strings.common.somethingWrong))
+            .catch(() => Alert.alert(strings.common.somethingWrong, friends.getSnapshot().accountID ? s.deleteAllOffline : undefined))
             .finally(() => setBusy(false));
         },
       },
@@ -84,7 +87,7 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.memories}>
-        <Toggle label={s.showPins} body={s.showPinsBody} value={showPins} onChange={(v) => settings.set('showPins', v)} />
+        <Row label={strings.map.filter} value={strings.map.filters[mapFilter]} onPress={() => setFiltering(true)} />
         <Toggle label={s.saveCaptures} value={saveCaptures} onChange={(v) => settings.set('saveCapturesToPhotos', v)} />
         <Toggle label={s.preferGallery} body={s.preferGalleryBody} value={preferGallery} onChange={(v) => settings.set('preferGallery', v)} />
         <Row
@@ -99,6 +102,8 @@ export function SettingsScreen() {
         <Row label={s.correct} onPress={() => router.push('/correct')} />
       </Section>
 
+      <Backup />
+
       <Section title={s.ignored}>
         {areas.length === 0 && <T dim variant="small">{s.ignoredEmpty}</T>}
         {areas.map((area) => (
@@ -112,7 +117,7 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.storage}>
-        <Row label={s.storageUsed} value={`${formatBytes(used)} · ${strings.common.memories(places.reduce((n, p) => n + p.memoryCount, 0))}`} />
+        <Row label={s.storageUsed} value={`${formatBytes(used)} · ${strings.common.memories(places.reduce((n, p) => n + (p.friend ? 0 : p.memoryCount), 0))}`} />
       </Section>
 
       <Section title={s.privacy}>
@@ -122,6 +127,7 @@ export function SettingsScreen() {
       <Button kind="danger" icon="trash" label={s.deleteAll} busy={busy} onPress={confirmErase} />
       {developerTools && <Button kind="plain" icon="hammer" label={s.developer} onPress={() => router.push('/developer')} />}
 
+      <MapFilterSheet visible={filtering} onClose={() => setFiltering(false)} />
       <Sheet visible={choosing} onClose={() => setChoosing(false)}>
         <T variant="heading" color={theme.text}>{strings.onboarding.lookBackTitle}</T>
         <LookBackChoice
@@ -136,6 +142,34 @@ export function SettingsScreen() {
         />
       </Sheet>
     </Screen>
+  );
+}
+
+function Backup() {
+  const router = useRouter();
+  const { configured, overview, backup } = useFriends();
+  if (!configured) return null;
+  return (
+    <Section title={s.backup}>
+      {overview?.username ? (
+        <>
+          <Toggle
+            label={s.backUp}
+            body={s.backUpBody}
+            value={backup.on}
+            onChange={(on) => (on ? askToTurnOn() : askToTurnOff(backup.restoring !== 0))}
+          />
+          {backupStatus(backup, overview.backup).map((line) => (
+            <T key={line} dim variant="small">{line}</T>
+          ))}
+        </>
+      ) : (
+        <>
+          <T dim>{s.backUpBody}</T>
+          <Button label={s.backUpSignIn} onPress={() => router.push('/friends')} />
+        </>
+      )}
+    </Section>
   );
 }
 

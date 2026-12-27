@@ -13,7 +13,7 @@ type Props = { place: PlaceView; selected: boolean; onPress: (id: string) => voi
 export const Pin = memo(
   function Pin({ place, selected, onPress }: Props) {
     const theme = useTheme();
-    const { open, memoryCount } = place;
+    const { open, memoryCount, friend } = place;
     const size = selected ? 48 : 40;
     return (
       <Marker
@@ -29,6 +29,7 @@ export const Pin = memo(
           memoryCount,
           open,
           place.distance === null ? null : formatDistance(place.distance),
+          friend?.username,
         )}
       >
         <View style={styles.area}>
@@ -43,7 +44,8 @@ export const Pin = memo(
               },
             ]}
           >
-            <Icon name={open ? 'lock.open.fill' : 'lock.fill'} size={16} color={open ? theme.onGlow : theme.secondary} />
+            {friend && <Icon name="person.fill" size={13} color={open ? theme.onGlow : theme.secondary} />}
+            <Icon name={open ? 'lock.open.fill' : 'lock.fill'} size={friend ? 13 : 16} color={open ? theme.onGlow : theme.secondary} />
             {memoryCount > 1 && (
               <Text allowFontScaling={false} style={[styles.count, { color: open ? theme.onGlow : theme.text }]}>
                 {memoryCount}

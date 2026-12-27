@@ -4,7 +4,7 @@ name: Publish to Expo Go
 on:
   push:
     branches: [main]
-    paths: ['mobile/**', '.github/workflows/publish.yml']
+    paths: ['mobile/**', 'supabase/**', '.github/workflows/publish.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,6 +37,9 @@ jobs:
           DSBL_PUBLISH: '1'
           # Shows the developer screen, which can fake the location.
           EXPO_PUBLIC_DEVELOPER: '1'
+          # Friends stay switched off until these exist. The key is the public one, not a secret.
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
           MESSAGE: ${{ github.sha }}
       - name: Say how to open it
         run: |

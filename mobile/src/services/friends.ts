@@ -1,0 +1,575 @@
+import { friendPlaceID, type FriendPin, type Person } from '@/core/friends';
+import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
+import * as friendsDb from '@/db/friends';
+import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
+import { allPlaces, getPlace } from '@/db/places';
+import { getSetting, setSetting } from '@/db/settings';
+import type { Db } from '@/db/types';
+
+import type { MediaFiles } from './ports';
+import { restoreMemory } from './restore';
+import { createSignal } from './signal';
+import type { FriendContent, OpenMemory } from './unlockGate';
+
+export type Overview = {
+  username: string | null;
+  friends: Person[];
+  /** People who asked the user. */
+  incoming: Person[];
+  /** People the user asked. */
+  outgoing: Person[];
+  blocked: Person[];
+  /** How many of the user's memories are backed up. */
+  backup: number;
+};
+export type RequestResult = 'sent' | 'accepted' | 'already' | 'not_found' | 'self' | 'too_many';
+export type SendCodeResult = 'sent' | 'tooMany' | 'invalid';
+
+export type SharedMemory = {
+  id: string;
+  place_id: string;
+  place_name: string | null;
+  latitude: number;
+  longitude: number;
+  kind: MemoryKind;
+  captured_at: number;
+  time_zone: string;
+  heading: number | null;
+  note: string | null;
+  media_path: string | null;
+  thumbnail_path: string | null;
+};
+export type FriendMemory = Omit<SharedMemory, 'place_id' | 'place_name' | 'latitude' | 'longitude'>;
+
+/** What restoring a memory needs besides what friends see. The server never shows it to them. */
+export type BackupDetails = {
+  saved_at: number;
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  source: LocationSource;
+  asset: string | null;
+  place_created_at: number;
+};
+export type BackedUpMemory = SharedMemory & { details: BackupDetails; people: string[] };
+
+export class TooLargeError extends Error {
+  constructor() {
+    super('File is too large for the server');
+    this.name = 'TooLargeError';
+  }
+}
+
+/** The server. Everything rejects when it can't be reached. */
+export interface Backend {
+  /** False until the app is built with a server's address. */
+  configured: boolean;
+  /** The signed-in account, from the phone's own storage. */
+  account(): Promise<string | null>;
+  sendCode(email: string): Promise<SendCodeResult>;
+  /** The account, or null if the code is wrong or too old. */
+  verifyCode(email: string, code: string): Promise<string | null>;
+  signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
+
+  overview(): Promise<Overview>;
+  setUsername(name: string): Promise<'ok' | 'taken' | 'invalid'>;
+  requestFriend(username: string): Promise<RequestResult>;
+  answerFriend(id: string, accept: boolean): Promise<void>;
+  removeFriend(id: string): Promise<void>;
+  block(id: string): Promise<void>;
+  unblock(id: string): Promise<void>;
+  nearby(at: Coordinate): Promise<Person[]>;
+  stopNearby(): Promise<void>;
+
+  /** Succeeds if the file is there already. Throws TooLargeError if it never can be. */
+  upload(path: string, uri: string): Promise<void>;
+  /** Stores or updates a memory, for these friends and as a backup, for either or both. */
+  save(memory: SharedMemory & { details: BackupDetails | null }, people: string[], backup: boolean): Promise<void>;
+  /** Everything that is backed up. */
+  backup(): Promise<BackedUpMemory[]>;
+  /** Removes one memory, or all of them, with the files. Friends lose it too. */
+  remove(memoryID?: string): Promise<void>;
+  friendPlaces(): Promise<FriendPin[]>;
+  openFriendPlace(ownerID: string, placeID: string, at: Coordinate): Promise<FriendMemory[]>;
+  hideFriendPlace(ownerID: string, placeID: string): Promise<void>;
+  report(memoryID: string): Promise<void>;
+  /** A local copy of the user's own file, or one at a friend's place that was just opened. */
+  download(path: string): Promise<string>;
+  /** Removes everything downloaded. */
+  clearDownloads(): void;
+}
+
+export type FriendsState = {
+  configured: boolean;
+  accountID: string | null;
+  overview: Overview | null;
+  /** The user's memories that friends should have but don't yet. */
+  waiting: number;
+  /** Videos too large to share. */
+  tooLarge: number;
+  backup: BackupState;
+};
+
+export type BackupState = {
+  on: boolean;
+  /** Memories on this phone. */
+  total: number;
+  /** Not backed up yet. */
+  waiting: number;
+  /** Videos too large to back up. */
+  tooLarge: number;
+  /** Still to come back to this phone; null if that isn't known yet. */
+  restoring: number | null;
+  /** Copies that should be gone from the server but aren't yet. */
+  removing: number;
+};
+
+export type Friends = ReturnType<typeof createFriends>;
+
+/**
+ * Accounts, friends, sharing and backup. A memory leaves the phone only if the user shared it or
+ * turned on backup. What the server was last sent is kept in the database, so it catches up after
+ * being offline, and follows later edits and deletions.
+ */
+export function createFriends(deps: {
+  db: Db;
+  backend: Backend;
+  media: Pick<MediaFiles, 'uri' | 'adopt' | 'remove'>;
+  /** Friends' places changed, or their content arrived. */
+  onPlaces: () => void;
+  /** Memories came back from the backup, as many as could. */
+  onRestored: () => void;
+}) {
+  const { db, backend } = deps;
+  const changed = createSignal();
+  const content = new Map<string, { status: 'loading' | 'ready' | 'failed'; memories: OpenMemory[] }>();
+  // Known before the server answers, so friends are there when the app opens offline.
+  let accountID = getSetting(db, 'friends')?.accountID ?? null;
+  /** Memories in the backup that aren't on this phone; null until counted. */
+  let toRestore: number | null = null;
+  let snapshot = build();
+
+  /** The backup, if it is on for the signed-in account. */
+  function backupOn() {
+    const backup = getSetting(db, 'backup');
+    return backup && backup.accountID === accountID ? backup : null;
+  }
+
+  function build(): FriendsState {
+    const known = getSetting(db, 'friends');
+    const { on, total, todo, tooLarge } = compare();
+    return {
+      configured: backend.configured,
+      accountID,
+      overview: known && known.accountID === accountID ? known : null,
+      waiting: todo.filter((t) => t.want && t.people.length > 0).length,
+      tooLarge: tooLarge.filter((share) => share.people !== '[]').length,
+      backup: {
+        on,
+        total,
+        waiting: on ? todo.filter((t) => t.want).length : 0,
+        tooLarge: on ? tooLarge.length : 0,
+        restoring: backupOn()?.restoring ? toRestore : 0,
+        removing: todo.filter((t) => !t.want).length,
+      },
+    };
+  }
+  function publish() {
+    snapshot = build();
+    changed.emit();
+  }
+
+  /** What the server has yet to be told. Reads everything at once: there can be thousands. */
+  function compare() {
+    if (!accountID) return { on: false, total: 0, todo: [], tooLarge: [] };
+    const on = backupOn() !== null;
+    const shares = new Map(friendsDb.sharesOf(db, accountID).map((s) => [s.memoryID, s]));
+    if (!on && shares.size === 0) return { on, total: 0, todo: [], tooLarge: [] };
+    const memories = new Map(allMemories(db).map((m) => [m.id, m]));
+    const places = new Map(allPlaces(db).map((p) => [p.id, p]));
+    const todo = [];
+    const tooLarge = [];
+    for (const id of new Set([...shares.keys(), ...(on ? memories.keys() : [])])) {
+      const share = shares.get(id);
+      const row = memories.get(id) ?? null;
+      const people = share ? (JSON.parse(share.people) as string[]) : [];
+      const want = wanted(row, row && (places.get(row.placeID) ?? null), people, on);
+      if (want && share?.problem) tooLarge.push(share);
+      else if (!want || share?.sent !== want.key) todo.push({ id, want, people });
+    }
+    return { on, total: memories.size, todo, tooLarge };
+  }
+
+  /** What the server should have; null if nothing, because the memory or every reason is gone. */
+  function wanted(row: MemoryRow | null, place: Place | null, people: string[], backup: boolean) {
+    if (!row || !place || (people.length === 0 && !backup)) return null;
+    const details: BackupDetails | null = backup
+      ? {
+          saved_at: row.savedAt,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          accuracy: row.horizontalAccuracy,
+          source: row.locationSource,
+          asset: row.sourceAssetID,
+          place_created_at: place.createdAt,
+        }
+      : null;
+    const memory = {
+      id: row.id,
+      place_id: place.id,
+      place_name: place.name,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      kind: row.kind,
+      captured_at: row.capturedAt,
+      time_zone: row.timeZoneID,
+      heading: row.heading,
+      note: row.note,
+      media_path: pathFor(row, 'mediaFilename'),
+      thumbnail_path: pathFor(row, 'thumbnailFilename'),
+      details,
+    };
+    return { row, memory, people, backup, key: JSON.stringify([memory, people, backup]) };
+  }
+
+  /** The same for one memory, read just before it is sent. */
+  function wantedNow(me: string, memoryID: string) {
+    const share = friendsDb.getShare(db, me, memoryID);
+    const row = getMemory(db, memoryID);
+    const place = row && getPlace(db, row.placeID);
+    const people = share ? (JSON.parse(share.people) as string[]) : [];
+    return { share, people, want: wanted(row, place, people, backupOn() !== null) };
+  }
+
+  function pathFor(row: MemoryRow, field: 'mediaFilename' | 'thumbnailFilename') {
+    const name = row[field];
+    if (!name) return null;
+    const extension = name.slice(name.lastIndexOf('.')).toLowerCase();
+    return `${accountID}/${row.id}/${field === 'mediaFilename' ? 'media' : 'thumbnail'}${extension}`;
+  }
+
+  // One at a time. A change during a run starts another.
+  let syncing: Promise<void> | null = null;
+  let again = false;
+  /** Set while everything is being removed, so nothing is sent behind its back. */
+  let halted = false;
+
+  /** Brings the server and the phone up to date with each other. Rejects if anything is left to do; safe to repeat. */
+  function sync(): Promise<void> {
+    if (syncing) {
+      again = true;
+      return syncing;
+    }
+    syncing = (async () => {
+      do {
+        again = false;
+        await send();
+      } while (again);
+    })().finally(() => {
+      syncing = null;
+      publish();
+    });
+    return syncing;
+  }
+
+  async function send() {
+    const me = accountID;
+    if (!me || halted) return;
+    let failure: unknown = null;
+    if (backupOn()?.restoring) {
+      try {
+        await restore(me);
+      } catch (error) {
+        failure = error;
+      }
+    }
+    for (const { id } of compare().todo) {
+      if (accountID !== me || halted) return;
+      try {
+        await sendOne(me, id);
+      } catch (error) {
+        // One that can't be sent mustn't hold up the others, unless nothing can be.
+        failure = error;
+        await refreshOverview();
+      }
+      publish();
+    }
+    if (failure) throw failure;
+  }
+
+  async function sendOne(me: string, memoryID: string) {
+    const { share, people, want } = wantedNow(me, memoryID);
+    if (!want) {
+      if (!share) return;
+      await backend.remove(memoryID);
+      // Unless it is wanted again in the meantime. Then everything has to be sent again.
+      const now = wantedNow(me, memoryID);
+      friendsDb.deleteShare(db, me, memoryID);
+      if (now.want) {
+        friendsDb.setSharePeople(db, me, memoryID, now.people);
+        again = true;
+      }
+      return;
+    }
+    if (share?.problem || share?.sent === want.key) return;
+    // Before anything is sent, so it is known to need removing if the memory is deleted.
+    if (!share) friendsDb.setSharePeople(db, me, memoryID, people);
+    try {
+      for (const field of ['mediaFilename', 'thumbnailFilename'] as const) {
+        const path = pathFor(want.row, field);
+        if (path && !share?.sent) await backend.upload(path, deps.media.uri(want.row[field]!));
+      }
+      await backend.save(want.memory, want.people, want.backup);
+      friendsDb.setShareSent(db, me, memoryID, want.key);
+    } catch (error) {
+      if (!(error instanceof TooLargeError)) throw error;
+      friendsDb.setShareProblem(db, me, memoryID, 'tooLarge');
+    }
+  }
+
+  /** Brings back what is in the backup but not on this phone, one at a time. */
+  async function restore(me: string) {
+    const missing = (await backend.backup()).filter(
+      // One that was sent from here and is gone was deleted; its copy is about to be removed.
+      (m) => !getMemory(db, m.id) && !friendsDb.getShare(db, me, m.id),
+    );
+    toRestore = missing.length;
+    publish();
+    let failure: unknown = null;
+    for (const memory of missing) {
+      const stopped = () => accountID !== me || halted || !backupOn();
+      if (stopped()) return;
+      try {
+        await restoreMemory({ db, me, media: deps.media, download: backend.download, stopped }, memory);
+        toRestore--;
+      } catch (error) {
+        failure = error;
+        await refreshOverview();
+      }
+      deps.onPlaces();
+      publish();
+    }
+    if (missing.length > 0) deps.onRestored();
+    if (failure) throw failure;
+    if (accountID === me && backupOn()) setSetting(db, 'backup', { accountID: me, restoring: false });
+  }
+
+  /** Waits for what is being sent, then does the work with nothing else going on. */
+  async function alone(work: () => Promise<void>) {
+    halted = true;
+    try {
+      await syncing?.catch(() => undefined);
+      await work();
+    } finally {
+      halted = false;
+    }
+  }
+
+  function setPins(pins: FriendPin[]) {
+    friendsDb.setFriendPins(db, pins);
+    const known = new Set(pins.map((p) => friendPlaceID(p.owner.id, p.placeID)));
+    for (const id of content.keys()) if (!known.has(id)) content.delete(id);
+    deps.onPlaces();
+  }
+
+  async function refreshOverview() {
+    const me = accountID;
+    if (!me) return;
+    const overview = await backend.overview();
+    if (accountID !== me) return;
+    setSetting(db, 'friends', { ...overview, accountID: me });
+    publish();
+  }
+
+  async function refreshPlaces() {
+    const me = accountID;
+    if (!me || !snapshot.overview?.username) return;
+    const pins = await backend.friendPlaces();
+    if (accountID === me) setPins(pins);
+  }
+
+  /** Forgets the account on this phone. What was shared stays with friends. */
+  function forget() {
+    accountID = null;
+    content.clear();
+    backend.clearDownloads();
+    setSetting(db, 'friends', null);
+    setPins([]);
+    publish();
+  }
+
+  /** Runs a change on the server, then reads the result. */
+  async function change<T>(work: () => Promise<T>): Promise<T> {
+    const result = await work();
+    await refreshOverview();
+    return result;
+  }
+
+  const friendContent: FriendContent = {
+    status: (id) => content.get(id)?.status ?? 'loading',
+    memories: (id) => content.get(id)?.memories ?? [],
+  };
+
+  return {
+    subscribe: changed.subscribe,
+    getSnapshot: () => snapshot,
+    friendContent,
+    sync,
+
+    /** When the app opens or comes back. */
+    async refresh() {
+      if (!backend.configured) return;
+      const account = await backend.account();
+      if (account !== accountID) {
+        if (!account) return forget();
+        accountID = account;
+        publish();
+      }
+      if (!accountID) return;
+      await refreshOverview();
+      await Promise.all([refreshPlaces(), sync()]);
+      // Sync may just have removed the copies it counted.
+      if (!backupOn() && snapshot.overview?.backup) await refreshOverview();
+    },
+
+    sendCode: backend.sendCode,
+    async verifyCode(email: string, code: string): Promise<boolean> {
+      const account = await backend.verifyCode(email, code);
+      if (!account) return false;
+      accountID = account;
+      publish();
+      await refreshOverview();
+      await refreshPlaces();
+      return true;
+    },
+    setUsername: (name: string) => change(() => backend.setUsername(name)),
+    async signOut() {
+      await backend.signOut();
+      forget();
+    },
+    async deleteAccount() {
+      const me = accountID;
+      if (!me) return;
+      await alone(async () => {
+        await backend.remove();
+        // Already true, even if the next step fails.
+        friendsDb.deleteShares(db, me);
+        if (backupOn()) setSetting(db, 'backup', null);
+        publish();
+        await backend.deleteAccount();
+      });
+      await backend.signOut().catch(() => undefined);
+      forget();
+    },
+
+    refreshOverview,
+    requestFriend: (username: string) => change(() => backend.requestFriend(username)),
+    async answerFriend(id: string, accept: boolean) {
+      await change(() => backend.answerFriend(id, accept));
+    },
+    async removeFriend(id: string) {
+      await change(() => backend.removeFriend(id));
+      dropPerson(id);
+      await refreshPlaces();
+    },
+    async block(id: string) {
+      await change(() => backend.block(id));
+      dropPerson(id);
+      await refreshPlaces();
+    },
+    unblock: (id: string) => change(() => backend.unblock(id)),
+    nearby: backend.nearby,
+    stopNearby: backend.stopNearby,
+
+    /** Friends a memory is shared with, or will be. */
+    sharedWith(memoryID: string): string[] {
+      const share = accountID && friendsDb.getShare(db, accountID, memoryID);
+      return share ? (JSON.parse(share.people) as string[]) : [];
+    },
+    /** Remembers who a memory is for. `sync` does the sending. */
+    share(memoryID: string, people: readonly string[]) {
+      if (!accountID) return;
+      if (people.length === 0 && !friendsDb.getShare(db, accountID, memoryID)) return;
+      friendsDb.setSharePeople(db, accountID, memoryID, people);
+      publish();
+    },
+    /** Turns backup on, which first brings back what is there already, or off, which removes it. */
+    setBackup(on: boolean) {
+      if (!accountID) return;
+      toRestore = null;
+      setSetting(db, 'backup', on ? { accountID, restoring: true } : null);
+      publish();
+    },
+    /** Before everything on the phone is erased. Fails if the server can't be reached. */
+    async removeAll() {
+      const me = accountID;
+      if (!me) return;
+      await alone(async () => {
+        await backend.remove();
+        friendsDb.deleteShares(db, me);
+        if (backupOn()) setSetting(db, 'backup', null);
+        publish();
+      });
+    },
+
+    /** Fetches what is at a friend's place the user has reached. */
+    async load(id: string, at: Coordinate) {
+      const place = friendsDb.getFriendPlace(db, id);
+      if (!place || content.get(id)?.status === 'loading') return;
+      const before = content.get(id)?.memories ?? [];
+      content.set(id, { status: before.length > 0 ? 'ready' : 'loading', memories: before });
+      deps.onPlaces();
+      try {
+        const rows = await backend.openFriendPlace(place.ownerID, place.placeID, at);
+        const from = { id: place.ownerID, username: place.ownerName };
+        const memories: OpenMemory[] = [];
+        for (const row of rows) {
+          memories.push({
+            id: row.id,
+            placeID: id,
+            kind: row.kind,
+            capturedAt: row.captured_at,
+            timeZoneID: row.time_zone,
+            heading: row.heading,
+            note: row.note,
+            mediaUri: row.media_path && (await backend.download(row.media_path)),
+            thumbnailUri: row.thumbnail_path && (await backend.download(row.thumbnail_path)),
+            from,
+          });
+        }
+        content.set(id, { status: 'ready', memories });
+      } catch (error) {
+        if (__DEV__) console.warn('Could not open a friend’s place', error);
+        if (before.length === 0) content.set(id, { status: 'failed', memories: [] });
+      }
+      deps.onPlaces();
+    },
+    async hidePlace(id: string) {
+      const place = friendsDb.getFriendPlace(db, id);
+      if (!place) return;
+      await backend.hideFriendPlace(place.ownerID, place.placeID);
+      await refreshPlaces();
+    },
+    /** Reports a friend's memory and removes it from the map. */
+    async report(memory: OpenMemory) {
+      await backend.report(memory.id);
+      const at = content.get(memory.placeID);
+      if (at) content.set(memory.placeID, { ...at, memories: at.memories.filter((m) => m.id !== memory.id) });
+      await refreshPlaces();
+    },
+  };
+
+  /** The server has already stopped sharing with them. */
+  function dropPerson(id: string) {
+    if (!accountID) return;
+    for (const share of friendsDb.sharesOf(db, accountID)) {
+      const people = JSON.parse(share.people) as string[];
+      if (people.includes(id)) {
+        friendsDb.setSharePeople(db, accountID, share.memoryID, people.filter((p) => p !== id));
+      }
+    }
+    publish();
+    sync().catch(() => undefined);
+  }
+}

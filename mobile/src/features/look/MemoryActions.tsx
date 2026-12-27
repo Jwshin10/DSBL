@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import { Alert, Modal, TextInput, View } from 'react-native';
 
+import { tuning } from '@/core/tuning';
+import { FriendPicker } from '@/features/friends/FriendPicker';
+import { useFriends } from '@/features/hooks';
 import { WhereStep } from '@/features/saving/WhereStep';
-import { gate, placesChanged } from '@/services/app';
+import { friends, gate, placesChanged, shareMemory } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, darkTheme, inputStyle, RoundButton, Sheet, space, T, useTheme } from '@/ui';
@@ -19,16 +22,41 @@ export function whileOpen(change: () => void) {
   }
 }
 
-export function MemoryActions({
-  memory, onChanged, onGone,
-}: {
+type Props = {
   memory: OpenMemory;
   /** The note changed. */
   onChanged?: (note: string | null) => void;
   /** Moved or deleted. */
   onGone: () => void;
-}) {
+};
+
+export function MemoryActions(props: Props) {
+  return props.memory.from ? <FriendsMemoryActions {...props} /> : <OwnMemoryActions {...props} />;
+}
+
+function FriendsMemoryActions({ memory, onGone }: Props) {
+  function confirmReport() {
+    Alert.alert(strings.share.reportTitle, strings.share.reportBody, [
+      { text: strings.common.cancel, style: 'cancel' },
+      {
+        text: strings.share.report,
+        style: 'destructive',
+        onPress: () => void friends.report(memory).then(onGone, () => Alert.alert(strings.friends.failed)),
+      },
+    ]);
+  }
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      <RoundButton {...look} icon="flag" label={strings.share.report} onPress={confirmReport} />
+    </View>
+  );
+}
+
+function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
   const theme = useTheme();
+  const { overview } = useFriends();
+  const people = overview?.friends ?? [];
+  const [sharing, setSharing] = useState<string[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
 
@@ -60,6 +88,14 @@ export function MemoryActions({
         label={memory.note ? strings.memory.editNote : strings.memory.addNote}
         onPress={() => setNote(memory.note ?? '')}
       />
+      {people.length > 0 && (
+        <RoundButton
+          {...look}
+          icon="person.2.fill"
+          label={strings.share.edit}
+          onPress={() => setSharing(friends.sharedWith(memory.id))}
+        />
+      )}
       <RoundButton {...look} icon="mappin.and.ellipse" label={strings.memory.move} onPress={() => setMoving(true)} />
       <RoundButton {...look} tint={darkTheme.danger} icon="trash" label={strings.memory.delete} onPress={confirmDelete} />
 
@@ -68,6 +104,7 @@ export function MemoryActions({
         <TextInput
           autoFocus
           multiline
+          maxLength={tuning.noteMaxLength}
           style={[inputStyle(theme), { minHeight: 110, textAlignVertical: 'top' }]}
           value={note ?? ''}
           onChangeText={setNote}
@@ -83,8 +120,22 @@ export function MemoryActions({
             setNote(null);
             whileOpen(() => {
               gate.setNote(memory.id, text);
+              placesChanged();
               onChanged?.(text.trim() || null);
             });
+          }}
+        />
+      </Sheet>
+      <Sheet visible={sharing !== null} onClose={() => setSharing(null)}>
+        <T variant="heading">{strings.share.edit}</T>
+        <T dim>{strings.share.editBody}</T>
+        <FriendPicker people={people} chosen={sharing ?? []} onChange={setSharing} />
+        <Button
+          kind="primary"
+          label={strings.common.save}
+          onPress={() => {
+            shareMemory(memory.id, sharing ?? []);
+            setSharing(null);
           }}
         />
       </Sheet>

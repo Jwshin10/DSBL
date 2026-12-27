@@ -1,3 +1,4 @@
+import type { MapFilter, Person } from '@/core/friends';
 import type { Presence } from '@/core/geofences';
 import type { Coordinate } from '@/core/types';
 
@@ -12,8 +13,12 @@ export type Settings = {
   saveCapturesToPhotos: boolean;
   /** Use the gallery instead of the camera view. */
   preferGallery: boolean;
-  /** Whether the map shows where memories are. */
-  showPins: boolean;
+  /** Whose memories the map shows. */
+  mapFilter: MapFilter;
+  /** The account and its friends as last heard from the server, for when it can't be reached. */
+  friends: { accountID: string; username: string | null; friends: Person[]; incoming: Person[]; outgoing: Person[]; blocked: Person[]; backup: number } | null;
+  /** The account every memory is copied to; null while backup is off. */
+  backup: { accountID: string; /** Until everything already on the server is on the phone. */ restoring: boolean } | null;
   arrivalAlerts: boolean;
   /** Whether "Tell me when I'm back" has been offered. */
   arrivalOffered: boolean;
@@ -31,7 +36,9 @@ export const defaultSettings: Settings = {
   lastScanAt: null,
   saveCapturesToPhotos: true,
   preferGallery: false,
-  showPins: true,
+  mapFilter: 'all',
+  friends: null,
+  backup: null,
   arrivalAlerts: false,
   arrivalOffered: false,
   arrivalsSentAt: [],

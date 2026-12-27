@@ -1,6 +1,6 @@
 # Linger for iPhone
 
-A private app that ties photos, videos and notes to the places they happened. They stay locked until you're back there. See [`../SPEC.md`](../SPEC.md) for how it should work.
+A private app that ties photos, videos and notes to the places they happened. They stay locked until you're back there. You can share chosen ones with friends, who can open them at the same place, and back all of them up. See [`../SPEC.md`](../SPEC.md) for how it should work.
 
 ## Run it
 
@@ -37,6 +37,32 @@ One-time setup, all in a browser:
 
 Then sign in to Expo Go with the account that owns the project and open Linger (Expo may list it as `dsbl`). Each run's summary also has a link to paste into Safari on the iPhone. This version includes the developer screen. To get a newer version, close the project in Expo Go and open it again.
 
+## Friends, sharing and backup
+
+These need a server, on [Supabase](https://supabase.com). There is one project for everyone who uses the app, and each person has an account in it. Until it is set up these stay switched off, and everything else works. All of this is done in a browser.
+
+1. **Create a project** on Supabase. The free plan is enough to start. Keep the Data API switched on.
+2. **Create the database.** Open **SQL Editor**, paste all of [`../supabase/schema.sql`](../supabase/schema.sql) and run it once.
+3. **Connect an email service**, under **Authentication → Emails → SMTP Settings**. Supabase's own only reaches members of your Supabase organisation, twice an hour, and doesn't allow step 4. Any service with SMTP details works. Without a domain, a separate Gmail account does: turn on 2-Step Verification, create an app password, then use host `smtp.gmail.com`, port `465`, and the Gmail address as both username and sender. The app password goes only into Supabase.
+4. **Send codes instead of links.** Under **Authentication → Emails → Templates**, change both **Confirm signup** and **Magic link** so the body is:
+
+   ```html
+   <p>Your Linger code is <strong>{{ .Token }}</strong></p>
+   ```
+
+5. **Tell the app where it is.** On GitHub, under **Settings → Secrets and variables → Actions → Variables**, add `SUPABASE_URL` (like `https://abcd.supabase.co`) and `SUPABASE_KEY` (the **publishable** key, starting `sb_publishable_`, from **Settings → API Keys**). Both end up inside the app and are safe to be seen. Never use the secret key: it skips every rule.
+6. Run **Actions → Publish to Expo Go** on `main`, then close and reopen Linger.
+
+To use it with `npx expo start`, put the same two values in `mobile/.env.local`, which git ignores, as `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`.
+
+Good to know:
+
+- Free projects pause after a week without use, and are started again from the Supabase dashboard. Free storage is 1 GB for everyone together, and 50 MB per file, so longer videos can't be shared or backed up. Backups fill it quickly: check **Storage** in the dashboard now and then.
+- Reported memories are in the `linger.report` table. Look at it regularly, in the dashboard.
+- The server checks that a friend says they are at the place, but a modified app could lie about that. Only share with people you would show it to anyway.
+- Whoever runs the Supabase project can see everything that was shared or backed up, and everyone's email address. Tell people before they turn backup on.
+- Backup is for moving to a new phone, not for using two at once: a change on one doesn't reach the other.
+
 ## Try it without going outside
 
 **Settings → Developer** fakes your location. It shows the live distance to every place, with buttons to jump there, 90 m away or 500 m away. It is also in the version published for Expo Go, but not in released ones.
@@ -66,5 +92,6 @@ It runs without the computer and includes the developer screen. `preview` is the
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Types, lint and tests, as CI does |
-| `npm test` | Tests only |
+| `npm test` | The app's tests |
+| `npm run test:server` | Tests of the server's rules, in a database inside Node |
 | `npm start` | Start the development server |

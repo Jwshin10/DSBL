@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { defaultLookBack, lookBackStart, type LookBack } from '@/core/scan';
-import { clock, photos, scan, settings } from '@/services/app';
+import { clock, friends, photos, scan, settings } from '@/services/app';
 import { strings } from '@/strings';
 import { Button, Icon, Screen, space, T, useTheme } from '@/ui';
 
@@ -24,7 +24,16 @@ export function OnboardingScreen() {
   const [lookBack, setLookBack] = useState<LookBack>(defaultLookBack);
   const [busy, setBusy] = useState(false);
 
+  const [askFriends, setAskFriends] = useState(false);
+
+  /** Friends come last, and only the first time. */
   function finish() {
+    const { configured, accountID } = friends.getSnapshot();
+    if (configured && !accountID && startAt !== 'photos') setAskFriends(true);
+    else leave();
+  }
+
+  function leave() {
     settings.set('onboarded', true);
     if (router.canGoBack()) router.back();
     else router.replace('/');
@@ -39,6 +48,31 @@ export function OnboardingScreen() {
 
   const top = <View style={{ height: insets.top + space.l }} />;
 
+  if (askFriends) {
+    return (
+      <Screen
+        center
+        footer={
+          <>
+            <Button
+              kind="primary"
+              icon="person.2.fill"
+              label={strings.friends.onboardingYes}
+              onPress={() => {
+                leave();
+                router.push('/friends');
+              }}
+            />
+            <Button kind="plain" label={strings.friends.onboardingNo} onPress={leave} />
+          </>
+        }
+      >
+        {top}
+        <T variant="title" center>{strings.friends.onboardingTitle}</T>
+        <T dim center>{strings.friends.onboardingBody}</T>
+      </Screen>
+    );
+  }
   if (step < pages.length) {
     const page = pages[step]!;
     return (

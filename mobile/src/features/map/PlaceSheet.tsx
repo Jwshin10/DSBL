@@ -2,7 +2,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, TextInput } from 'react-native';
 
-import { gate, placesChanged } from '@/services/app';
+import { friends, gate, placesChanged } from '@/services/app';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, inputStyle, Sheet, T, useTheme } from '@/ui';
@@ -62,6 +62,20 @@ function Content({
     ]);
   }
 
+  function confirmRemove(friend: string) {
+    Alert.alert(strings.place.removeTitle(title), strings.place.removeBody(friend), [
+      { text: strings.common.cancel, style: 'cancel' },
+      {
+        text: strings.place.remove,
+        style: 'destructive',
+        onPress: () => {
+          onClose();
+          friends.hidePlace(place.id).catch(() => Alert.alert(strings.friends.failed));
+        },
+      },
+    ]);
+  }
+
   if (name !== null) {
     return (
       <>
@@ -80,6 +94,7 @@ function Content({
           disabled={!name.trim()}
           onPress={() => {
             gate.renamePlace(place.id, name);
+            placesChanged();
             setName(null);
           }}
         />
@@ -99,7 +114,8 @@ function Content({
           .filter(Boolean)
           .join(' · ')}
       </T>
-      <T dim>{place.open ? strings.place.open : strings.place.locked}</T>
+      {place.friend && <T dim>{strings.place.sharedBy(place.friend.username)}</T>}
+      <T dim>{place.open ? strings.place.open : place.friend ? strings.place.lockedFriend : strings.place.locked}</T>
       {place.open && (
         <Button
           kind="primary"
@@ -108,15 +124,21 @@ function Content({
           onPress={() => onGo('/look')}
         />
       )}
-      <Button icon="pencil" label={strings.place.rename} onPress={() => setName(place.name ?? '')} />
-      {fixable && (
-        <Button
-          icon="mappin.and.ellipse"
-          label={strings.place.wrongLocation}
-          onPress={() => onGo('/correct')}
-        />
+      {place.friend ? (
+        <Button kind="danger" icon="trash" label={strings.place.remove} onPress={() => confirmRemove(place.friend!.username)} />
+      ) : (
+        <>
+          <Button icon="pencil" label={strings.place.rename} onPress={() => setName(place.name ?? '')} />
+          {fixable && (
+            <Button
+              icon="mappin.and.ellipse"
+              label={strings.place.wrongLocation}
+              onPress={() => onGo('/correct')}
+            />
+          )}
+          <Button kind="danger" icon="trash" label={strings.place.delete} onPress={confirmDelete} />
+        </>
       )}
-      <Button kind="danger" icon="trash" label={strings.place.delete} onPress={confirmDelete} />
     </>
   );
 }

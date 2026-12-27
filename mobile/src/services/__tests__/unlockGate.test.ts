@@ -27,7 +27,9 @@ test('a locked place carries no content', async () => {
   await save();
   fixAt(500);
   const [place] = gate.getSnapshot().places;
-  expect(Object.keys(place!).sort()).toEqual(['coordinate', 'distance', 'id', 'memoryCount', 'name', 'open']);
+  expect(Object.keys(place!).sort()).toEqual([
+    'coordinate', 'distance', 'fetched', 'friend', 'id', 'memoryCount', 'name', 'open',
+  ]);
   expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
 });
 

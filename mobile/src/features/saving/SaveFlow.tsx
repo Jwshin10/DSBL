@@ -3,12 +3,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { plausibleDate } from '@/core/dates';
+import type { Person } from '@/core/friends';
 import { estimateBytes } from '@/core/scan';
 import { tuning } from '@/core/tuning';
-import { clock } from '@/services/app';
+import { FriendPicker } from '@/features/friends/FriendPicker';
+import { useFriends } from '@/features/hooks';
+import { clock, shareMemory } from '@/services/app';
 import { CancelledError, StorageFullError } from '@/services/ports';
 import { strings } from '@/strings';
-import { Button, Message, radius, Screen, space, T, useTheme } from '@/ui';
+import { Button, Message, radius, Screen, space, T, TopBar, useTheme } from '@/ui';
 import { formatBytes } from '@/ui/format';
 
 import { needsDate, needsPlace, previewUri, saveDraft, type Draft } from './drafts';
@@ -58,11 +61,15 @@ export function SaveFlow({
   );
   const [bigIsFine, setBigIsFine] = useState(false);
   const confirmBig = bytes > tuning.bigBatchBytes && !bigIsFine;
-  const ready = withoutPlace.length === 0 && withoutDate.length === 0 && !confirmBig;
+  const people = useFriends().overview?.friends ?? [];
+  /** Who to share with; null until asked. */
+  const [shareWith, setShareWith] = useState<string[] | null>(null);
+  const askShare = people.length > 0 && shareWith === null && items.length > 0;
+  const ready = withoutPlace.length === 0 && withoutDate.length === 0 && !askShare && !confirmBig;
 
   const finish = useCallback(() => onFinish(outcome.current), [onFinish]);
 
-  const run = useCallback(async (list: Draft[]) => {
+  const run = useCallback(async (list: Draft[], friends: string[]) => {
     let full = false;
     let failures = 0;
     const placeIDs = new Set<string>();
@@ -71,7 +78,8 @@ export function SaveFlow({
       const abort = new AbortController();
       current.current = abort;
       try {
-        const { placeID } = await saveDraft(draft, abort.signal);
+        const { memoryID, placeID } = await saveDraft(draft, abort.signal);
+        if (friends.length > 0) shareMemory(memoryID, friends);
         placeIDs.add(placeID);
         outcome.current.saved.push(draft.key);
       } catch (error) {
@@ -98,8 +106,8 @@ export function SaveFlow({
   useEffect(() => {
     if (!ready || started.current) return;
     started.current = true;
-    queueMicrotask(() => (items.length === 0 ? finish() : void run(items)));
-  }, [finish, items, ready, run]);
+    queueMicrotask(() => (items.length === 0 ? finish() : void run(items, shareWith ?? [])));
+  }, [finish, items, ready, run, shareWith]);
 
   useEffect(() => () => current.current?.abort(), []);
 
@@ -136,6 +144,9 @@ export function SaveFlow({
           onClose={onCancel}
         />
       );
+    }
+    if (stage.name === 'asking' && askShare) {
+      return <AskShare people={people} count={items.length} onPick={setShareWith} onClose={onCancel} />;
     }
     if (stage.name === 'asking' && confirmBig) {
       return (
@@ -176,6 +187,34 @@ export function SaveFlow({
     <Modal visible animationType="slide" onRequestClose={stage.name === 'asking' ? onCancel : undefined}>
       <View style={{ flex: 1, backgroundColor: theme.background }}>{content()}</View>
     </Modal>
+  );
+}
+
+function AskShare({
+  people, count, onPick, onClose,
+}: {
+  people: Person[];
+  count: number;
+  onPick: (people: string[]) => void;
+  onClose: () => void;
+}) {
+  const [chosen, setChosen] = useState<string[]>([]);
+  return (
+    <View style={{ flex: 1 }}>
+      <TopBar title={strings.share.title} onClose={onClose} />
+      <Screen
+        footer={
+          <Button
+            kind="primary"
+            label={chosen.length > 0 ? strings.share.save(chosen.length) : strings.share.justMe}
+            onPress={() => onPick(chosen)}
+          />
+        }
+      >
+        <T dim>{strings.share.body(count)}</T>
+        <FriendPicker people={people} chosen={chosen} onChange={setChosen} />
+      </Screen>
+    </View>
   );
 }
 

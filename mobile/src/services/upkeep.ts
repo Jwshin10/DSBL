@@ -33,7 +33,7 @@ export async function deleteEverything(deps: {
   notifier: Notifier;
 }): Promise<void> {
   deps.db.transaction(() => {
-    for (const table of ['memory', 'place', 'assetDecision', 'ignoredArea', 'setting']) {
+    for (const table of ['memory', 'place', 'assetDecision', 'ignoredArea', 'setting', 'friendPlace', 'share']) {
       deps.db.run(`DELETE FROM ${table}`);
     }
   });

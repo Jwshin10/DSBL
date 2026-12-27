@@ -4,18 +4,20 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import MapView, { type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isShown } from '@/core/friends';
 import { tuning } from '@/core/tuning';
-import { useData, useGate, useLocationState } from '@/features/hooks';
+import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
 import { useMoments } from '@/features/suggestions/moments';
 import { gate, refreshArrivals, settings } from '@/services/app';
 import { location } from '@/services/native/location';
-import { inExpoGo, openPhoneSettings } from '@/services/native/system';
+import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, Card, RoundButton, Sheet, space, T, useTheme } from '@/ui';
 import { formatDistance } from '@/ui/format';
 
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
+import { MapFilterSheet } from './MapFilterSheet';
 import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
 import { ReturnOverlay } from './ReturnOverlay';
@@ -32,16 +34,20 @@ export function MapScreen() {
   const { places, fix } = useGate();
   const phoneMarker = usePhoneMarker();
   const moments = useMoments();
-  const showPins = useData(() => settings.get('showPins'));
+  const filter = useData(() => settings.get('mapFilter'));
+  const { configured, overview } = useFriends();
+  const requests = overview?.incoming.length ?? 0;
   const map = useRef<MapView>(null);
   const centred = useRef(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [returnedTo, setReturnedTo] = useState<string | null>(null);
+  const [filtering, setFiltering] = useState(false);
+  const [returnedTo, setReturnedTo] = useState<{ title: string; name: string } | null>(null);
 
   // Start where the memories are, unless that is hidden, then move to the user once.
   const [initialRegion] = useState<Region | undefined>(() => {
-    const first = settings.get('showPins') ? gate.getSnapshot().places[0] : undefined;
+    const shown = settings.get('mapFilter');
+    const first = gate.getSnapshot().places.find((p) => isShown(shown, p.friend !== null));
     return first && { ...first.coordinate, ...CLOSE_UP };
   });
   useEffect(() => {
@@ -65,21 +71,24 @@ export function MapScreen() {
   useEffect(
     () =>
       gate.onReturn((ids) => {
-        const names = gate
-          .getSnapshot()
-          .places.filter((p) => ids.includes(p.id))
-          .map((p) => p.name ?? strings.common.unnamedPlace);
-        setReturnedTo(names.join(', '));
+        const back = gate.getSnapshot().places.filter((p) => ids.includes(p.id));
+        const [first] = back;
+        if (!first) return;
+        // The user may never have been to a friend's place before.
+        const friend = back.every((p) => p.friend) ? first.friend : null;
+        setReturnedTo({
+          title: friend ? strings.map.returnFriend(friend.username) : strings.map.returnTitle,
+          name: back.map((p) => p.name ?? strings.common.unnamedPlace).join(', '),
+        });
       }),
     [],
   );
 
   const select = useCallback((id: string) => setSelected(id), []);
   // The marker can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
-  const here = places[0];
   const selectHere = () => {
-    if (!here || here.distance === null || here.distance > tuning.unlockRadius) return;
-    if (showPins || here.open) select(here.id);
+    const here = places.find((p) => p.open || isShown(filter, p.friend !== null));
+    if (here && here.distance !== null && here.distance <= tuning.unlockRadius) select(here.id);
   };
   const next = useRef<Href | null>(null);
   const go = (to: Href) => {
@@ -99,8 +108,9 @@ export function MapScreen() {
         mapPadding={{ top: insets.top + 60, left: 0, right: 0, bottom: 200 }}
         accessibilityLabel={strings.map.title}
       >
-        {showPins &&
-          places.map((place) => (
+        {places
+          .filter((p) => isShown(filter, p.friend !== null))
+          .map((place) => (
             <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
           ))}
         <YouAreHere onPress={selectHere} />
@@ -114,7 +124,18 @@ export function MapScreen() {
           label={moments.length ? strings.map.suggestionsWaiting(moments.length) : strings.map.suggestions}
           onPress={() => router.push('/suggestions')}
         />
-        <RoundButton icon="gearshape" size={46} label={strings.map.settings} onPress={() => router.push('/settings')} />
+        <View style={{ flexDirection: 'row', gap: space.m }} pointerEvents="box-none">
+          {(configured || developerTools) && (
+            <RoundButton
+              icon="person.2.fill"
+              size={46}
+              badge={requests}
+              label={requests ? strings.map.friendsWaiting(requests) : strings.map.friends}
+              onPress={() => router.push('/friends')}
+            />
+          )}
+          <RoundButton icon="gearshape" size={46} label={strings.map.settings} onPress={() => router.push('/settings')} />
+        </View>
       </View>
 
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space.s }]} pointerEvents="box-none">
@@ -122,10 +143,10 @@ export function MapScreen() {
           <View style={{ gap: space.m }} pointerEvents="box-none">
             {places.length > 0 && (
               <RoundButton
-                icon={showPins ? 'eye' : 'eye.slash'}
+                icon={filter === 'none' ? 'eye.slash' : 'eye'}
                 size={46}
-                label={showPins ? strings.map.hidePins : strings.map.showPins}
-                onPress={() => settings.set('showPins', !showPins)}
+                label={`${strings.map.filter}, ${strings.map.filters[filter]}`}
+                onPress={() => setFiltering(true)}
               />
             )}
             <RoundButton
@@ -165,7 +186,8 @@ export function MapScreen() {
         <Button icon="note.text" label={strings.add.note} onPress={() => go('/capture?mode=note')} />
         <Button icon="photo.on.rectangle" label={strings.add.fromPhotos} onPress={() => go('/add')} />
       </Sheet>
-      {returnedTo && <ReturnOverlay name={returnedTo} onDone={() => setReturnedTo(null)} />}
+      <MapFilterSheet visible={filtering} onClose={() => setFiltering(false)} />
+      {returnedTo && <ReturnOverlay {...returnedTo} onDone={() => setReturnedTo(null)} />}
     </View>
   );
 }
@@ -176,17 +198,18 @@ function StatusCard() {
   const { places, status } = useGate();
   const { permission, servicesOn, fake } = useLocationState();
   const offered = useData(() => settings.get('arrivalOffered') || settings.get('arrivalAlerts'));
-  const showPins = useData(() => settings.get('showPins'));
+  const filter = useData(() => settings.get('mapFilter'));
   const open = useMemo(() => places.filter((p) => p.open), [places]);
 
   if (open.length > 0) {
+    const friend = open.every((p) => p.friend) ? open[0]!.friend : null;
     return (
       <Card>
         <View style={{ gap: 2 }}>
           <T variant="heading">
             {strings.map.openHere(open.map((p) => p.name ?? strings.common.unnamedPlace))}
           </T>
-          <T dim>{strings.map.openHint}</T>
+          <T dim>{friend ? strings.map.openHintFriend(friend.username) : strings.map.openHint}</T>
         </View>
         <Button kind="primary" icon="sparkles" label={strings.map.lookAround} onPress={() => router.push('/look')} />
       </Card>
@@ -250,25 +273,28 @@ function StatusCard() {
       </Card>
     );
   }
-  // The nearest place's name and distance would give its location away.
-  if (!showPins) {
+  // A hidden place's name and distance would give its location away.
+  const next = places.find((p) => isShown(filter, p.friend !== null));
+  if (!next || next.distance === null) {
     return (
       <Card>
-        <T variant="heading">{strings.map.hiddenTitle}</T>
-        <T dim>{strings.map.hiddenBody}</T>
+        <T variant="heading">
+          {filter === 'mine' || filter === 'friends' ? strings.map.noneShownTitle[filter] : strings.map.hiddenTitle}
+        </T>
+        <T dim>{filter === 'none' ? strings.map.hiddenBody : strings.map.noneShownBody}</T>
       </Card>
     );
   }
-  const toGo = Math.max(0, nearest.distance - tuning.unlockRadius);
+  const toGo = Math.max(0, next.distance - tuning.unlockRadius);
   return (
     <Card>
       <View style={{ gap: 2 }}>
         <T dim variant="small">{strings.map.nearest}</T>
-        <T variant="heading">{nearest.name ?? strings.common.unnamedPlace}</T>
+        <T variant="heading">{next.name ?? strings.common.unnamedPlace}</T>
         <T dim>
-          {near
+          {next.distance <= NEARLY
             ? strings.map.nearly(formatDistance(toGo))
-            : strings.map.away(formatDistance(nearest.distance))}
+            : strings.map.away(formatDistance(next.distance))}
         </T>
       </View>
     </Card>
