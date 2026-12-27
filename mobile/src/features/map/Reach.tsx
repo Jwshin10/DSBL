@@ -12,8 +12,8 @@ import { At, useMapState } from './MapIcons';
 
 /** Room the rings reserve. They may be larger. */
 const BOX = 300;
-/** Rings smaller than this would hide behind the user's own dot. */
-const SMALLEST = 19;
+/** Rings smaller than this would touch the user's own dot. */
+const SMALLEST = 15;
 
 /**
  * Dashed rings around the user: memories open within the inner one and can be seen within the

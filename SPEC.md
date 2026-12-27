@@ -130,7 +130,7 @@ Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to
 | --- | --- | --- |
 | `placeMergeDistance` | 7 m | A new memory this close to an existing place joins it |
 | `unlockRadius` | 10 m | How close you must be to open a place |
-| `viewRadius` | 50 m | How close you must be to see that something is there |
+| `viewRadius` | 100 m | How close you must be to see that something is there |
 | `relockDistance` | 15 m | How far you must go before it locks again |
 | `awayDistance` | 110 m | How far you must have been for opening it to count as coming back |
 | `goodAccuracy` | 10 m | GPS accuracy needed to unlock right away |
@@ -141,7 +141,7 @@ Keep these in one file, `mobile/src/core/tuning.ts`. They are starting values to
 | `placeNotifyCooldown` | 30 days | Minimum time between arrival notifications for one place |
 | `dailyNotifyLimit` | 2 | Most arrival notifications per day, all places |
 
-Finding the spot is part of the experience, so a place opens only within a few steps. The cost: phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error, so sometimes nothing opens in the right place. The orbs seen from 50 m help people search. Raise `unlockRadius` first if that happens too often.
+Finding the spot is part of the experience, so a place opens only within a few steps. The cost: phone GPS can be tens of metres off near buildings or indoors, and the location stored in the photo has its own error, so sometimes nothing opens in the right place. The orbs seen from 100 m help people search. Raise `unlockRadius` first if that happens too often.
 
 ## 5. Data model
 
@@ -206,7 +206,7 @@ An open place locks again after three fixes in a row beyond 15 m. The gap betwee
 
 If several places are in range, all of them open, nearest first.
 
-From 10 m to 50 m a place stays locked but can be seen: Look around shows one orb in its direction, with its owner's name and how much closer to get. It dims with distance and can't be opened. This needs a fix accurate to 25 m.
+From 10 m to 100 m a place stays locked but can be seen: Look around shows one orb in its direction, with its owner's name and how much closer to get. It dims with distance and can't be opened. This needs a fix accurate to 25 m.
 
 ### Enforcing it
 
@@ -218,7 +218,7 @@ This lock is part of the experience, not security. The originals are still in th
 
 ### What a locked place shows
 
-A pin on the map with the place name, how many memories are there and how far away it is. Within 50 m, also an orb in the camera. No date, thumbnail, type or note.
+A pin on the map with the place name, how many memories are there and how far away it is. Within 100 m, also an orb in the camera. No date, thumbnail, type or note.
 
 ### Edits and deletion
 
@@ -302,7 +302,7 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 
 ## 8. Seeing a memory
 
-This is the heart of the app. When a place is open or within 50 m, the main button becomes **Look around**.
+This is the heart of the app. When a place is open or within 100 m, the main button becomes **Look around**.
 
 1. The camera opens full screen.
 2. Memories float over the view, roughly at eye level, each as a glowing yellow orb with its owner's name. Tapping an orb turns it into the memory's card for the rest of the visit.

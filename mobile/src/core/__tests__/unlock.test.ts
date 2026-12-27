@@ -91,10 +91,10 @@ test('works across the 180° meridian', () => {
 });
 
 test('dimmer with distance, but never gone while in sight', () => {
-  const lights = [0, 10, 11, 20, 35, 50].map(brightness);
+  const lights = [0, 10, 11, 20, 60, 100].map(brightness);
   expect(lights.slice(0, 2)).toEqual([1, 1]);
   for (let i = 2; i < lights.length; i++) expect(lights[i]).toBeLessThan(lights[i - 1]!);
-  expect(brightness(50)).toBeCloseTo(0.2, 6);
+  expect(brightness(100)).toBeCloseTo(0.2, 6);
 });
 
 test('a memory opens where it was made, even if it joined a place nearby', () => {

@@ -24,7 +24,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Standing at a place, tapping the dot opens that place.
 - [ ] With Precise Location off, the phone's own shaded area shows instead of the dot.
 - [ ] With a faked location: at 30 m the card says a memory is close and the camera shows a dim orb, it opens when you go there, and it locks at 500 m.
-- [ ] Outside, walk away from a saved place and back. From about 50 m the phone taps lightly and a dim orb shows in the right direction in the camera, brightening with every step. It opens within about 10 m of the spot, not from further away, and doesn't flicker while you stand there.
+- [ ] Outside, walk away from a saved place and back. From about 100 m the phone taps lightly and a dim orb shows in the right direction in the camera, brightening with every step. It opens within about 10 m of the spot, not from further away, and doesn't flicker while you stand there.
 - [ ] Do that next to tall buildings and indoors too. Note how often the location isn't accurate enough to open anything.
 - [ ] "You're back" plays once per visit, not each time you step out and in.
 - [ ] The camera stays on while you walk from one place to another, and tapping a dim orb never opens it.
@@ -37,10 +37,10 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Dragging and zooming the map stays as smooth as before with the clouds moving, and the phone doesn't get warm after a few minutes on the map.
 - [ ] After opening another screen or leaving the app and coming back, the clouds carry on without a jump.
 - [ ] With a pin out of view, a faint glow at the edge points to it. Hidden pins never glow.
-- [ ] Two dashed rings follow you, one at 10 m and one at 50 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
+- [ ] Two dashed rings follow you, one at 10 m and one at 100 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot. The map doesn't turn or tilt.
 - [ ] Pinching and dragging that starts on a pin or a ring still moves the map.
-- [ ] Memories further than 50 m away also show a pin, exactly where they are.
+- [ ] Memories further than 100 m away also show a pin, exactly where they are.
 - [ ] Zooming slowly and quickly, in and out, never changes the size of pins or the blue dot. Only the rings follow the map.
 - [ ] Pins and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
