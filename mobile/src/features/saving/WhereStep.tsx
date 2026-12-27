@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, StyleSheet, TextInput, View } from 'react-native';
-import MapView, { type Region } from 'react-native-maps';
+import type { Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { locationHint } from '@/core/moments';
 import { time } from '@/core/tuning';
 import type { Coordinate, LocationSource } from '@/core/types';
 import { useAreaName, useLocationState } from '@/features/hooks';
+import { LiveMap, MapIcons } from '@/features/map/MapIcons';
+import { useLiveMap } from '@/features/map/useLiveMap';
 import { usePhoneMarker, YouAreHere } from '@/features/map/YouAreHere';
 import { geocoder, suggestions } from '@/services/app';
 import { location } from '@/services/native/location';
@@ -170,6 +172,7 @@ function PinMap({
   const insets = useSafeAreaInsets();
   const center = useRef<Coordinate | null>(start);
   const phoneMarker = usePhoneMarker();
+  const { map, state, events } = useLiveMap();
   const [ready, setReady] = useState(start !== null);
   const initial: Region | undefined = start
     ? { ...start, latitudeDelta: 0.005, longitudeDelta: 0.005 }
@@ -178,18 +181,24 @@ function PinMap({
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <TopBar title={strings.where.dropPin} onClose={onClose} />
       <View style={{ flex: 1 }}>
-        <MapView
+        <LiveMap
+          ref={map}
           style={StyleSheet.absoluteFill}
           initialRegion={initial}
           showsUserLocation={phoneMarker}
-          onRegionChangeComplete={(region, details) => {
+          pitchEnabled={false}
+          rotateEnabled={false}
+          {...events}
+          onRegionChangeComplete={(region: Region, details?: { isGesture?: boolean }) => {
+            events.onRegionChangeComplete(region);
             center.current = { latitude: region.latitude, longitude: region.longitude };
             // Without a start, the first region is a whole country, not a choice.
             if (details?.isGesture || region.latitudeDelta < 0.1) setReady(true);
           }}
-        >
+        />
+        <MapIcons state={state}>
           <YouAreHere />
-        </MapView>
+        </MapIcons>
         <View pointerEvents="none" style={styles.pin}>
           <Icon name="mappin" size={40} color={theme.danger} />
           {/* The tip of the pin, not its middle, marks the spot. */}

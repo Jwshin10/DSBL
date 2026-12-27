@@ -1,0 +1,79 @@
+import type { Coordinate } from './types';
+
+/** Around the equator, as the map draws it (metres). */
+const AROUND = 40_075_017;
+
+export type Point = { x: number; y: number };
+type Region = Coordinate & { longitudeDelta: number };
+
+/** Where a flat map that isn't turned is: its middle, its zoom, and where on screen that middle is. */
+export type MapFrame = Point & {
+  /** Points on screen for once around the world. */
+  scale: number;
+  left: number;
+  top: number;
+};
+
+/** What stays the same while the map moves. */
+export type MapFit = { width: number; left: number; top: number };
+
+/** Position on a flat map of the world, from 0 to 1 both ways. */
+export function project(at: Coordinate): Point {
+  'worklet';
+  const latitude = (Math.max(-85, Math.min(85, at.latitude)) * Math.PI) / 180;
+  return {
+    x: at.longitude / 360 + 0.5,
+    y: 0.5 - Math.log(Math.tan(Math.PI / 4 + latitude / 2)) / (2 * Math.PI),
+  };
+}
+
+/** Where a projected position is on screen, the short way around the world. */
+export function onScreen(frame: MapFrame, at: Point): Point {
+  'worklet';
+  const across = at.x - frame.x;
+  return {
+    x: frame.left + (across - Math.round(across)) * frame.scale,
+    y: frame.top + (at.y - frame.y) * frame.scale,
+  };
+}
+
+export function pointsPerMetre(frame: MapFrame, latitude: number): number {
+  'worklet';
+  return frame.scale / (AROUND * Math.cos((latitude * Math.PI) / 180));
+}
+
+/** From where the map says two coordinates are: `at`, and another `degrees` east of it. */
+export function measuredFrame(at: Coordinate, point: Point, degrees: number, east: Point): MapFrame | null {
+  const scale = ((east.x - point.x) * 360) / degrees;
+  if (!Number.isFinite(scale) || scale <= 0 || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+  return { ...project(at), scale, left: point.x, top: point.y };
+}
+
+export function fitOf(frame: MapFrame, region: Region): MapFit {
+  return { width: (frame.scale * region.longitudeDelta) / 360, left: frame.left, top: frame.top };
+}
+
+/** Follows the map from the region it reports while it moves. */
+export function followed(region: Region, fit: MapFit): MapFrame {
+  'worklet';
+  const middle = project(region);
+  return {
+    x: middle.x, y: middle.y, scale: (fit.width * 360) / region.longitudeDelta, left: fit.left, top: fit.top,
+  };
+}
+
+/** The item drawn closest to a point on screen, if any is within `reach` points of it. */
+export function nearestOnScreen<T extends { coordinate: Coordinate }>(
+  frame: MapFrame, point: Point, items: readonly T[], reach: number,
+): T | null {
+  let best: T | null = null;
+  let least = reach;
+  for (const item of items) {
+    const at = onScreen(frame, project(item.coordinate));
+    const away = Math.hypot(at.x - point.x, at.y - point.y);
+    if (away > least || (best && away === least)) continue;
+    best = item;
+    least = away;
+  }
+  return best;
+}
