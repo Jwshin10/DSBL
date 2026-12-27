@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isShown } from '@/core/friends';
 import { nearestOnScreen } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
+import type { Coordinate } from '@/core/types';
 import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
 import { useMoments } from '@/features/suggestions/moments';
 import { gate, refreshArrivals, settings } from '@/services/app';
@@ -33,12 +34,15 @@ import { useLiveMap } from './useLiveMap';
 import { usePhoneMarker, YouAreHere } from './YouAreHere';
 
 const CLOSE_UP = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
-/** Close enough to see the circles around the user. */
-const ON_FOOT = { latitudeDelta: 0.0022, longitudeDelta: 0.0001 };
+/** The user in the middle, with the outer ring just inside the sides of the screen. */
+const onFoot = ({ latitude, longitude }: Coordinate): Region => ({
+  latitude, longitude, latitudeDelta: 0.0001,
+  longitudeDelta: (2.3 * tuning.viewRadius) / (111_195 * Math.cos((latitude * Math.PI) / 180)),
+});
 /** Within this, the card counts down the last stretch. */
 const NEARLY = 300;
 /** Within this, the map starts out zoomed in for walking. */
-const WALKING = 120;
+const WALKING = 150;
 
 /** How close to the middle of a pin a tap must be (points). */
 const TAP = 32;
@@ -77,9 +81,7 @@ export function MapScreen() {
     if (!fix || centred.current) return;
     centred.current = true;
     const nearest = gate.getSnapshot().places[0]?.distance ?? Infinity;
-    moveTo({
-      latitude: fix.latitude, longitude: fix.longitude, ...(nearest <= WALKING ? ON_FOOT : CLOSE_UP),
-    });
+    moveTo(nearest <= WALKING ? onFoot(fix) : { latitude: fix.latitude, longitude: fix.longitude, ...CLOSE_UP });
   }, [fix, moveTo]);
 
   // A light tap, once for each place that comes within sight.
@@ -209,9 +211,7 @@ export function MapScreen() {
               size={46}
               label={strings.map.showMe}
               disabled={!fix}
-              onPress={() =>
-                fix && moveTo({ latitude: fix.latitude, longitude: fix.longitude, ...ON_FOOT })
-              }
+              onPress={() => fix && moveTo(onFoot(fix))}
             />
           </View>
           <RoundButton

@@ -14,7 +14,7 @@ export const tuning = {
   /** How close you must be to open a place (metres). */
   unlockRadius: 10,
   /** How close you must be to see that something is there, still locked (metres). */
-  viewRadius: 50,
+  viewRadius: 100,
   /** How far you must go before it locks again (metres). */
   relockDistance: 15,
   /** Fixes in a row beyond `relockDistance` needed to lock. */
