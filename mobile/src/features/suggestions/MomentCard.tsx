@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import type { Moment } from '@/core/moments';
+import { tuning } from '@/core/tuning';
 import type { FoundAsset } from '@/core/types';
 import { useAreaName } from '@/features/hooks';
 import { strings } from '@/strings';
@@ -83,6 +84,7 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
           value={note}
           onChangeText={setNote}
           multiline
+          maxLength={tuning.noteMaxLength}
           placeholder={strings.suggestions.notePlaceholder}
           placeholderTextColor={theme.secondary}
           accessibilityLabel={strings.suggestions.notePlaceholder}

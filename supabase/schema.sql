@@ -1,8 +1,9 @@
--- The server side of friends and sharing. Paste all of it into the SQL editor of a new Supabase
--- project and run it once. See mobile/README.md, "Friends and sharing".
+-- The server side of friends, sharing and backup. Paste all of it into the SQL editor of a new Supabase
+-- project and run it once. See mobile/README.md, "Friends, sharing and backup".
 --
 -- The app can't read or write any table. It can only call the functions in `public` below, and
--- each one checks who is asking. Locked content leaves the server only through `open_friend_place`.
+-- each one checks who is asking. A friend's content leaves the server only through
+-- `open_friend_place`, and a backup only through `my_backup`, to its owner.
 
 begin;
 
@@ -43,7 +44,8 @@ create table linger.nearby (
   seen_at timestamptz not null default now()
 );
 
-create table linger.shared_memory (
+-- Memories that are shared, backed up or both.
+create table linger.saved_memory (
   id uuid primary key,
   owner uuid not null references linger.profile (id) on delete cascade,
   place_id uuid not null,
@@ -57,12 +59,16 @@ create table linger.shared_memory (
   note text check (length(note) <= 20000),
   media_path text,
   thumbnail_path text,
-  shared_at timestamptz not null default now()
+  -- Kept for its owner, even if it isn't shared with anyone.
+  backed_up boolean not null default false,
+  -- What only the owner's phone needs to restore it. Never sent to friends.
+  details jsonb check (length(details::text) <= 2000),
+  sent_at timestamptz not null default now()
 );
-create index shared_memory_place on linger.shared_memory (owner, place_id);
+create index saved_memory_place on linger.saved_memory (owner, place_id);
 
 create table linger.recipient (
-  memory_id uuid not null references linger.shared_memory (id) on delete cascade,
+  memory_id uuid not null references linger.saved_memory (id) on delete cascade,
   user_id uuid not null references linger.profile (id) on delete cascade,
   -- Files can be downloaded for a short while after the place was opened.
   opened_at timestamptz,
@@ -88,7 +94,7 @@ alter table linger.profile enable row level security;
 alter table linger.friendship enable row level security;
 alter table linger.block enable row level security;
 alter table linger.nearby enable row level security;
-alter table linger.shared_memory enable row level security;
+alter table linger.saved_memory enable row level security;
 alter table linger.recipient enable row level security;
 alter table linger.report enable row level security;
 
@@ -135,7 +141,7 @@ create function linger.part(x uuid, y uuid) returns void
 language plpgsql set search_path = '' as $$
 begin
   delete from linger.friendship where a = least(x, y) and b = greatest(x, y);
-  delete from linger.recipient r using linger.shared_memory m
+  delete from linger.recipient r using linger.saved_memory m
   where m.id = r.memory_id
     and ((m.owner = x and r.user_id = y) or (m.owner = y and r.user_id = x));
 end $$;
@@ -177,7 +183,8 @@ begin
       'outgoing', coalesce((select jsonb_agg(who order by username) from person where accepted_at is null and requested_by = me), '[]'),
       'blocked', coalesce((
         select jsonb_agg(jsonb_build_object('id', p.id, 'username', p.username) order by p.username)
-        from linger.block b join linger.profile p on p.id = b.blocked where b.blocker = me), '[]')
+        from linger.block b join linger.profile p on p.id = b.blocked where b.blocker = me), '[]'),
+      'backup', (select count(*) from linger.saved_memory where owner = me and backed_up)
     )
   );
 end $$;
@@ -284,11 +291,11 @@ begin
   delete from linger.nearby where user_id = auth.uid();
 end $$;
 
--- Sharing ---------------------------------------------------------------------------------------
+-- Sharing and backup ---------------------------------------------------------------------------------------
 
--- Shares a memory with exactly these friends, or updates one already shared. Anyone who isn't a
--- friend is left out. Returns how many people it is shared with.
-create function public.share_memory(memory jsonb, people uuid[]) returns integer
+-- Stores a memory or updates it, shared with exactly these friends. Anyone who isn't a friend is
+-- left out. Returns how many people it is shared with.
+create function public.save_memory(memory jsonb, people uuid[], backup boolean) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := linger.me();
@@ -296,7 +303,7 @@ declare
   folder text := me::text || '/' || this::text || '/';
   total integer;
 begin
-  if exists (select 1 from linger.shared_memory where id = this and owner <> me) then
+  if exists (select 1 from linger.saved_memory where id = this and owner <> me) then
     raise exception 'not_yours';
   end if;
   if coalesce(memory ->> 'media_path', folder) not like folder || '%'
@@ -304,21 +311,23 @@ begin
     raise exception 'bad_path';
   end if;
 
-  insert into linger.shared_memory as m (
+  insert into linger.saved_memory as m (
     id, owner, place_id, place_name, latitude, longitude, kind, captured_at, time_zone, heading,
-    note, media_path, thumbnail_path
+    note, media_path, thumbnail_path, backed_up, details
   ) values (
     this, me, (memory ->> 'place_id')::uuid, memory ->> 'place_name',
     (memory ->> 'latitude')::double precision, (memory ->> 'longitude')::double precision,
     memory ->> 'kind', (memory ->> 'captured_at')::bigint, memory ->> 'time_zone',
     (memory ->> 'heading')::double precision, memory ->> 'note',
-    memory ->> 'media_path', memory ->> 'thumbnail_path'
+    memory ->> 'media_path', memory ->> 'thumbnail_path', backup,
+    case when backup then memory -> 'details' end
   )
   on conflict (id) do update set
     place_id = excluded.place_id, place_name = excluded.place_name,
     latitude = excluded.latitude, longitude = excluded.longitude,
     captured_at = excluded.captured_at, time_zone = excluded.time_zone,
-    heading = excluded.heading, note = excluded.note
+    heading = excluded.heading, note = excluded.note,
+    backed_up = excluded.backed_up, details = excluded.details
   where m.owner = me;
 
   delete from linger.recipient where memory_id = this and user_id <> all (people);
@@ -330,16 +339,34 @@ begin
   return total;
 end $$;
 
--- The files behind one of your shared memories, or all of them, so the app can remove them.
-create function public.shared_files(memory uuid default null) returns setof text
-language sql stable security definer set search_path = '' as $$
-  select path from linger.shared_memory m, unnest(array[m.media_path, m.thumbnail_path]) as path
-  where m.owner = auth.uid() and (memory is null or m.id = memory) and path is not null
+-- Your files for one memory, or all of them, so the app can remove them. Read from the files
+-- themselves, so one left by an upload that never finished is found too. Runs as the person
+-- asking, limited by the policies below. An array, because long lists of rows are cut off.
+create function public.my_files(memory uuid default null) returns text[]
+language sql stable set search_path = '' as $$
+  select coalesce(array_agg(o.name), '{}') from storage.objects o
+  where o.bucket_id = 'memories'
+    and (storage.foldername(o.name))[1] = auth.uid()::text
+    and (memory is null or (storage.foldername(o.name))[2] = memory::text)
 $$;
 
-create function public.unshare(memory uuid default null) returns void
+-- Takes one of your memories, or all of them, off the server: from friends and from the backup.
+create function public.remove_memories(memory uuid default null) returns void
 language sql security definer set search_path = '' as $$
-  delete from linger.shared_memory where owner = auth.uid() and (memory is null or id = memory)
+  delete from linger.saved_memory where owner = auth.uid() and (memory is null or id = memory)
+$$;
+
+-- Everything you backed up, with who it is shared with, to restore on a new phone.
+create function public.my_backup() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', m.id, 'place_id', m.place_id, 'place_name', m.place_name,
+    'latitude', m.latitude, 'longitude', m.longitude, 'kind', m.kind,
+    'captured_at', m.captured_at, 'time_zone', m.time_zone, 'heading', m.heading, 'note', m.note,
+    'media_path', m.media_path, 'thumbnail_path', m.thumbnail_path, 'details', m.details,
+    'people', (select coalesce(jsonb_agg(r.user_id), '[]') from linger.recipient r where r.memory_id = m.id)
+  ) order by m.captured_at desc), '[]')
+  from linger.saved_memory m where m.owner = auth.uid() and m.backed_up
 $$;
 
 -- What a locked place may show: who, where, its name and how many. Nothing about the content.
@@ -351,7 +378,7 @@ begin
   return query
     select m.owner, p.username, m.place_id, max(m.place_name), avg(m.latitude), avg(m.longitude), count(*)
     from linger.recipient r
-    join linger.shared_memory m on m.id = r.memory_id
+    join linger.saved_memory m on m.id = r.memory_id
     join linger.profile p on p.id = m.owner
     where r.user_id = me and not r.hidden
     group by m.owner, p.username, m.place_id;
@@ -374,11 +401,11 @@ begin
     raise exception 'too_far';
   end if;
   update linger.recipient r set opened_at = now()
-  from linger.shared_memory m
+  from linger.saved_memory m
   where m.id = r.memory_id and m.owner = person and m.place_id = place and r.user_id = me and not r.hidden;
   return query
     select m.id, m.kind, m.captured_at, m.time_zone, m.heading, m.note, m.media_path, m.thumbnail_path
-    from linger.shared_memory m join linger.recipient r on r.memory_id = m.id
+    from linger.saved_memory m join linger.recipient r on r.memory_id = m.id
     where m.owner = person and m.place_id = place and r.user_id = me and not r.hidden
     order by m.captured_at;
 end $$;
@@ -388,7 +415,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := linger.me();
 begin
   update linger.recipient r set hidden = true
-  from linger.shared_memory m
+  from linger.saved_memory m
   where m.id = r.memory_id and m.owner = person and m.place_id = place and r.user_id = me;
 end $$;
 
@@ -398,7 +425,7 @@ declare me uuid := linger.me();
 begin
   insert into linger.report (reporter, owner, memory_id, kind, note, media_path)
   select me, m.owner, m.id, m.kind, m.note, m.media_path
-  from linger.shared_memory m join linger.recipient r on r.memory_id = m.id
+  from linger.saved_memory m join linger.recipient r on r.memory_id = m.id
   where m.id = memory and r.user_id = me;
   update linger.recipient r set hidden = true where r.memory_id = memory and r.user_id = me;
 end $$;
@@ -409,7 +436,7 @@ end $$;
 create function public.can_read_shared_file(path text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
-    select 1 from linger.recipient r join linger.shared_memory m on m.id = r.memory_id
+    select 1 from linger.recipient r join linger.saved_memory m on m.id = r.memory_id
     where r.user_id = auth.uid() and not r.hidden
       and r.opened_at > now() - interval '15 minutes'
       and path in (m.media_path, m.thumbnail_path)
@@ -417,18 +444,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('shared', 'shared', false, 52428800, array['image/jpeg', 'video/quicktime', 'video/mp4']);
+values ('memories', 'memories', false, 52428800, array['image/jpeg', 'video/quicktime', 'video/mp4']);
 
 -- Files live in a folder named after their owner.
-create policy "Add your own shared files" on storage.objects for insert to authenticated
-with check (bucket_id = 'shared' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Add your own files" on storage.objects for insert to authenticated
+with check (bucket_id = 'memories' and (storage.foldername(name))[1] = auth.uid()::text);
 
-create policy "Remove your own shared files" on storage.objects for delete to authenticated
-using (bucket_id = 'shared' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "Remove your own files" on storage.objects for delete to authenticated
+using (bucket_id = 'memories' and (storage.foldername(name))[1] = auth.uid()::text);
 
 create policy "Read your own files and places you have opened" on storage.objects for select to authenticated
 using (
-  bucket_id = 'shared'
+  bucket_id = 'memories'
   and ((storage.foldername(name))[1] = auth.uid()::text or public.can_read_shared_file(name))
 );
 
@@ -441,7 +468,7 @@ begin
     where (n.nspname = 'public' and p.proname in (
       'set_username', 'friends_overview', 'delete_account', 'request_friend', 'answer_friend',
       'remove_friend', 'block_person', 'unblock_person', 'nearby_people', 'stop_nearby',
-      'share_memory', 'shared_files', 'unshare', 'friend_places', 'open_friend_place',
+      'save_memory', 'my_files', 'remove_memories', 'my_backup', 'friend_places', 'open_friend_place',
       'hide_friend_place', 'report_memory', 'can_read_shared_file'))
       or n.nspname = 'linger'
   loop

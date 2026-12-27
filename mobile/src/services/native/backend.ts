@@ -4,13 +4,13 @@ import storage from 'expo-sqlite/kv-store';
 
 import type { Person } from '@/core/friends';
 
-import { TooLargeError, type Backend, type FriendMemory, type Overview, type RequestResult } from '../friends';
+import { TooLargeError, type BackedUpMemory, type Backend, type FriendMemory, type Overview, type RequestResult } from '../friends';
 
 /** Neither is a secret: what a person may do is decided by supabase/schema.sql. */
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 
-const BUCKET = 'shared';
+const BUCKET = 'memories';
 /** The bucket's limit, which is also the most a free project allows. */
 const MAX_BYTES = 50 * 1024 * 1024;
 /** How long a download may take to start. */
@@ -90,17 +90,18 @@ export const supabaseBackend: Backend = {
     if (codes.includes('413')) throw new TooLargeError();
     throw error;
   },
-  async share(memory, people) {
-    await call('share_memory', { memory, people });
+  async save(memory, people, backup) {
+    await call('save_memory', { memory, people, backup });
   },
-  async unshare(memoryID) {
+  backup: () => call<BackedUpMemory[]>('my_backup'),
+  async remove(memoryID) {
     // Files first: afterwards nothing would remember where they are.
-    const files = await call<string[]>('shared_files', { memory: memoryID ?? null });
+    const files = await call<string[]>('my_files', { memory: memoryID ?? null });
     for (let i = 0; i < files.length; i += 100) {
       const { error } = await server().storage.from(BUCKET).remove(files.slice(i, i + 100));
       if (error) throw error;
     }
-    await call('unshare', { memory: memoryID ?? null });
+    await call('remove_memories', { memory: memoryID ?? null });
   },
   async friendPlaces() {
     const rows = await call<{

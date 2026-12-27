@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 
-import type { FriendsState } from '@/services/friends';
+import type { BackupState, FriendsState } from '@/services/friends';
 import { strings } from '@/strings';
 
 import { SaveFlow } from '../../saving/SaveFlow';
 import type { Draft } from '../../saving/drafts';
 import { MapFilterSheet } from '../../map/MapFilterSheet';
+import { backupStatus } from '../backup';
 import { FriendsScreen } from '../FriendsScreen';
 import { NearbyScreen } from '../NearbyScreen';
 
@@ -29,9 +30,11 @@ const mockFriends = {
 };
 const mockSet = jest.fn();
 const mockShare = jest.fn();
+const mockSetBackup = jest.fn();
 const mockSave = jest.fn(async () => ({ memoryID: 'm1', placeID: 'p1' }));
 jest.mock('@/services/app', () => ({
   get friends() { return mockFriends; },
+  setBackup: (on: boolean) => mockSetBackup(on),
   shareMemory: (...args: unknown[]) => mockShare(...args),
   settings: { get: () => 'all', set: (...args: unknown[]) => mockSet(...args) },
   dataChanged: { subscribe: () => () => undefined },
@@ -55,9 +58,10 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), Redirect: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
+const OFF: BackupState = { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 };
 const signedIn = (over: object = {}): FriendsState => ({
-  configured: true, accountID: 'me', waiting: 0, tooLarge: 0,
-  overview: { username: 'me', friends: [], incoming: [], outgoing: [], blocked: [], ...over },
+  configured: true, accountID: 'me', waiting: 0, tooLarge: 0, backup: OFF,
+  overview: { username: 'me', friends: [], incoming: [], outgoing: [], blocked: [], backup: 0, ...over },
 });
 const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
 const type = (label: string, text: string) => act(async () => void fireEvent.changeText(screen.getByLabelText(label), text));
@@ -111,6 +115,26 @@ describe('friends screen', () => {
   });
 });
 
+test('a new phone offers the backup, and asks before turning it on', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  mockFriends.state = signedIn({ backup: 12 });
+  await render(<FriendsScreen />);
+  expect(screen.getByText('12 memories in your backup')).toBeTruthy();
+  await press(strings.settings.restore);
+  expect(mockSetBackup).not.toHaveBeenCalled();
+  alert.mock.calls[0]![2]![1]!.onPress!();
+  expect(mockSetBackup).toHaveBeenCalledWith(true);
+});
+
+test('says how far the backup is', () => {
+  const on = { ...OFF, on: true, total: 10 };
+  expect(backupStatus(on, 0)).toEqual(['10 memories backed up.']);
+  expect(backupStatus({ ...on, waiting: 7, tooLarge: 1 }, 0)[0]).toMatch(/^2 of 10 backed up/);
+  expect(backupStatus({ ...on, restoring: 3 }, 0)[0]).toMatch(/^3 memories still to come back/);
+  expect(backupStatus({ ...OFF, removing: 2 }, 5)[0]).toMatch(/^2 copies still to be removed/);
+  expect(backupStatus(OFF, 0)).toEqual([]);
+});
+
 test('nearby lists people, adds them, and stops when it closes', async () => {
   mockFriends.state = signedIn();
   await render(<NearbyScreen />);
@@ -155,7 +179,7 @@ describe('saving', () => {
   });
 
   test('doesn’t ask people without friends', async () => {
-    mockFriends.state = { configured: true, accountID: null, overview: null, waiting: 0, tooLarge: 0 };
+    mockFriends.state = { configured: true, accountID: null, overview: null, waiting: 0, tooLarge: 0, backup: OFF };
     await start();
     await act(async () => undefined);
     expect(mockSave).toHaveBeenCalledTimes(1);

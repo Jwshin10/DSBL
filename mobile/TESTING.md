@@ -47,6 +47,13 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Remove friend and Block take the pins off both maps. Report removes the memory and adds a row in Supabase.
 - [ ] Still signed in after a day and a restart. Delete account works.
 
+**Backup** (once the server is set up)
+- [ ] Settings asks before turning it on, then counts up to all memories. A new memory is added by itself.
+- [ ] Interrupted by closing Linger or by flight mode, it carries on when reopened.
+- [ ] Delete Linger, install it again and sign in: Friends offers the backup. Photos, videos and notes come back, locked, at the right places, and saved photos aren't suggested again.
+- [ ] Turning it off removes the files from **Storage** in Supabase, except shared ones.
+- [ ] "Delete everything" leaves nothing of yours in Supabase. In flight mode it deletes nothing and says why.
+
 **Capture**
 - [ ] In Photo and Video, the switch-camera button sits just right of the shutter and is easy to reach. It dims while recording.
 - [ ] A photo taken in the app shows up in Photos **with its location**, once, and is never suggested back.

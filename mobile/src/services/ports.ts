@@ -54,6 +54,8 @@ export type StoredMedia = { mediaFilename: string; thumbnailFilename: string | n
 export interface MediaFiles {
   /** Copies media into the app. Leaves nothing behind if it fails. */
   store(source: MediaSource): Promise<StoredMedia>;
+  /** Moves in a file that was made by `store` before, unchanged. Returns its new name. */
+  adopt(uri: string): Promise<string>;
   uri(filename: string): string;
   remove(filenames: readonly string[]): void;
   list(): string[];

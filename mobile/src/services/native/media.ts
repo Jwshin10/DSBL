@@ -110,6 +110,15 @@ export const mediaFiles: MediaFiles = {
     }
   },
 
+  async adopt(uri) {
+    ensureFolder();
+    const source = new File(uri);
+    ensureSpace(source.size);
+    const name = `${makeID()}${source.extension.toLowerCase()}`;
+    await source.move(fileNamed(name));
+    return name;
+  },
+
   uri: (name) => fileNamed(name).uri,
   remove: removeFiles,
   list: () => (folder().exists ? folder().list().filter((f) => f instanceof File).map((f) => f.name) : []),

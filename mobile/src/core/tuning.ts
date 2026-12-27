@@ -4,6 +4,8 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const tuning = {
+  /** Characters in a note. The server accepts no more. */
+  noteMaxLength: 20_000,
   /** A new memory this close to an existing place joins it (metres). */
   placeMergeDistance: 40,
   /** How close you must be to open a place (metres). */

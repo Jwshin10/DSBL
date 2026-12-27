@@ -3,7 +3,7 @@ import type { LocationSource, MemoryKind } from '@/core/types';
 import type { Db } from './types';
 
 /**
- * Memory content. Only `unlockGate`, `saveMemory`, `friends` (to send what was shared) and
+ * Memory content. Only `unlockGate`, `saveMemory`, `friends` and `restore` (sharing and backup) and
  * file clean-up may import this: ESLint stops screens from doing so (see eslint.config.js).
  */
 export type MemoryRow = {
@@ -40,6 +40,8 @@ export function insertMemory(db: Db, row: MemoryRow): void {
 export function getMemory(db: Db, id: string): MemoryRow | null {
   return db.first<MemoryRow>('SELECT * FROM memory WHERE id = ?', [id]);
 }
+
+export const allMemories = (db: Db) => db.all<MemoryRow>('SELECT * FROM memory');
 
 export function memoriesAt(db: Db, placeID: string): MemoryRow[] {
   return db.all<MemoryRow>('SELECT * FROM memory WHERE placeID = ? ORDER BY capturedAt', [placeID]);

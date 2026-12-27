@@ -43,15 +43,15 @@ export function setFriendPlaceOpened(db: Db, id: string, at: number): void {
   db.run('UPDATE friendPlace SET openedAt = ? WHERE id = ?', [at, id]);
 }
 
-/** One of the user's memories that friends can see, or will once it has been sent. */
+/** One of the user's memories that the server has, or will have once it has been sent. */
 export type ShareRow = {
   memoryID: string;
   accountID: string;
-  /** JSON list of friends' IDs. */
+  /** JSON list of friends' IDs. Empty for one that is only backed up. */
   people: string;
   /** What the server last received, to notice edits. Null before the first time. */
   sent: string | null;
-  /** Why it can't be shared, if trying again won't help. */
+  /** Why it can't be sent, if trying again won't help. */
   problem: 'tooLarge' | null;
 };
 

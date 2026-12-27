@@ -10,7 +10,7 @@ It fills itself from your photo library: the app finds photos you've taken, read
 
 ### Rules that must always hold
 
-1. **Private unless you share it.** A memory stays on the phone unless its owner picks friends to share it with. An account is needed only for friends. There are no feeds, followers or public profiles.
+1. **Private unless you share it.** A memory stays on the phone unless its owner picks friends to share it with or turns on backup. An account is needed only for those. There are no feeds, followers or public profiles.
 2. **Location is the only lock.** Time and weather never affect whether a memory opens. The date is shown once it's open.
 3. **No way around the lock.** No preview, search, scrolling or payment reveals a locked memory.
 4. **Nothing is saved without asking.** The app suggests; the user chooses.
@@ -177,7 +177,7 @@ Stored in SQLite. Turn on foreign keys. Store times as UTC milliseconds and IDs 
 
 **FriendPlace**: a copy of what the server says about a place a friend shared: who, where, its name and how many memories. Never what they are.
 
-**Share**: `memoryID`, `accountID`, the chosen `people`, and what was last `sent`, so sharing catches up after being offline.
+**Share**: a memory the server has or should have: `memoryID`, `accountID`, the chosen `people` (none if it is only backed up), and what was last `sent`, so sharing and backup catch up after being offline.
 
 ### Media files
 
@@ -374,7 +374,7 @@ Without these limits, a memory saved at home would notify every evening.
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Permissions and their status, notifications, which memories the map shows, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Permissions and their status, notifications, which memories the map shows, backup, ignored areas, save captures to Photos, storage used, delete everything |
 | **Friends** | Sign in, username, adding by username, requests, friends, blocked people, account |
 | **Nearby** | People within about 150 m who have this screen open |
 | **Developer** | Fake location and live distances. Development only |
@@ -410,6 +410,15 @@ Every permission can be refused without a dead end. Show what still works and a 
 
 Quiet and personal. Dark-friendly, large imagery, little text, no streaks or scores. Opening a place is the one moment that gets a real animation and a haptic. Support light and dark mode, Dynamic Type, VoiceOver and Reduce Motion. Use system fonts. Keep all text in one strings file.
 
+### Backup
+
+- Off by default, in Settings, for people who are signed in. Turning it on asks first and says who could see the copies.
+- Every memory is copied to the server, except videos over 50 MB. One that is also shared is stored once.
+- New memories, edits and deletions follow while the app is open, and catch up after being offline.
+- On a new phone, signing in offers to bring the backup back. Restored memories are locked like any others.
+- Turning it off removes the copies, except shared memories and any that haven't come back to this phone yet.
+- It is not a way to use two phones at once.
+
 ### Friends and sharing
 
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
@@ -422,15 +431,15 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 
 ## 12. Privacy
 
-- Memories stay on the phone, except those the user shares: these go to the app's Supabase project with their place, and only the chosen friends can open them. The server also holds email addresses, usernames and friendships. The location is sent only while Nearby is open and when a friend's place opens. There are no analytics or crash reporting services. Expo is used to build the app and never receives memories.
+- Memories stay on the phone, except those the user shares, or all of them if they turn on backup: these go to the app's Supabase project with their place. Only the chosen friends can open a shared memory, and only its owner can restore a backup, but whoever runs the project can see both. The server also holds email addresses, usernames and friendships. The location is sent only while Nearby is open and when a friend's place opens. There are no analytics or crash reporting services. Expo is used to build the app and never receives memories.
 - The exception to disclose: Apple Maps receives coordinates and search text to draw maps and look up names. iOS device backups may also include the app's files.
 - Set plain-language permission reasons through the package plugins in `app.config.ts`: photo library access, saving to the library, location while in use, location always, camera, microphone and motion.
 - Declare the "required reason" APIs the app and its packages use under `ios.privacyManifests` in `app.config.ts`.
-- **Delete everything** removes all records, files, geofences and pending notifications, stops sharing everything, and never touches Photos.
+- **Delete everything** removes all records, files, geofences and pending notifications, removes everything from the server, and never touches Photos.
 
 ### Later: iCloud sync
 
-Version 1 keeps the user's own memories on one phone, recovered only through a device backup. The natural next step is syncing through the user's own private iCloud database, which doesn't use the friends' server but does need the paid Apple membership and native code. Don't build it now.
+Memories live on one phone, recovered through the optional backup or a device backup. A natural next step for several phones is syncing through the user's own private iCloud database, which doesn't use the friends' server but does need the paid Apple membership and native code. Don't build it now.
 
 ## 13. Build order
 

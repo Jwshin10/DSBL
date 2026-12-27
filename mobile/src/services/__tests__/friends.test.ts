@@ -4,7 +4,7 @@ import { migrate, migrations } from '@/db/migrations';
 import { getSetting } from '@/db/settings';
 import { memoryDb } from '@/db/testing';
 
-import { createFriends, TooLargeError, type Backend, type FriendMemory, type SharedMemory } from '../friends';
+import { createFriends, TooLargeError, type BackedUpMemory, type Backend, type FriendMemory } from '../friends';
 import { saveMemory } from '../saveMemory';
 import { fakes, START } from '../testing';
 import { createUnlockGate, LockedError } from '../unlockGate';
@@ -20,13 +20,19 @@ const LEFT: FriendMemory = {
   media_path: 'ana/m1/media.jpg', thumbnail_path: null,
 };
 
-function setup() {
-  const f = fakes();
-  const server = {
+function newServer() {
+  return {
     online: true, account: 'me' as string | null, pins: [] as FriendPin[], tooLarge: false, opened: 0,
-    files: new Set<string>(), shared: new Map<string, { memory: SharedMemory; people: string[] }>(),
-    refuse: null as string | null,
+    files: new Set<string>(), shared: new Map<string, { memory: BackedUpMemory; people: string[]; backup: boolean }>(),
+    refuse: null as string | null, uploads: 0,
+    /** Replace to hold an upload open. */
+    gate: () => Promise.resolve(),
   };
+}
+
+/** One phone. Pass another's server to be the same person's next phone. */
+function setup(server = newServer()) {
+  const f = fakes();
   const reach = () => {
     if (!server.online) throw new Error('offline');
   };
@@ -40,7 +46,7 @@ function setup() {
     deleteAccount: nothing,
     overview: async () => {
       reach();
-      return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [] };
+      return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [], backup: 0 };
     },
     setUsername: async () => 'ok',
     requestFriend: async () => 'sent',
@@ -49,32 +55,44 @@ function setup() {
     stopNearby: nothing,
     upload: async (path) => {
       reach();
+      server.uploads++;
+      await server.gate();
       if (server.tooLarge) throw new TooLargeError();
       server.files.add(path);
     },
-    share: async (memory, people) => {
+    save: async (memory, people, backup) => {
       reach();
       if (memory.id === server.refuse) throw new Error('refused');
-      server.shared.set(memory.id, { memory, people });
+      server.shared.set(memory.id, { memory: memory as BackedUpMemory, people, backup });
     },
-    unshare: async (id) => {
+    backup: async () => {
       reach();
-      if (id) server.shared.delete(id);
-      else server.shared.clear();
+      return [...server.shared.values()].filter((m) => m.backup).map((m) => ({ ...m.memory, people: m.people }));
+    },
+    remove: async (id) => {
+      reach();
+      for (const key of id ? [id] : [...server.shared.keys()]) server.shared.delete(key);
+      for (const file of server.files) if (!id || file.includes(id)) server.files.delete(file);
     },
     friendPlaces: async () => (reach(), server.pins),
     openFriendPlace: async () => (reach(), server.opened++, [LEFT]),
     hideFriendPlace: async () => void (server.pins = []),
     report: async () => void (server.pins = []),
-    download: async (path) => `file:///cache/${path}`,
+    download: async (path) => {
+      reach();
+      if (server.refuse && path.includes(server.refuse)) throw new Error('refused');
+      return `file:///cache/${path}`;
+    },
     clearDownloads: () => undefined,
   };
-  const friends = createFriends({ db: f.db, backend, media: f.media, onPlaces: () => gate.reload() });
+  const friends = createFriends({
+    db: f.db, backend, media: f.media, onPlaces: () => gate.reload(), onRestored: () => undefined,
+  });
   const gate = createUnlockGate({ ...f, friendContent: friends.friendContent });
   gate.onFriendOpened((id) => void friends.load(id, HERE));
-  const save = async (note = 'mine') => {
+  const save = async (note = 'mine', at = HERE) => {
     const { memoryID, placeID } = await saveMemory(f, {
-      kind: 'photo', capturedAt: START, at: HERE, locationSource: 'currentLocation', note,
+      kind: 'photo', capturedAt: START, at, locationSource: 'currentLocation', note,
       media: { kind: 'photo', uri: 'x' },
     });
     return { memoryID, placeID };
@@ -175,6 +193,172 @@ describe('sharing', () => {
     await friends.removeFriend('ana');
     await settle();
     expect(server.shared.get(memoryID)!.people).toEqual(['ben']);
+  });
+});
+
+describe('backup', () => {
+  /** A phone with backup on and everything sent. */
+  async function backedUp(count = 2) {
+    const phone = setup();
+    await phone.friends.refresh();
+    const saved = [];
+    for (let i = 0; i < count; i++) saved.push(await phone.save(`note ${i}`));
+    phone.friends.setBackup(true);
+    await phone.friends.sync();
+    return { ...phone, saved };
+  }
+
+  test('copies everything, shared with nobody', async () => {
+    const { friends, server } = await backedUp();
+    expect([...server.shared.values()]).toMatchObject([{ people: [], backup: true }, { people: [], backup: true }]);
+    expect(server.files.size).toBe(4);
+    expect(friends.getSnapshot()).toMatchObject({ waiting: 0, backup: { on: true, total: 2, waiting: 0, restoring: 0 } });
+  });
+
+  test('includes new memories and follows deletions', async () => {
+    const { friends, gate, goTo, save, saved, server } = await backedUp();
+    const { memoryID } = await save('later');
+    gate.begin();
+    goTo(HERE);
+    gate.deleteMemory(saved[0]!.memoryID);
+    await friends.sync();
+    expect([...server.shared.keys()]).toEqual([saved[1]!.memoryID, memoryID]);
+    expect(server.files.size).toBe(4);
+  });
+
+  test('sharing one doesn’t send its files again, and unsharing keeps the copy', async () => {
+    const { friends, saved, server } = await backedUp();
+    const { memoryID } = saved[0]!;
+    const { uploads } = server;
+    friends.share(memoryID, ['ben']);
+    await friends.sync();
+    expect(server.shared.get(memoryID)).toMatchObject({ people: ['ben'], backup: true });
+    friends.share(memoryID, []);
+    await friends.sync();
+    expect(server.shared.get(memoryID)).toMatchObject({ people: [], backup: true });
+    expect(server.uploads).toBe(uploads);
+  });
+
+  test('turning it off removes the copies, except what is shared', async () => {
+    const { friends, saved, server } = await backedUp();
+    friends.share(saved[0]!.memoryID, ['ben']);
+    await friends.sync();
+    server.online = false;
+    friends.setBackup(false);
+    await expect(friends.sync()).rejects.toThrow('offline');
+    expect(friends.getSnapshot().backup).toMatchObject({ on: false, removing: 1 });
+    server.online = true;
+    await friends.refresh();
+    expect([...server.shared.values()]).toMatchObject([{ people: ['ben'], backup: false, memory: { details: null } }]);
+    expect(friends.getSnapshot().backup.removing).toBe(0);
+  });
+
+  test('comes back on a new phone, locked, with who it was shared with', async () => {
+    const old = await backedUp();
+    const { memoryID } = old.saved[0]!;
+    old.friends.share(memoryID, ['ben']);
+    await old.friends.sync();
+    const { uploads } = old.server;
+
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    expect(old.server.shared.size).toBe(2);
+    phone.friends.setBackup(true);
+    expect(phone.friends.getSnapshot().backup.restoring).toBeNull();
+    await phone.friends.sync();
+    expect(phone.friends.getSnapshot().backup).toMatchObject({ total: 2, waiting: 0, restoring: 0 });
+    expect(phone.friends.sharedWith(memoryID)).toEqual(['ben']);
+    expect(phone.media.files.size).toBe(4);
+    expect(old.server.shared.get(memoryID)!.people).toEqual(['ben']);
+    expect(old.server.uploads).toBe(uploads);
+
+    const [place] = phone.gate.getSnapshot().places;
+    expect(() => phone.gate.memories(place!.id)).toThrow(LockedError);
+    phone.gate.begin();
+    phone.goTo(HERE);
+    expect(phone.gate.memories(place!.id)).toMatchObject([{ note: 'note 0', capturedAt: START }, { note: 'note 1' }]);
+  });
+
+  test('joins a place this phone already has', async () => {
+    const old = await backedUp(1);
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    // The fakes count IDs from the start on each phone. Real ones never repeat.
+    for (let i = 0; i < 20; i++) phone.makeID();
+    await phone.save('new');
+    phone.friends.setBackup(true);
+    await phone.friends.sync();
+    expect(phone.gate.getSnapshot().places).toMatchObject([{ memoryCount: 2 }]);
+    expect(old.server.shared.size).toBe(2);
+  });
+
+  test('carries on where it stopped, leaving nothing behind for one that failed', async () => {
+    const old = await backedUp();
+    old.server.refuse = old.saved[0]!.memoryID;
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    phone.friends.setBackup(true);
+    await expect(phone.friends.sync()).rejects.toThrow('refused');
+    expect(phone.friends.getSnapshot().backup).toMatchObject({ total: 1, restoring: 1 });
+    expect(phone.media.files.size).toBe(2);
+    old.server.refuse = null;
+    await phone.friends.refresh();
+    expect(phone.friends.getSnapshot().backup).toMatchObject({ total: 2, restoring: 0 });
+  });
+
+  test('turning it off halfway keeps what this phone doesn’t have', async () => {
+    const old = await backedUp();
+    old.server.refuse = old.saved[0]!.memoryID;
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    phone.friends.setBackup(true);
+    await phone.friends.sync().catch(() => undefined);
+    phone.friends.setBackup(false);
+    await phone.friends.sync();
+    expect([...old.server.shared.keys()]).toEqual([old.saved[0]!.memoryID]);
+  });
+
+  test('a deleted memory doesn’t come back when backup is turned on again', async () => {
+    const { friends, gate, goTo, saved, server } = await backedUp();
+    gate.begin();
+    goTo(HERE);
+    server.online = false;
+    gate.deleteMemory(saved[0]!.memoryID);
+    friends.setBackup(true);
+    server.online = true;
+    await friends.sync();
+    expect(friends.getSnapshot().backup.total).toBe(1);
+    expect(server.shared.size).toBe(1);
+  });
+
+  test('erasing everything waits for an upload, so nothing is left on the server', async () => {
+    const { friends, save, server } = setup();
+    await friends.refresh();
+    await save();
+    await save();
+    let finish = () => {};
+    server.gate = () => new Promise<void>((resolve) => (finish = resolve));
+    friends.setBackup(true);
+    const sending = friends.sync();
+    await settle();
+    const erasing = friends.removeAll();
+    server.gate = () => Promise.resolve();
+    finish();
+    await Promise.all([sending, erasing]);
+    expect(server.shared.size).toBe(0);
+    expect(server.files.size).toBe(0);
+    expect(friends.getSnapshot().backup.on).toBe(false);
+  });
+
+  test('offline, it stops after the first instead of trying each', async () => {
+    const { friends, save, server, media } = setup();
+    await friends.refresh();
+    for (let i = 0; i < 3; i++) await save();
+    const uri = jest.spyOn(media, 'uri');
+    server.online = false;
+    friends.setBackup(true);
+    await expect(friends.sync()).rejects.toThrow('offline');
+    expect(uri).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -8,6 +8,7 @@ import { friends } from '@/services/app';
 import { strings } from '@/strings';
 import { Button, Card, inputStyle, Message, RoundButton, Screen, Sheet, space, T, useTheme } from '@/ui';
 
+import { askToTurnOn } from './backup';
 import { ChooseUsername, SignIn } from './SignIn';
 import { useTask } from './useTask';
 
@@ -51,7 +52,7 @@ export function FriendsScreen() {
 function Everyone({ username, offline }: { username: string; offline: boolean }) {
   const theme = useTheme();
   const router = useRouter();
-  const { overview, waiting, tooLarge } = useFriends();
+  const { overview, waiting, tooLarge, backup } = useFriends();
   const [name, setName] = useState('');
   const [options, setOptions] = useState<Person | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -79,6 +80,15 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
     <Screen>
       {offline && <T dim>{s.failed}</T>}
       {other.message && <T dim accessibilityLiveRegion="polite">{other.message}</T>}
+
+      {/* Offered on a new phone, where nothing says the backup exists. */}
+      {!backup.on && backup.removing === 0 && overview.backup > 0 && (
+        <Section title={strings.settings.inBackup(overview.backup)}>
+          <T dim>{strings.settings.inBackupBody}</T>
+          <Button kind="primary" label={strings.settings.restore} onPress={askToTurnOn} />
+        </Section>
+      )}
+      {backup.on && backup.restoring !== 0 && <T dim>{strings.settings.restoring(backup.restoring)}</T>}
 
       <Section title={s.add}>
         <TextInput

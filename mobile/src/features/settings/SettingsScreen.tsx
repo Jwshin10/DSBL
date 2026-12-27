@@ -6,7 +6,8 @@ import { Alert, Pressable, Switch, View } from 'react-native';
 
 import { lookBackStart } from '@/core/scan';
 import { tuning } from '@/core/tuning';
-import { useAppActive, useData, useGate, useLocationState } from '@/features/hooks';
+import { useAppActive, useData, useFriends, useGate, useLocationState } from '@/features/hooks';
+import { askToTurnOff, askToTurnOn, backupStatus } from '@/features/friends/backup';
 import { turnOnArrivals } from '@/features/map/ArrivalOffer';
 import { MapFilterSheet } from '@/features/map/MapFilterSheet';
 import { LookBackChoice } from '@/features/onboarding/LookBackChoice';
@@ -101,6 +102,8 @@ export function SettingsScreen() {
         <Row label={s.correct} onPress={() => router.push('/correct')} />
       </Section>
 
+      <Backup />
+
       <Section title={s.ignored}>
         {areas.length === 0 && <T dim variant="small">{s.ignoredEmpty}</T>}
         {areas.map((area) => (
@@ -139,6 +142,34 @@ export function SettingsScreen() {
         />
       </Sheet>
     </Screen>
+  );
+}
+
+function Backup() {
+  const router = useRouter();
+  const { configured, overview, backup } = useFriends();
+  if (!configured) return null;
+  return (
+    <Section title={s.backup}>
+      {overview?.username ? (
+        <>
+          <Toggle
+            label={s.backUp}
+            body={s.backUpBody}
+            value={backup.on}
+            onChange={(on) => (on ? askToTurnOn() : askToTurnOff(backup.restoring !== 0))}
+          />
+          {backupStatus(backup, overview.backup).map((line) => (
+            <T key={line} dim variant="small">{line}</T>
+          ))}
+        </>
+      ) : (
+        <>
+          <T dim>{s.backUpBody}</T>
+          <Button label={s.backUpSignIn} onPress={() => router.push('/friends')} />
+        </>
+      )}
+    </Section>
   );
 }
 

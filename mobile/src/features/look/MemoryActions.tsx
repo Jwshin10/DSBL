@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, Modal, TextInput, View } from 'react-native';
 
+import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
 import { useFriends } from '@/features/hooks';
 import { WhereStep } from '@/features/saving/WhereStep';
@@ -103,6 +104,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
         <TextInput
           autoFocus
           multiline
+          maxLength={tuning.noteMaxLength}
           style={[inputStyle(theme), { minHeight: 110, textAlignVertical: 'top' }]}
           value={note ?? ''}
           onChangeText={setNote}

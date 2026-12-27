@@ -30,7 +30,13 @@ export const photos = photoLibrary;
 export const geocoder = appleGeocoder;
 
 export const friends = createFriends({
-  db, backend: supabaseBackend, media: mediaFiles, onPlaces: () => gate.reload(),
+  db, backend: supabaseBackend, media: mediaFiles,
+  onPlaces: () => gate.reload(),
+  onRestored: () => {
+    gate.reload();
+    dataChanged.emit();
+    refreshArrivals();
+  },
 });
 export const gate = createUnlockGate({
   db, clock, media: mediaFiles, makeID, friendContent: friends.friendContent,
@@ -76,7 +82,7 @@ export function loadFriendPlace(id: string) {
 }
 gate.onFriendOpened(loadFriendPlace);
 
-/** Without a connection, sharing waits until the app is next opened. */
+/** Without a connection, sharing and backup wait until the app is next opened. */
 function syncShares() {
   friends.sync().catch((error: unknown) => {
     if (__DEV__) console.warn('Could not share yet', error);
@@ -106,6 +112,14 @@ export function placesChanged() {
 export function shareMemory(memoryID: string, people: readonly string[]) {
   friends.share(memoryID, people);
   syncShares();
+}
+
+/** Copies every memory to the server from now on, or stops and removes the copies. */
+export function setBackup(on: boolean) {
+  friends.setBackup(on);
+  friends.sync().then(friends.refreshOverview).catch((error: unknown) => {
+    if (__DEV__) console.warn('Backup is not finished yet', error);
+  });
 }
 
 export async function save(input: SaveInput, signal?: AbortSignal): Promise<SaveResult> {
@@ -151,9 +165,9 @@ export const ignored = {
 
 export const storageUsed = () => mediaFiles.totalBytes();
 
-/** Fails, erasing nothing, if there are shared memories and the server can't be reached. */
+/** Fails, erasing nothing, if the user is signed in and the server can't be reached. */
 export async function eraseEverything() {
-  await friends.unshareAll();
+  await friends.removeAll();
   if (friends.getSnapshot().accountID) await friends.signOut();
   await deleteEverything({
     db, media: mediaFiles, monitor: regionMonitor, notifier: localNotifier,

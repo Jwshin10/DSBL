@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, TextInput, View } from 'react-native';
 
 import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
+import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
 import { previewUri, type Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
@@ -142,6 +143,7 @@ export function AddFromPhotosScreen() {
         value={note}
         onChangeText={setNote}
         multiline
+        maxLength={tuning.noteMaxLength}
         placeholder={strings.suggestions.notePlaceholder}
         placeholderTextColor={theme.secondary}
         accessibilityLabel={strings.suggestions.notePlaceholder}

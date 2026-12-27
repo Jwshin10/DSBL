@@ -57,8 +57,8 @@ const memory = (over: object = {}) => ({
   captured_at: 1_700_000_000_000, time_zone: 'UTC', heading: 10, note: 'secret',
   media_path: `${ANA}/${MEMORY}/media.jpg`, thumbnail_path: `${ANA}/${MEMORY}/thumbnail.jpg`, ...over,
 });
-const share = (people: string[], over: object = {}, who = ANA) =>
-  call(who, 'share_memory($1::jsonb, $2::uuid[])', [JSON.stringify(memory(over)), people]);
+const share = (people: string[], over: object = {}, who = ANA, backup = false) =>
+  call(who, 'save_memory($1::jsonb, $2::uuid[], $3)', [JSON.stringify(memory(over)), people, backup]);
 const open = (who: string, lat: number) =>
   as(who, 'select * from open_friend_place($1, $2, $3, 0)', [ANA, PLACE, lat]);
 
@@ -176,7 +176,7 @@ describe('sharing', () => {
 
   test('files can be downloaded only after opening the place, and only for a while', async () => {
     const files = () => as(BEN, 'select name from storage.objects');
-    await as(ANA, "insert into storage.objects (bucket_id, name) values ('shared', $1)", [memory().media_path]);
+    await as(ANA, "insert into storage.objects (bucket_id, name) values ('memories', $1)", [memory().media_path]);
     await share([BEN]);
     expect(await files()).toEqual([]);
     await open(BEN, 51);
@@ -188,9 +188,9 @@ describe('sharing', () => {
 
   test('nobody can add or remove files in someone else’s folder', async () => {
     await expect(
-      as(BEN, "insert into storage.objects (bucket_id, name) values ('shared', $1)", [`${ANA}/x/media.jpg`]),
+      as(BEN, "insert into storage.objects (bucket_id, name) values ('memories', $1)", [`${ANA}/x/media.jpg`]),
     ).rejects.toThrow('row-level security');
-    await as(ANA, "insert into storage.objects (bucket_id, name) values ('shared', $1)", [memory().media_path]);
+    await as(ANA, "insert into storage.objects (bucket_id, name) values ('memories', $1)", [memory().media_path]);
     await as(BEN, 'delete from storage.objects');
     expect((await db.query('select * from storage.objects')).rows).toHaveLength(1);
   });
@@ -199,7 +199,7 @@ describe('sharing', () => {
     await share([BEN]);
     await expect(share([ANA], { note: 'changed' }, BEN)).rejects.toThrow('not_yours');
     await expect(share([ANA], { id: person(7) }, BEN)).rejects.toThrow('bad_path');
-    await call(BEN, 'unshare($1)', [MEMORY]);
+    await call(BEN, 'remove_memories($1)', [MEMORY]);
     expect(await as(BEN, 'select * from friend_places()')).toHaveLength(1);
   });
 
@@ -217,9 +217,7 @@ describe('sharing', () => {
     expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
     await befriend(ANA, BEN, 'ben', 'ana');
     await share([BEN]);
-    expect(await as(ANA, 'select * from shared_files()')).toHaveLength(2);
-    expect(await as(BEN, 'select * from shared_files()')).toEqual([]);
-    await call(ANA, 'unshare()');
+    await call(ANA, 'remove_memories()');
     expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
   });
 
@@ -237,5 +235,56 @@ describe('sharing', () => {
     await call(ANA, 'delete_account()');
     expect(await call(BEN, 'friends_overview()')).toMatchObject({ friends: [] });
     expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
+  });
+});
+
+describe('backup', () => {
+  const details = { saved_at: 5, latitude: 51.0001, asset: 'photo-1' };
+  beforeEach(() => befriend(ANA, BEN, 'ben', 'ana'));
+
+  test('is only for its owner', async () => {
+    expect(await share([], { details }, ANA, true)).toBe(0);
+    expect(await call(ANA, 'my_backup()')).toMatchObject([{ id: MEMORY, note: 'secret', details, people: [] }]);
+    expect(await call(ANA, 'friends_overview()')).toMatchObject({ backup: 1 });
+    expect(await call(BEN, 'my_backup()')).toEqual([]);
+    expect(await call(BEN, 'friends_overview()')).toMatchObject({ backup: 0 });
+    expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
+    await expect(open(BEN, 51)).rejects.toThrow('too_far');
+    await expect(call(null, 'my_backup()')).rejects.toThrow('permission denied');
+  });
+
+  test('a shared memory can be backed up too, without its details reaching friends', async () => {
+    await share([BEN], { details }, ANA, true);
+    expect(await call(ANA, 'my_backup()')).toMatchObject([{ people: [BEN] }]);
+    expect(JSON.stringify(await open(BEN, 51))).not.toContain('photo-1');
+    await share([], { details }, ANA, true);
+    expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
+    expect(await call(ANA, 'my_backup()')).toHaveLength(1);
+  });
+
+  test('turning it off keeps what is shared and forgets the details', async () => {
+    await share([BEN], { details }, ANA, true);
+    await share([BEN], { details });
+    expect(await call(ANA, 'my_backup()')).toEqual([]);
+    expect((await db.query('select details from linger.saved_memory')).rows).toEqual([{ details: null }]);
+    expect(await as(BEN, 'select * from friend_places()')).toHaveLength(1);
+  });
+
+  test('survives the end of a friendship', async () => {
+    await share([BEN], { details }, ANA, true);
+    await call(ANA, 'block_person($1)', [BEN]);
+    expect(await call(ANA, 'my_backup()')).toMatchObject([{ id: MEMORY, people: [] }]);
+  });
+
+  test('files are listed only for their owner, even without a memory', async () => {
+    const other = `${ANA}/${person(7)}/media.jpg`;
+    for (const name of [memory().media_path, other]) {
+      await as(ANA, "insert into storage.objects (bucket_id, name) values ('memories', $1)", [name]);
+    }
+    await share([BEN], {}, ANA, true);
+    await open(BEN, 51);
+    expect(await call(ANA, 'my_files()')).toHaveLength(2);
+    expect(await call(ANA, 'my_files($1)', [person(7)])).toEqual([other]);
+    expect(await call(BEN, 'my_files()')).toEqual([]);
   });
 });

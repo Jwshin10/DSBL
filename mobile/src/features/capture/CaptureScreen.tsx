@@ -285,6 +285,7 @@ function Review({ draft, onRetake, onSave }: { draft: Draft; onRetake: () => voi
         value={note}
         onChangeText={setNote}
         multiline
+        maxLength={tuning.noteMaxLength}
         placeholder={strings.capture.noteOptional}
         placeholderTextColor={theme.secondary}
         accessibilityLabel={strings.capture.noteOptional}
@@ -316,6 +317,7 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
       <TextInput
         autoFocus
         multiline
+        maxLength={tuning.noteMaxLength}
         style={[inputStyle(theme), { minHeight: 180, textAlignVertical: 'top' }]}
         value={note}
         onChangeText={setNote}

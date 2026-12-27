@@ -1,6 +1,6 @@
 # Linger for iPhone
 
-A private app that ties photos, videos and notes to the places they happened. They stay locked until you're back there. You can share chosen ones with friends, who can open them at the same place. See [`../SPEC.md`](../SPEC.md) for how it should work.
+A private app that ties photos, videos and notes to the places they happened. They stay locked until you're back there. You can share chosen ones with friends, who can open them at the same place, and back all of them up. See [`../SPEC.md`](../SPEC.md) for how it should work.
 
 ## Run it
 
@@ -37,9 +37,9 @@ One-time setup, all in a browser:
 
 Then sign in to Expo Go with the account that owns the project and open Linger (Expo may list it as `dsbl`). Each run's summary also has a link to paste into Safari on the iPhone. This version includes the developer screen. To get a newer version, close the project in Expo Go and open it again.
 
-## Friends and sharing
+## Friends, sharing and backup
 
-Friends need a server, on [Supabase](https://supabase.com). Until it is set up the feature stays switched off, and everything else works. All of this is done in a browser.
+These need a server, on [Supabase](https://supabase.com). There is one project for everyone who uses the app, and each person has an account in it. Until it is set up these stay switched off, and everything else works. All of this is done in a browser.
 
 1. **Create a project** on Supabase. The free plan is enough to start. Keep the Data API switched on.
 2. **Create the database.** Open **SQL Editor**, paste all of [`../supabase/schema.sql`](../supabase/schema.sql) and run it once.
@@ -57,10 +57,11 @@ To use it with `npx expo start`, put the same two values in `mobile/.env.local`,
 
 Good to know:
 
-- Free projects pause after a week without use, and are started again from the Supabase dashboard. Free storage is 1 GB in total and 50 MB per file, so longer videos can't be shared.
+- Free projects pause after a week without use, and are started again from the Supabase dashboard. Free storage is 1 GB for everyone together, and 50 MB per file, so longer videos can't be shared or backed up. Backups fill it quickly: check **Storage** in the dashboard now and then.
 - Reported memories are in the `linger.report` table. Look at it regularly, in the dashboard.
 - The server checks that a friend says they are at the place, but a modified app could lie about that. Only share with people you would show it to anyway.
-- Whoever runs the Supabase project can see everything that was shared, and everyone's email address.
+- Whoever runs the Supabase project can see everything that was shared or backed up, and everyone's email address. Tell people before they turn backup on.
+- Backup is for moving to a new phone, not for using two at once: a change on one doesn't reach the other.
 
 ## Try it without going outside
 
