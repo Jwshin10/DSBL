@@ -1,0 +1,52 @@
+# Publishes the app to Expo's servers, so it opens in Expo Go without a computer running.
+# Skipped until EXPO_PROJECT_ID and EXPO_TOKEN are set. See mobile/README.md.
+name: Publish to Expo Go
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**', '.github/workflows/publish.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    # The token is for main only, even when started by hand from another branch.
+    if: vars.EXPO_PROJECT_ID != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - name: Publish
+        run: npx --yes eas-cli@28.5.0 update --channel main --platform ios --message "$MESSAGE" --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+          DSBL_PUBLISH: '1'
+          # Shows the developer screen, which can fake the location.
+          EXPO_PUBLIC_DEVELOPER: '1'
+          MESSAGE: ${{ github.sha }}
+      - name: Say how to open it
+        run: |
+          {
+            echo "### Open it on an iPhone"
+            echo "In Expo Go, signed in to the Expo account that owns the project, choose DSBL."
+            echo "Or paste this into Safari's address bar on the iPhone:"
+            echo '```'
+            echo "exp://u.expo.dev/$EXPO_PROJECT_ID?channel-name=main"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
