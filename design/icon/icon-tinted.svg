@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#000000"/></linearGradient>
+<linearGradient id="pin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C4C4C4"/></linearGradient>
+<linearGradient id="key" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3A3A"/><stop offset="1" stop-color="#1C1C1C"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#777777" stop-opacity=".5"/><stop offset="1" stop-color="#777777" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<ellipse cx="512" cy="866" rx="330" ry="84" fill="url(#glow)"/>
+<path d="M319.6 556 A230 230 0 1 1 704.4 556 L512 850 Z" fill="url(#pin)" stroke="url(#pin)" stroke-width="44" stroke-linejoin="round"/>
+<path d="M512 306 a88 88 0 0 1 48 161.8 L588 566 a20 20 0 0 1 -19 26 H455 a20 20 0 0 1 -19 -26 L464 467.8 A88 88 0 0 1 512 306 Z" fill="url(#key)"/>
+</svg>
