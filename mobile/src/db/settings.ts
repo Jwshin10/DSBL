@@ -15,6 +15,8 @@ export type Settings = {
   preferGallery: boolean;
   /** Whose memories the map shows. */
   mapFilter: MapFilter;
+  /** Show locked places out of sight as glows over rough areas, not as pins on their exact spots. */
+  glowFar: boolean;
   /** The account and its friends as last heard from the server, for when it can't be reached. */
   friends: { accountID: string; username: string | null; friends: Person[]; incoming: Person[]; outgoing: Person[]; blocked: Person[]; backup: number } | null;
   /** The account every memory is copied to; null while backup is off. */
@@ -37,6 +39,7 @@ export const defaultSettings: Settings = {
   saveCapturesToPhotos: true,
   preferGallery: false,
   mapFilter: 'all',
+  glowFar: false,
   friends: null,
   backup: null,
   arrivalAlerts: false,

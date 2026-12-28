@@ -43,6 +43,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot. The map doesn't turn or tilt.
 - [ ] Pinching and dragging that starts on a pin or a ring still moves the map.
 - [ ] Memories further than 100 m away also show a pin, exactly where they are.
+- [ ] With **Show far memories as a glow** on in Settings, they show a soft light over the area and no pin, not centred on the memory however far you zoom in. Areas with more memories are brighter, in light and dark mode. Walking within 100 m swaps the glow for the pin. Turning it off brings the pins back at once.
+- [ ] Glows shrink when zooming out, as pins do, and stay on their spot. Nearby ones join; zoomed in, they part again. All of them can still be told apart from the map on a view of the whole city.
+- [ ] Tapping a glow opens its place, or a list if there are several, and places can still be renamed and deleted from there. VoiceOver reads glows out and can open them.
 - [ ] Zoomed in, pins and the blue dot have their full size. Zooming out from about where the 100 m ring is half as wide as the screen, they shrink with the map. The glow around open pins shrinks faster, to a narrow rim. On a map of the whole city they are small dots that can still be seen and tapped, open ones hardly larger than locked ones.
 - [ ] Pins and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
