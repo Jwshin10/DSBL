@@ -1,3 +1,0 @@
-Silkscreen, IBM Plex Mono and IBM Plex Sans are used under the SIL Open Font License 1.1.
-https://openfontlicense.org
-Silkscreen: Copyright 2001 The Silkscreen Project Authors. IBM Plex: Copyright 2017 IBM Corp.
