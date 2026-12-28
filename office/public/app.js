@@ -232,34 +232,113 @@ function now() {
   if (!busy.length) $('now').append(el('p', { class: 'empty' }, state.settings.autopilot ? 'Everyone is free. Approve an idea and they start on it.' : 'Everyone is on a break. Turn on autopilot to open the office.'))
 }
 
+// ---- Chats: one with each person, just the two of you, and the groups ----
+
+const GROUPS = {
+  all: ['Everyone', () => true],
+  board: ['Board and Theo', (s) => s.dept === 'board' || s.id === 'theo'],
+  ...Object.fromEntries(['coding', 'design', 'research', 'marketing'].map((id) => [id, [DEPTS[id], (s) => s.dept === id]])),
+}
+const chatOf = (line) => line.room ?? (line.from === 'owner' ? line.to : line.from)
+const linesOf = (id) => state.chat.filter((c) => chatOf(c) === id)
+const people = () => state.staff.filter((s) => !s.temp)
+const chatName = (id) => GROUPS[id]?.[0] ?? nameOf(id)
+
+/** Who the message box speaks to, and whether the Talk tab shows that chat or the list of all of them. */
+let talkTo = 'mina'
+let inChat = false
+
+/** The last line seen in each chat. Kept in the window's own storage; without it, everything counts as seen. */
+let seen = null
+const number = (id) => Number(id.slice(1))
+const remember = () => {
+  try {
+    localStorage.setItem('seen', JSON.stringify(seen))
+  } catch {
+    // The marks then last until the window closes.
+  }
+}
+function unread(id) {
+  if (!seen) {
+    try {
+      seen = JSON.parse(localStorage.getItem('seen'))
+    } catch {
+      seen = null
+    }
+    if (!seen) {
+      seen = { from: Math.max(0, ...state.chat.map((c) => number(c.id))) }
+      remember()
+    }
+  }
+  return linesOf(id).filter((c) => c.from !== 'owner' && number(c.id) > (seen[id] ?? seen.from)).length
+}
+function markSeen(id) {
+  if (!unread(id)) return
+  seen[id] = number(linesOf(id).at(-1).id)
+  remember()
+}
+const privateNews = () => people().reduce((sum, s) => sum + unread(s.id), 0)
+
+function chatRow(id, faces, about) {
+  const last = linesOf(id).at(-1)
+  const news = unread(id)
+  const words = last ? `${last.from === 'owner' ? 'You: ' : GROUPS[id] ? `${nameOf(last.from)}: ` : ''}${last.text}` : about
+  return el('button', { type: 'button', class: `chat ${news ? 'news' : ''}`, onclick: () => talkWith(id) },
+    el('span', { class: 'faces' }, faces.slice(0, 3).map((s) => portrait(s, faces.length > 1 ? 26 : 38))),
+    el('span', { class: 'words' }, el('span', { class: 'between' }, el('b', {}, chatName(id)), last && el('span', { class: 'meta' }, when(last.at))), el('span', { class: 'what' }, words)),
+    news ? el('b', { class: 'count', title: `${news} new` }, String(news)) : null)
+}
+
 function chat() {
-  const someone = talkTo !== 'mina' && state.staff.find((s) => s.id === talkTo)
-  const lines = someone ? state.chat.filter((c) => [c.from, c.to].includes(someone.id)) : state.chat
+  if (!inChat) {
+    const latest = (s) => linesOf(s.id).at(-1)?.at ?? 0
+    return [
+      el('h2', {}, 'Groups'),
+      el('div', { class: 'chats' }, Object.entries(GROUPS).map(([id, [, has]]) => {
+        const members = people().filter(has)
+        return chatRow(id, members, members.map((s) => s.name).join(', '))
+      })),
+      el('h2', {}, 'People'),
+      el('div', { class: 'chats' }, people().sort((a, b) => latest(b) - latest(a)).map((s) => chatRow(s.id, [s], s.role))),
+    ]
+  }
+  const group = GROUPS[talkTo]
+  const members = group ? people().filter(group[1]) : []
+  const lines = linesOf(talkTo)
+  const to = (c) => (c.to && c.to !== 'owner' ? ` to ${nameOf(c.to)}` : '')
   return [
-    el('div', { class: 'between' }, el('h2', {}, someone ? `You and ${someone.name}` : 'Office talk'), someone && el('button', { type: 'button', class: 'quiet', onclick: () => talkWith('mina') }, 'Show everyone')),
-    !lines.length && el('p', { class: 'empty' }, someone ? `Say hello to ${someone.name} below.` : 'Quiet so far. What people say to you and to each other shows up here.'),
+    el('div', { class: 'between' }, el('h2', {}, chatName(talkTo)), el('button', { type: 'button', class: 'quiet', onclick: allChats }, 'All chats')),
+    el('p', { class: 'meta who' }, group ? `You, ${members.map((s) => s.name).join(', ')}` : 'Just the two of you.'),
+    !lines.length && el('p', { class: 'empty' }, group ? 'Quiet so far. Ask the group something below.' : `Say hello to ${chatName(talkTo)} below.`),
     ...lines.map((c) => c.from === 'owner'
-      ? el('div', { class: 'line mine' }, el('div', {}, el('p', {}, c.text), el('span', { class: 'meta' }, `to ${nameOf(c.to)}, ${clock(c.at)}`)))
-      : el('div', { class: 'line' }, portrait({ id: c.from, name: nameOf(c.from) }, 30), el('div', {}, el('span', { class: 'meta' }, `${nameOf(c.from)}${c.to ? ` to ${nameOf(c.to)}` : ''}, ${clock(c.at)}`), el('p', {}, c.text)))),
+      ? el('div', { class: 'line mine' }, el('div', {}, el('p', {}, c.text), el('span', { class: 'meta' }, when(c.at))))
+      : el('div', { class: 'line' }, portrait({ id: c.from, name: nameOf(c.from) }, 30), el('div', {}, el('span', { class: 'meta' }, `${nameOf(c.from)}${to(c)}, ${when(c.at)}`), el('p', {}, c.text)))),
   ]
 }
 
-/** Who the message box speaks to. */
-let talkTo = 'mina'
 let peopleKey = ''
 function recipients() {
-  const people = state.staff.filter((s) => !s.temp)
-  if (!people.some((s) => s.id === talkTo)) talkTo = 'mina'
-  const key = talkTo + people.map((s) => s.id)
+  const list = people()
+  if (!GROUPS[talkTo] && !list.some((s) => s.id === talkTo)) [talkTo, inChat] = ['mina', false]
+  const key = talkTo + list.map((s) => s.id)
   if (key === peopleKey) return
   peopleKey = key
-  $('to').replaceChildren(...people.map((s) => el('option', { value: s.id, selected: s.id === talkTo }, s.id === 'mina' ? 'Mina, the manager' : `${s.name}, ${s.role.toLowerCase()}`)))
+  const option = (id, label) => el('option', { value: id, selected: id === talkTo }, label)
+  $('to').replaceChildren(
+    el('optgroup', { label: 'People' }, list.map((s) => option(s.id, s.id === 'mina' ? 'Mina, the manager' : `${s.name}, ${s.role.toLowerCase()}`))),
+    el('optgroup', { label: 'Groups' }, Object.entries(GROUPS).map(([id, [name]]) => option(id, name))))
 }
 function talkWith(id) {
   talkTo = id
+  inChat = true
   recipients()
   open('chat')
   $('message').focus()
+}
+function allChats() {
+  inChat = false
+  panel()
+  $('tab-chat').focus()
 }
 
 function usage() {
@@ -302,26 +381,30 @@ const PANELS = {
   dock: ['Work', dock, 'box', () => state.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length],
   team: ['Team', team, 'team'],
   notes: ['Notes', notes, 'read'],
-  chat: ['Talk', chat, 'chat'],
+  chat: ['Talk', chat, 'chat', privateNews],
   usage: ['Usage', usage, 'chart'],
 }
 
 let drawn = ''
+let shown = ''
 let tabsKey = ''
 function panel() {
+  if (tab === 'chat' && inChat) markSeen(talkTo)
   const tabs = Object.entries(PANELS).map(([id, [label, , picture, number]]) => [id, label, picture, number?.()])
   if (tabsKey !== (tabsKey = tab + tabs)) {
     const held = document.activeElement?.closest('#tabs button')?.id
     $('tabs').replaceChildren(...tabs.map(([id, label, picture, n]) =>
-      el('button', { type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(id === tab), onclick: () => open(id) }, badge(picture), label, n ? el('b', {}, String(n)) : null)))
+      el('button', { type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(id === tab), onclick: () => (id === 'chat' && tab === 'chat' ? allChats() : open(id)) }, badge(picture), label, n ? el('b', {}, String(n)) : null)))
     if (held) $(held).focus()
   }
   // Leave the panel alone while nothing in it changed, so buttons and open folds don't jump.
-  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, state.chat], usage: [state.usage, state.settings.dailyBudget] }[tab]
+  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id)], usage: [state.usage, state.settings.dailyBudget] }[tab]
   const key = tab + JSON.stringify(about)
   if (key === drawn) return
   const box = $('panel')
-  const sameTab = drawn.startsWith(tab)
+  const view = tab + (tab === 'chat' && inChat ? talkTo : '')
+  const sameTab = shown === view
+  shown = view
   const atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40
   const keep = box.scrollTop
   const unfolded = [...box.querySelectorAll('article')].filter((a) => a.querySelector('details')?.open).map((a) => a.querySelector('h3')?.textContent)
@@ -329,7 +412,7 @@ function panel() {
   box.setAttribute('aria-labelledby', `tab-${tab}`)
   box.replaceChildren(...PANELS[tab][1]().flat().filter(Boolean))
   for (const a of box.querySelectorAll('article')) if (unfolded.includes(a.querySelector('h3')?.textContent) && a.querySelector('details')) a.querySelector('details').open = true
-  box.scrollTop = tab === 'chat' && (atEnd || !sameTab) ? box.scrollHeight : sameTab ? keep : 0
+  box.scrollTop = tab === 'chat' && inChat && (atEnd || !sameTab) ? box.scrollHeight : sameTab ? keep : 0
 }
 
 function open(id) {
@@ -455,7 +538,7 @@ function settings() {
     number('maxIdeas', 'Ideas at a time, up to 10', 'Theo finds more once you have answered most of them.'),
     model('builder', 'Who does the work', 'Used by the departments and the reviewers.'),
     model('scout', 'Who finds ideas', 'Used by Theo.'),
-    model('talk', 'Who talks', 'Used by Mina and for board meetings.')),
+    model('talk', 'Who talks', 'Used by Mina, the groups and board meetings.')),
   el('div', { class: 'row' }, el('button', { class: 'main' }, 'Save'), closer('Cancel')))
   show(el('h2', {}, 'Settings'), form)
 }
@@ -520,9 +603,36 @@ $('talk').addEventListener('submit', async (e) => {
   if (!text) return $('message').focus()
   if (await send('talk', { text, to: talkTo })) {
     $('message').value = ''
-    open('chat')
+    talkWith(talkTo)
   }
 })
+// The message box is dragged by its top edge, or moved with the arrow keys. A double click makes it small again.
+const SMALL = 62
+function resizeBox(height) {
+  // The panel above always keeps some room.
+  const others = $('talk').offsetHeight - $('message').offsetHeight + $('tabs').offsetHeight + 120
+  const most = Math.max(SMALL, Math.min($('talk').parentElement.clientHeight - others, innerHeight * 0.65))
+  const now = Math.round(Math.min(most, Math.max(SMALL, height)))
+  $('message').style.height = `${now}px`
+  $('grip').setAttribute('aria-valuenow', String(now))
+  $('grip').setAttribute('aria-valuemax', String(Math.round(most)))
+}
+$('grip').addEventListener('pointerdown', (e) => {
+  const [from, height] = [e.clientY, $('message').offsetHeight]
+  const move = (to) => resizeBox(height + from - to.clientY)
+  e.currentTarget.setPointerCapture(e.pointerId)
+  e.currentTarget.addEventListener('pointermove', move)
+  e.currentTarget.addEventListener('lostpointercapture', (end) => end.currentTarget.removeEventListener('pointermove', move), { once: true })
+})
+$('grip').addEventListener('dblclick', () => resizeBox(SMALL))
+$('grip').addEventListener('keydown', (e) => {
+  const step = { ArrowUp: 24, ArrowDown: -24 }[e.key]
+  if (!step) return
+  e.preventDefault()
+  resizeBox($('message').offsetHeight + step)
+})
+window.addEventListener('resize', () => resizeBox($('message').offsetHeight))
+resizeBox(SMALL)
 $('to').addEventListener('change', (e) => talkWith(e.target.value))
 $('message').addEventListener('keydown', (e) => {
   // While Korean or Japanese is being composed, Enter finishes the letter instead of sending.

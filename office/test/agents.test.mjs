@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { childEnv, describeTool, finishedWell, planFrom, plainError, translator } from '../lib/agents.mjs'
+import { childEnv, describeTool, finishedWell, onlyOwn, planFrom, plainError, translator } from '../lib/agents.mjs'
 import { Inbox } from '../lib/inbox.mjs'
 import { githubRepo } from '../lib/github.mjs'
 import { createWorkspace, slug, touched } from '../lib/workspace.mjs'
@@ -154,4 +154,11 @@ test('desks are reused, keep their packages, and only shipping reaches the remot
 
   assert.equal(git(root, 'for-each-ref'), before, "the owner's own copy is untouched")
   assert.equal(git(root, 'status', '--porcelain'), '')
+})
+
+test('a tool that everyone sees is refused when it is not part of the work', async () => {
+  const guard = onlyOwn(['Read', 'mcp__office__sign_off'])
+  const decision = async (tool_name) => (await guard({ tool_name })).hookSpecificOutput?.permissionDecision
+  for (const name of ['Edit', 'Write', 'Agent', 'mcp__office__pitch_idea']) assert.equal(await decision(name), 'deny', name)
+  for (const name of ['Read', 'mcp__office__sign_off', 'ToolSearch']) assert.equal(await decision(name), undefined, name)
 })

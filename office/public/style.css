@@ -98,7 +98,13 @@ nav button b { position: absolute; top: 2px; right: 5px; background: var(--red);
 .badge { width: 18px; height: 18px; image-rendering: pixelated; }
 #panel { flex: 1; overflow-y: auto; padding: 14px 16px 18px; scrollbar-color: #c9ab7c transparent; }
 #panel > * + * { margin-top: 14px; }
-#talk { border-top: 3px solid var(--ink); padding: 9px 16px 13px; background: var(--cream); }
+#talk { flex: none; border-top: 3px solid var(--ink); padding: 0 16px 13px; background: var(--cream); }
+/* The box grows upwards, so it is dragged by its top edge. */
+#talk #grip { display: grid; place-items: center; height: 17px; margin: 0 -16px; cursor: ns-resize; touch-action: none; }
+#grip::before { content: ''; width: 44px; height: 6px; border-block: 2px solid #b99a6d; }
+#grip:hover::before, #grip:active::before { border-color: var(--ink); }
+#grip:focus-visible { outline-offset: -4px; }
+#message { resize: none; height: 62px; }
 #talk label { font: 400 18px var(--sign); }
 #talk div { display: flex; gap: 11px; align-items: stretch; margin-top: 7px; }
 #talk button { flex: none; }
@@ -153,6 +159,20 @@ code { font: 500 13px var(--mono); }
 .line.mine > div { background: var(--blue); color: #fff; padding: 7px 12px; margin: 2px; box-shadow: var(--edge); max-width: 85%; }
 .line.mine .meta { color: #dbe7fb; }
 #panel .line { margin-top: 13px; }
+#panel .who { margin-top: 2px; }
+.chats { margin-top: 6px; }
+.chat { display: flex; gap: 11px; align-items: center; width: 100%; margin: 0; padding: 7px 5px; text-align: left; box-shadow: none; background: none; border-bottom: 2px solid var(--cream); font: 14px/1.35 "IBM Plex Sans", "Segoe UI", "Malgun Gothic", sans-serif; }
+.chat:hover { background: var(--cream); }
+.chat:active { padding: 7px 5px; box-shadow: none; }
+.chat .faces { flex: none; width: 50px; display: flex; justify-content: center; }
+.chat .face + .face { margin-left: -14px; box-shadow: -2px 0 0 var(--paper); }
+.chat .words { flex: 1; }
+.chat .words > span { display: block; }
+.chat .words > .between { display: flex; }
+.chat b { font: 400 20px/1.2 var(--sign); }
+.chat .what { color: var(--soft); }
+.chat.news .what { color: var(--ink); font-weight: 600; }
+.chat .count { flex: none; background: var(--red); color: #fff; font-size: 17px; line-height: 20px; min-width: 20px; padding: 0 5px; text-align: center; }
 .empty { color: var(--soft); }
 .total { font: 400 39px/1.1 var(--sign); }
 .split i { display: block; height: 12px; background: #7fb4dc; box-shadow: inset 0 3px 0 #b6dcf5; margin-top: 3px; min-width: 2px; }

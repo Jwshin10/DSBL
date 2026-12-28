@@ -49,6 +49,8 @@ Coding and Design help each other when their own people are busy.
 
 Choose anyone in **Talk to**. Mina is the manager: tell her what you need and she gives it to the right person. Everyone else answers for themselves. Someone who is working hears you at their next step and can change course.
 
+Under **Talk**, each person has a chat with just the two of you. The groups are Everyone, Board and Theo, and one for each department. News, such as finished work, goes to Everyone. When you write in a group, one quick run on the lightest model speaks for up to three members who have something to add, so a group costs about as much as a word with Mina. If the answer is in the code or on the web, one member looks and answers there. Asking a group for work starts it, except in Board and Theo, where you can ask for new ideas.
+
 Mina can hire up to six specialists, for one task or until you let them go. She can let them go too. An employee with nothing to do uses no tokens. Core members always stay.
 
 The team shares one notebook: short lessons, and a note from each builder for whoever works on that part next. You can read it under Notes and remove a line.

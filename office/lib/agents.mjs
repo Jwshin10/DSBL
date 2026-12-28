@@ -24,8 +24,19 @@ const KINDS = {
   study: { tools: [...READ, ...WEB], allowed: ['Read', 'Grep', 'Glob', ...WEB, ...LOOK], mode: 'default' },
   build: { tools: [...READ, 'Edit', 'Write', 'TodoWrite', ...WEB], allowed: ['Read', 'Grep', 'Glob', 'TodoWrite', ...WEB, ...LOOK, ...CHECKS], mode: 'auto' },
 }
+// Everyone is shown all of these, in the same order: see tools.mjs. What isn't in someone's own list is refused.
+const EVERY = [...KINDS.build.tools, 'Agent']
 // Only the office sends work out, after its checks. Agents also get no GitHub sign-in: see childEnv.
 const NEVER = ['Bash(git push *)', 'Bash(gh *)', 'PowerShell(git push *)', 'PowerShell(gh *)']
+
+/** Refuses the tools an agent sees but that aren't part of its work. This also holds for tools that never ask first. */
+export function onlyOwn(own) {
+  return async ({ tool_name: name }) => {
+    const known = EVERY.includes(name) || name.startsWith('mcp__office__')
+    if (!known || own.includes(name)) return {}
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'That tool is not part of this work. Go on without it.' } }
+  }
+}
 
 export function schemaFor(fields) {
   return Object.fromEntries(
@@ -165,6 +176,8 @@ export function createRunner({ root, home }) {
     })
     const names = Object.keys(officeTools)
     const extra = helpers ? ['Agent'] : []
+    const ours = names.filter((n) => !officeTools[n].off).map((n) => `mcp__office__${n}`)
+    const own = [...rules.tools, ...extra, ...ours]
     const stream = query({
       prompt: inbox.messages(prompt),
       options: {
@@ -181,8 +194,9 @@ export function createRunner({ root, home }) {
         settingSources: [],
         strictMcpConfig: true,
         mcpServers: names.length ? { office: officeServer(officeTools) } : {},
-        tools: [...rules.tools, ...extra],
-        allowedTools: [...rules.allowed, ...extra, ...names.map((n) => `mcp__office__${n}`)],
+        tools: kind === 'talk' ? [] : EVERY,
+        allowedTools: [...rules.allowed, ...extra, ...ours],
+        hooks: { PreToolUse: [{ hooks: [onlyOwn(own)] }] },
         disallowedTools: NEVER,
         permissionMode: rules.mode,
         canUseTool: async () => ({ behavior: 'deny', message: 'That is not allowed here, and nobody is around to ask. Find another way. If there is none, finish what you can and say what is missing.' }),

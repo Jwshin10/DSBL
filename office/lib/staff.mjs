@@ -8,6 +8,13 @@ export const DEPARTMENTS = {
   marketing: { name: 'Marketing', does: 'names, words, store pages and launch plans' },
 }
 
+/** The group chats. A department's group has its own id; hired people join the group of their department. */
+export const ROOMS = {
+  all: { name: 'Everyone', has: () => true },
+  board: { name: 'Board and Theo', has: (s) => s.dept === 'board' || s.id === 'theo' },
+  ...Object.fromEntries(Object.entries(DEPARTMENTS).map(([id, d]) => [id, { name: d.name, has: (s) => s.dept === id }])),
+}
+
 export const STAFF = [
   { id: 'mina', name: 'Mina', role: 'Manager', dept: 'front', trait: 'warm, quick, organised' },
   { id: 'theo', name: 'Theo', role: 'Ideas and planning', dept: 'ideas', trait: 'curious, inventive, a little theatrical' },
