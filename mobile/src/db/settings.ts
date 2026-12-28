@@ -4,6 +4,9 @@ import type { Coordinate } from '@/core/types';
 
 import type { Db } from './types';
 
+/** `auto` follows the phone. */
+export type AppearanceMode = 'auto' | 'light' | 'dark';
+
 export type Settings = {
   onboarded: boolean;
   /** Oldest capture date to suggest; null until the user has chosen. */
@@ -13,6 +16,7 @@ export type Settings = {
   saveCapturesToPhotos: boolean;
   /** Use the gallery instead of the camera view. */
   preferGallery: boolean;
+  appearance: AppearanceMode;
   /** Whose memories the map shows. */
   mapFilter: MapFilter;
   /** Show locked places out of sight as glows over rough areas, not as pins on their exact spots. */
@@ -38,6 +42,7 @@ export const defaultSettings: Settings = {
   lastScanAt: null,
   saveCapturesToPhotos: true,
   preferGallery: false,
+  appearance: 'auto',
   mapFilter: 'all',
   glowFar: false,
   friends: null,
