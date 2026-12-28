@@ -166,6 +166,9 @@ export function createScene(canvas, { onPick }) {
   let sending = 0
   let picked = null
   let last = performance.now()
+  // The cat has its own clock, which stands still while it is being petted
+  const cat = { clock: performance.now(), x: 0, y: 0, here: false, petted: -Infinity }
+  const hearts = []
   // For each room: how far its lamps are on, from 0 to 1, and when someone was last in it
   const lights = new Map(Object.keys(LIGHTS).map((name) => [name, { on: null, seen: -Infinity, starting: false }]))
 
@@ -366,9 +369,11 @@ export function createScene(canvas, { onPick }) {
       r('#f2c94c', -6, -24, 12, 2)
     })
     if (has(2)) {
-      const nap = Math.floor(t / 9000) % 3 === 0
-      const turn = Math.cos(t / 5000) < 0 ? -1 : 1
-      add(nap ? 533 : 740 + Math.sin(t / 5000) * 90, nap ? 578 : 622, () => {
+      const nap = Math.floor(cat.clock / 9000) % 3 === 0
+      const turn = Math.cos(cat.clock / 5000) < 0 ? -1 : 1
+      const [x, y] = nap ? [533, 578] : [740 + Math.sin(cat.clock / 5000) * 90, 622]
+      Object.assign(cat, { here: true, x: px(x), y: px(y) })
+      add(x, y, () => {
         ctx.scale(nap ? 1 : turn, 1)
         block('#c07f3e', -8, Math.floor(t / 600) % 2 ? -9 : -7, 3, 5)
         block('#e0a05a', -5, -5, 10, 5)
@@ -423,6 +428,32 @@ export function createScene(canvas, { onPick }) {
   }
 
   const short = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text)
+
+  function pet() {
+    const now = performance.now()
+    cat.petted = now
+    hearts.push({ x: cat.x, y: cat.y - 14, born: now })
+    if (hearts.length > 5) hearts.shift()
+  }
+
+  const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']
+
+  /** A heart for each time the cat is petted. It pops up, drifts off and fades. */
+  function love(now) {
+    while (hearts.length && now - hearts[0].born > 1600) hearts.shift()
+    for (const { x, y, born } of hearts) {
+      const age = (now - born) / 1600
+      const dot = still.matches ? 1.5 : 1.5 * Math.min(1, 0.5 + age * 5)
+      const left = x - dot * 3.5 + (still.matches ? 0 : Math.sin(age * 7) * 2)
+      const top = y - dot * 6 - (still.matches ? 0 : age * 20)
+      ctx.globalAlpha = Math.min(1, (1 - age) * 3)
+      for (const [grow, color] of [[0.8, '#12111c'], [0, '#e4577e']]) {
+        HEART.forEach((row, j) => [...row].forEach((c, i) => c === '#' && r(color, left + i * dot - grow, top + j * dot - grow, dot + grow * 2 + 0.1, dot + grow * 2 + 0.1)))
+      }
+      r('#ffd3dd', left + dot, top + dot, dot, dot)
+      ctx.globalAlpha = 1
+    }
+  }
 
   const speaking = ({ person }) => person.say && Date.now() - person.say.at < 9000
 
@@ -483,6 +514,7 @@ export function createScene(canvas, { onPick }) {
     lamps(now, dt)
     lightFloor()
     ctx.drawImage(ground, 0, 0, W, H)
+    if (now - cat.petted > 1600) cat.clock += dt * 1000
     parcels(now, dt)
     const list = [...people.entries()]
     for (const [id, actor] of list) {
@@ -515,6 +547,7 @@ export function createScene(canvas, { onPick }) {
       plate(actor.person.name, actor.x, seated ? px(seated) : actor.y + 1.5, id === picked ? '#f2c94c' : '#fffaf0')
     }
     for (const [, actor] of list) speech(actor, now)
+    love(now)
     const ideas = state.pitches.filter((p) => p.status === 'open').length
     if (ideas) tag(`${ideas} ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(127), '#c23a43', '#fffaf0')
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -528,19 +561,25 @@ export function createScene(canvas, { onPick }) {
     }
   }
 
-  function personAt(event) {
+  function pointAt(event) {
     const box = canvas.getBoundingClientRect()
-    const x = ((event.clientX - box.left) / box.width) * W
-    const y = ((event.clientY - box.top) / box.height) * H
+    return { x: ((event.clientX - box.left) / box.width) * W, y: ((event.clientY - box.top) / box.height) * H }
+  }
+  const onCat = ({ x, y }) => cat.here && Math.abs(x - cat.x) < 14 && y > cat.y - 15 && y < cat.y + 5
+  function personAt({ x, y }) {
     return [...people.entries()].filter(([, a]) => !a.leaving && Math.abs(a.x - x) < 14 && y < a.y + 8 && y > a.y - 28).sort((a, b) => b[1].y - a[1].y)[0]?.[0] ?? null
   }
   canvas.addEventListener('pointermove', (e) => {
-    picked = personAt(e)
-    canvas.style.cursor = picked ? 'pointer' : 'default'
+    const place = pointAt(e)
+    const cat = onCat(place)
+    picked = cat ? null : personAt(place)
+    canvas.style.cursor = cat || picked ? 'pointer' : 'default'
   })
   canvas.addEventListener('pointerleave', () => (picked = null))
   canvas.addEventListener('click', (e) => {
-    const id = personAt(e)
+    const place = pointAt(e)
+    if (onCat(place)) return pet()
+    const id = personAt(place)
     if (id) onPick(id)
   })
 
