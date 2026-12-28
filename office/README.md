@@ -6,13 +6,19 @@ It is a desktop app for making Linger, not part of Linger. Nothing in here is pu
 
 ## Set it up (Windows)
 
-You need [Node.js](https://nodejs.org) 22 or newer, [Git for Windows](https://git-scm.com), and Claude Code signed in on this computer (run `claude` in a terminal once). With the [GitHub tool](https://cli.github.com) signed in too (`gh auth login`), pull requests open by themselves. Without it you get a link that needs one more click.
+You need [Node.js](https://nodejs.org) 22 or newer, [Git for Windows](https://git-scm.com), and Claude Code signed in on this computer (run `claude` in a terminal once). With the [GitHub tool](https://cli.github.com) signed in too (`gh auth login`), pull requests open by themselves. Without it you get a link that needs one more click. The window needs Microsoft Edge, which Windows already has, or Google Chrome.
 
-Double-click `setup-office.bat`. It installs the app, puts **Linger HQ** on your desktop and opens it. From then on, use that icon. Double-click `setup-office.bat` again after pulling a new version of the office.
+Double-click `setup-office.bat`. It installs the app, puts **Linger HQ** on your desktop and opens it. From then on, use that icon. To update the office, close it, pull the new version and double-click `setup-office.bat` again.
 
 On a Mac, run `node office/setup.mjs`.
 
 The app lives in `.agent-office/linger` in your user folder, with its own copy of the repository. It never touches the files you have open, and it is outside OneDrive on purpose: syncing thousands of package files made the first office slow.
+
+## The window
+
+The window is Edge or Chrome showing only the office, with its own settings folder, so it doesn't mix with your normal browsing. The office talks to it over private pipes. There is no localhost, and the window can't load any other site. We don't ship our own program file because Smart App Control in Windows 11 blocks programs without a paid signature.
+
+Closing the window closes the office. It asks first if someone is still working. The computer stays awake while someone works and the window is on screen; if you minimise it, your normal sleep settings apply. If something goes wrong, `office.log` in `.agent-office/linger` says more.
 
 ## How work moves
 
@@ -71,7 +77,8 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | What each role may run | `lib/agents.mjs`, `KINDS` |
 | How work moves | `lib/office.mjs` |
 | Desks, checks, pull requests | `lib/workspace.mjs` |
-| The window | `app/main.mjs` |
+| Starting and closing the app | `app/start.mjs`, `app/main.mjs` |
+| The window | `app/browser.mjs`, and `public/bridge.js` on the page's side |
 | The floor and the people | `public/scene.js`, `public/people.js` |
 | The picture of the rooms | `public/floor.webp` (places in `scene.js` are measured in its pixels) |
 
