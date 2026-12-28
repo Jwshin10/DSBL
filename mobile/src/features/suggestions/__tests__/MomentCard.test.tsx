@@ -16,10 +16,11 @@ jest.mock('@/features/hooks', () => ({ useAreaName: () => 'Pier', useAppActive: 
 const mockFile = jest.fn<Promise<string>, [string]>();
 jest.mock('@/services/app', () => ({ photos: { file: (id: string) => mockFile(id) } }));
 const mockPlayer = { status: 'readyToPlay', loop: true, play: jest.fn(), pause: jest.fn() };
-jest.mock('expo', () => ({ ...jest.requireActual('expo'), useEvent: () => ({ status: mockPlayer.status }) }));
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), useEvent: (player: { status: string }) => ({ status: player.status }) }));
+const mockUseVideoPlayer = jest.fn((_uri: string) => mockPlayer);
 jest.mock('expo-video', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { useVideoPlayer: () => mockPlayer, VideoView: View };
+  return { useVideoPlayer: (uri: string) => mockUseVideoPlayer(uri), VideoView: View };
 });
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-image', () => {
@@ -97,29 +98,48 @@ describe('holding a tile', () => {
     expect(shown()).toContain('file:///small/odd.jpg');
   });
 
-  test('gets a video only when held, and plays it', async () => {
+  test('plays a video straight from the library', async () => {
     await render(tile('video'));
-    expect(mockFile).not.toHaveBeenCalled();
+    expect(mockUseVideoPlayer).not.toHaveBeenCalled();
     await fireEvent(screen.getByRole('checkbox'), 'longPress');
     expect(screen.getByLabelText(strings.look.video)).toBeTruthy();
+    expect(mockUseVideoPlayer).toHaveBeenLastCalledWith('ph://held');
     expect(mockPlayer.play).toHaveBeenCalled();
+    expect(mockFile).not.toHaveBeenCalled();
   });
 
-  test('ignores a video that arrives after closing', async () => {
-    let arrive: (file: string) => void = () => undefined;
-    mockFile.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
-    await render(tile('video'));
-    await fireEvent(screen.getByRole('checkbox'), 'longPress');
-    expect(screen.getByLabelText(strings.suggestions.largeLoading)).toBeTruthy();
-    await fireEvent.press(close()!);
-    await act(async () => arrive('file:///late.mov'));
-    expect(mockPlayer.play).not.toHaveBeenCalled();
-  });
+  describe('a video the player cannot open from the library', () => {
+    beforeEach(() => {
+      mockUseVideoPlayer.mockImplementation((uri) => ({
+        ...mockPlayer, status: uri.startsWith('ph://') ? 'error' : 'readyToPlay',
+      }));
+    });
+    afterEach(() => mockUseVideoPlayer.mockImplementation(() => mockPlayer));
 
-  test('says so when a video cannot be fetched', async () => {
-    mockFile.mockRejectedValue(new Error('offline'));
-    await render(tile('video'));
-    await fireEvent(screen.getByRole('checkbox'), 'longPress');
-    expect(screen.getByText(strings.suggestions.largeFailed)).toBeTruthy();
+    test('is played from its file', async () => {
+      await render(tile('video'));
+      await fireEvent(screen.getByRole('checkbox'), 'longPress');
+      expect(mockFile).toHaveBeenCalledTimes(1);
+      expect(mockUseVideoPlayer).toHaveBeenLastCalledWith('file:///original.mov');
+      expect(screen.queryByText(strings.suggestions.largeFailed)).toBeNull();
+    });
+
+    test('says so when the file cannot be fetched', async () => {
+      mockFile.mockRejectedValue(new Error('offline'));
+      await render(tile('video'));
+      await fireEvent(screen.getByRole('checkbox'), 'longPress');
+      expect(screen.getByText(strings.suggestions.largeFailed)).toBeTruthy();
+    });
+
+    test('ignores a file that arrives after closing', async () => {
+      let arrive: (file: string) => void = () => undefined;
+      mockFile.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+      await render(tile('video'));
+      await fireEvent(screen.getByRole('checkbox'), 'longPress');
+      expect(screen.getByLabelText(strings.suggestions.largeLoading)).toBeTruthy();
+      await fireEvent.press(close()!);
+      await act(async () => arrive('file:///late.mov'));
+      expect(mockUseVideoPlayer).not.toHaveBeenCalledWith('file:///late.mov');
+    });
   });
 });
