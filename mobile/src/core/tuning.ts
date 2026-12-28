@@ -62,6 +62,8 @@ export const tuning = {
   thumbnailMaxSide: 640,
   /** Longest side of the pictures in suggestions, in pixels. */
   previewMaxSide: 480,
+  /** How long a picture is held before it opens large (ms). Shorter than the usual half second. */
+  holdToViewMs: 300,
   maxVideoSeconds: 180,
   /** Ask before a batch needing more than this (bytes). */
   bigBatchBytes: 500 * 1024 * 1024,

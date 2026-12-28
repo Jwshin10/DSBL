@@ -10,6 +10,8 @@ import { strings } from '@/strings';
 import { Button, Card, Icon, Input, PixelFrame, space, T, useTheme } from '@/ui';
 import { formatDateTime, formatDuration } from '@/ui/format';
 
+import { LargeView } from './LargeView';
+
 const COLLAPSED = 12;
 
 export type MomentActions = {
@@ -60,6 +62,7 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
         </Pressable>
       </View>
 
+      <T dim variant="small">{strings.suggestions.holdHint}</T>
       <View style={styles.grid}>
         {shown.map((asset, i) => (
           <Tile
@@ -122,33 +125,43 @@ export const Tile = memo(function Tile({
   onPress: (assetID: string) => void;
 }) {
   const theme = useTheme();
+  const [large, setLarge] = useState(false);
   return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}
-      accessibilityLabel={label}
-      onPress={() => onPress(asset.assetID)}
-      style={[styles.tile, { backgroundColor: theme.raised, borderColor: selected ? theme.sea : theme.line, borderWidth: selected ? 4 : 2 }]}
-    >
-      <Preview uri={uri} kind={asset.kind} style={StyleSheet.absoluteFill} />
-      <View style={styles.check}>
-        <PixelFrame fill={selected ? theme.sea : theme.surface} line={theme.line} />
-        {selected && <Icon name="check" size={16} color={theme.onSea} />}
-      </View>
-      <View style={styles.tags}>
-        {asset.kind === 'video' && (
-          <View style={styles.tag}>
-            <Icon name="play" size={16} color="#fff" />
-            {asset.durationMs !== null && <T variant="small" color="#fff" maxFontSizeMultiplier={1.3}>{formatDuration(asset.durationMs)}</T>}
-          </View>
-        )}
-        {missing && (
-          <View style={styles.tag}>
-            <Icon name="pinOff" size={16} color="#fff" />
-          </View>
-        )}
-      </View>
-    </Pressable>
+    <>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selected }}
+        accessibilityLabel={label}
+        onPress={() => onPress(asset.assetID)}
+        onLongPress={() => setLarge(true)}
+        delayLongPress={tuning.holdToViewMs}
+        accessibilityActions={[{ name: 'viewLarger', label: strings.suggestions.viewLarger }]}
+        onAccessibilityAction={(e) => e.nativeEvent.actionName === 'viewLarger' && setLarge(true)}
+        style={[styles.tile, { backgroundColor: theme.raised, borderColor: selected ? theme.sea : theme.line, borderWidth: selected ? 4 : 2 }]}
+      >
+        <Preview uri={uri} kind={asset.kind} style={StyleSheet.absoluteFill} />
+        <View style={styles.check}>
+          <PixelFrame fill={selected ? theme.sea : theme.surface} line={theme.line} />
+          {selected && <Icon name="check" size={16} color={theme.onSea} />}
+        </View>
+        <View style={styles.tags}>
+          {asset.kind === 'video' && (
+            <View style={styles.tag}>
+              <Icon name="play" size={16} color="#fff" />
+              {asset.durationMs !== null && <T variant="small" color="#fff" maxFontSizeMultiplier={1.3}>{formatDuration(asset.durationMs)}</T>}
+            </View>
+          )}
+          {missing && (
+            <View style={styles.tag}>
+              <Icon name="pinOff" size={16} color="#fff" />
+            </View>
+          )}
+        </View>
+      </Pressable>
+      {large && (
+        <LargeView uri={uri} kind={asset.kind === 'video' ? 'video' : 'photo'} label={label} onClose={() => setLarge(false)} />
+      )}
+    </>
   );
 });
 

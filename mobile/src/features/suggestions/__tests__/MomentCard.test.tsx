@@ -1,8 +1,9 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import type { Moment } from '@/core/moments';
 import type { FoundAsset } from '@/core/types';
+import { strings } from '@/strings';
 
 import { MomentCard, Tile } from '../MomentCard';
 
@@ -11,10 +12,23 @@ jest.mock('@/services/native/previews', () => {
   const { createPreviews } = jest.requireActual<typeof import('@/services/previews')>('@/services/previews');
   return { previews: createPreviews((uri) => mockMake(uri)) };
 });
-jest.mock('@/features/hooks', () => ({ useAreaName: () => 'Pier' }));
+jest.mock('@/features/hooks', () => ({ useAreaName: () => 'Pier', useAppActive: () => true }));
+const mockFile = jest.fn<Promise<string>, [string]>();
+jest.mock('@/services/app', () => ({ photos: { file: (id: string) => mockFile(id) } }));
+const mockPlayer = { status: 'readyToPlay', loop: true, play: jest.fn(), pause: jest.fn() };
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), useEvent: () => ({ status: mockPlayer.status }) }));
+jest.mock('expo-video', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { useVideoPlayer: () => mockPlayer, VideoView: View };
+});
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Image: ({ source }: { source: string }) => <View testID="picture" accessibilityLabel={source} /> };
+  return {
+    Image: ({ source, onError }: { source: string; onError?: () => void }) => (
+      <View testID="picture" accessibilityLabel={source} {...{ onError }} />
+    ),
+  };
 });
 
 const asset = (id: string, kind: 'photo' | 'video'): FoundAsset => ({
@@ -39,4 +53,73 @@ test('tiles are not stretched by the row they wrap in', async () => {
   await render(<Tile asset={asset('one', 'photo')} selected={false} missing={false} label="Photo" onPress={() => undefined} />);
   await act(async () => undefined);
   expect(StyleSheet.flatten(screen.getByRole('checkbox').props.style)).toMatchObject({ aspectRatio: 1, alignSelf: 'flex-start' });
+});
+
+describe('holding a tile', () => {
+  const press = jest.fn();
+  const tile = (kind: 'photo' | 'video', id = 'held') => (
+    <Tile asset={asset(id, kind)} selected={false} missing={false} label="Item" onPress={press} />
+  );
+  const shown = () => screen.queryAllByTestId('picture', { includeHiddenElements: true }).map((p) => p.props.accessibilityLabel as string);
+  const close = () => screen.queryByRole('button', { name: strings.common.close });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFile.mockResolvedValue('file:///original.mov');
+  });
+
+  test('opens a photo large without choosing it, and closes', async () => {
+    await render(tile('photo'));
+    expect(close()).toBeNull();
+    await fireEvent(screen.getByRole('checkbox'), 'longPress');
+    expect(press).not.toHaveBeenCalled();
+    expect(shown()).toContain('ph://held');
+    expect(mockFile).not.toHaveBeenCalled();
+    await fireEvent.press(close()!);
+    expect(close()).toBeNull();
+  });
+
+  test('opens from the VoiceOver action', async () => {
+    await render(tile('photo'));
+    await fireEvent(screen.getByRole('checkbox'), 'accessibilityAction', { nativeEvent: { actionName: 'viewLarger' } });
+    expect(close()).toBeTruthy();
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  test('tries the file when the library address will not show, then says it failed', async () => {
+    mockFile.mockResolvedValue('file:///original.jpg');
+    await render(tile('photo', 'odd'));
+    await fireEvent(screen.getByRole('checkbox'), 'longPress');
+    await fireEvent(screen.getByLabelText('ph://odd'), 'error');
+    expect(mockFile).toHaveBeenCalledWith('ph://odd');
+    await fireEvent(screen.getByLabelText('file:///original.jpg'), 'error');
+    expect(screen.getByText(strings.suggestions.largeFailed)).toBeTruthy();
+    expect(shown()).toContain('file:///small/odd.jpg');
+  });
+
+  test('gets a video only when held, and plays it', async () => {
+    await render(tile('video'));
+    expect(mockFile).not.toHaveBeenCalled();
+    await fireEvent(screen.getByRole('checkbox'), 'longPress');
+    expect(screen.getByLabelText(strings.look.video)).toBeTruthy();
+    expect(mockPlayer.play).toHaveBeenCalled();
+  });
+
+  test('ignores a video that arrives after closing', async () => {
+    let arrive: (file: string) => void = () => undefined;
+    mockFile.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+    await render(tile('video'));
+    await fireEvent(screen.getByRole('checkbox'), 'longPress');
+    expect(screen.getByLabelText(strings.suggestions.largeLoading)).toBeTruthy();
+    await fireEvent.press(close()!);
+    await act(async () => arrive('file:///late.mov'));
+    expect(mockPlayer.play).not.toHaveBeenCalled();
+  });
+
+  test('says so when a video cannot be fetched', async () => {
+    mockFile.mockRejectedValue(new Error('offline'));
+    await render(tile('video'));
+    await fireEvent(screen.getByRole('checkbox'), 'longPress');
+    expect(screen.getByText(strings.suggestions.largeFailed)).toBeTruthy();
+  });
 });
