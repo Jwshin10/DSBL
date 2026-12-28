@@ -58,10 +58,11 @@ export async function saveMemory(
   const note = input.note?.trim() || null;
   if (input.kind === 'note' && !note) throw new Error('A note needs some text');
 
-  const area = await orCancelled(
-    withTimeout(geocoder.describe(at), NAME_TIMEOUT, null),
-    signal,
-  );
+  throwIfCancelled(signal);
+  // Looked up while the media is copied, as either can take a while.
+  const naming = withTimeout(geocoder.describe(at), NAME_TIMEOUT, null);
+  // A failed copy is reported without waiting for this.
+  naming.catch(() => undefined);
 
   let stored: StoredMedia | null = null;
   if (input.media) {
@@ -80,9 +81,10 @@ export async function saveMemory(
   }
 
   try {
+    const area = await orCancelled(naming, signal);
     throwIfCancelled(signal);
     const now = clock.now();
-    return db.transaction(() => {
+    const result = db.transaction(() => {
       const memoryID = makeID();
       const existing = matchPlace(allPlaces(db), at);
       const placeID = existing?.id ?? makeID();
@@ -110,6 +112,9 @@ export async function saveMemory(
       }
       return { memoryID, placeID, isNewPlace: !existing };
     });
+    // Not before: after cancelling, the user can still try again with it.
+    if (input.media) media.discard(input.media);
+    return result;
   } catch (error) {
     if (stored) discard(stored);
     throw error;

@@ -75,7 +75,7 @@ function removeFiles(names: readonly string[]) {
 }
 
 export const mediaFiles: MediaFiles = {
-  async store({ kind, uri, temporary }) {
+  async store({ kind, uri }) {
     ensureFolder();
     const source = new File(uri);
     const id = makeID();
@@ -96,13 +96,22 @@ export const mediaFiles: MediaFiles = {
           thumbnail = null;
         }
       }
-      if (temporary && source.exists) source.delete();
       return { mediaFilename: stored.mediaFilename, thumbnailFilename: thumbnail };
     } catch (error) {
       removeFiles([stored.mediaFilename, stored.thumbnailFilename]);
       // The system's own message for a full disk isn't helpful, so check for that cause.
       if (Paths.availableDiskSpace < HEADROOM) throw new StorageFullError();
       throw error;
+    }
+  },
+
+  discard({ uri, temporary }) {
+    if (!temporary) return;
+    try {
+      const source = new File(uri);
+      if (source.exists) source.delete();
+    } catch {
+      // iOS clears out such files by itself sooner or later.
     }
   },
 

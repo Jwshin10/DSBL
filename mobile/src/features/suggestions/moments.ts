@@ -1,7 +1,7 @@
 import { distance } from '@/core/geo';
 import { groupMoments, type Moment } from '@/core/moments';
 import { tuning } from '@/core/tuning';
-import type { Coordinate } from '@/core/types';
+import type { Coordinate, FoundAsset } from '@/core/types';
 import { useData } from '@/features/hooks';
 import { dataChanged, ignored, settings, suggestions } from '@/services/app';
 
@@ -13,9 +13,19 @@ export function putOff(moment: Moment) {
   dataChanged.emit();
 }
 
-export function useMoments(): Moment[] {
-  return useData(() => groupMoments(suggestions.pending().filter((a) => !later.has(a.assetID))));
+let grouped: { from: readonly FoundAsset[]; without: number; moments: Moment[] } | null = null;
+
+/** The map and the list both show these, and there can be thousands of photos in them. */
+function currentMoments(): Moment[] {
+  const from = suggestions.pending();
+  // `later` only ever grows.
+  if (grouped?.from !== from || grouped.without !== later.size) {
+    grouped = { from, without: later.size, moments: groupMoments(from.filter((a) => !later.has(a.assetID))) };
+  }
+  return grouped.moments;
 }
+
+export const useMoments = (): Moment[] => useData(currentMoments);
 
 const REMEMBERED_SKIPS = 100;
 

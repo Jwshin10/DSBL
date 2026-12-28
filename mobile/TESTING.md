@@ -100,6 +100,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 **Screens closing onto each other** (iOS is strict about this)
 - [ ] From the map: **+** then Photo, Video, Note and Add from Photos all open.
 - [ ] Pin → "Wrong location?" and Pin → "Look around" both open.
+- [ ] With a very slow connection, saving a photo you just took finishes within a few seconds. After "Carry on without it", the photo is still there and Save works.
 - [ ] After saving, the seal plays and you land back on the map.
 - [ ] While typing a note, Save stays visible above the keyboard.
 

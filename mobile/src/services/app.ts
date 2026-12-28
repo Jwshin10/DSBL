@@ -6,6 +6,7 @@ import type { FoundAsset, IgnoredArea } from '@/core/types';
 import * as areas from '@/db/areas';
 import * as decisions from '@/db/decisions';
 import { openAppDatabase } from '@/db/open';
+import { remember } from '@/db/remember';
 import { getSetting, setSetting, type AppearanceMode, type Settings } from '@/db/settings';
 import { getSpots, keepSpots } from '@/db/spots';
 
@@ -145,10 +146,10 @@ export async function save(input: SaveInput, signal?: AbortSignal): Promise<Save
 
 export const suggestions = {
   /** Photos waiting for an answer. Ignored areas only hide them, so removing one brings them back. */
-  pending(): FoundAsset[] {
+  pending: remember(db, ['assetDecision', 'ignoredArea'], (): readonly FoundAsset[] => {
     const here = areas.ignoredAreas(db);
     return decisions.pendingAssets(db).filter((a) => !inIgnoredArea(a, here));
-  },
+  }),
   near: (from: number, to: number) => decisions.assetsBetween(db, from, to),
   skip(ids: readonly string[]) {
     db.transaction(() => decisions.decide(db, ids, 'skipped', clock.now()));

@@ -1,4 +1,4 @@
-import { appearsAt, DASH, roomFor } from '../dashes';
+import { appearsAt, DASH, ringScale, roomFor, SMALLEST } from '../dashes';
 
 const all = Array.from({ length: 96 }, (_, i) => appearsAt(i, 96, 12));
 
@@ -16,4 +16,17 @@ test('dashes never touch, and gaps never grow much longer than the dashes', () =
     expect(gap).toBeGreaterThan(5);
     expect(gap).toBeLessThan(24);
   }
+});
+
+test('the scale of rings stays the same while the map is only dragged', () => {
+  for (const perMetre of [0.2, 1.7, 4.31, 28.9]) {
+    expect(ringScale(perMetre * (1 + 1e-9))).toBe(ringScale(perMetre));
+    // The outer ring moves by less than a hundredth of a point.
+    expect(Math.abs(ringScale(perMetre) - perMetre) * 100).toBeLessThan(0.01);
+  }
+});
+
+test('rings are hidden at the same zoom as ever', () => {
+  expect(ringScale(SMALLEST / 100 - 0.0001)).toBe(0);
+  expect(ringScale(SMALLEST / 100 + 0.0001)).toBeGreaterThan(0);
 });

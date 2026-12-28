@@ -20,6 +20,7 @@ export function fakes() {
   const media: MediaFiles & {
     files: Set<string>;
     fail: Error | null;
+    discarded: string[];
     gate: () => Promise<void>;
     store(): Promise<{ mediaFilename: string; thumbnailFilename: string | null }>;
   } = {
@@ -35,6 +36,8 @@ export function fakes() {
       files.add(mediaFilename).add(thumbnailFilename);
       return { mediaFilename, thumbnailFilename };
     },
+    discarded: [],
+    discard: ({ uri, temporary }) => void (temporary && media.discarded.push(uri)),
     async adopt(uri) {
       const name = `r${++id}${uri.slice(uri.lastIndexOf('.'))}`;
       files.add(name);

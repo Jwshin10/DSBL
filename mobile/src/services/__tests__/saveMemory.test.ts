@@ -1,6 +1,6 @@
 import { offset } from '@/core/geo';
 
-import { CancelledError } from '../ports';
+import { CancelledError, type AreaDescription } from '../ports';
 import { saveMemory, type SaveInput } from '../saveMemory';
 import { fakes, START } from '../testing';
 
@@ -9,6 +9,7 @@ const photo: SaveInput = {
   kind: 'photo', capturedAt: START - 1000, at: park, locationSource: 'photoMetadata',
   media: { kind: 'photo', uri: 'file:///a.heic' }, sourceAssetID: 'asset-1',
 };
+const wait = () => new Promise((r) => setTimeout(r, 5));
 const count = (f: ReturnType<typeof fakes>, table: string) =>
   f.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
 
@@ -41,6 +42,43 @@ test('works offline, with the phone’s time zone and no name', async () => {
   expect(f.db.first('SELECT timeZoneID FROM memory')).toMatchObject({ timeZoneID: 'Europe/London' });
 });
 
+test('copies the media while the name is still being looked up', async () => {
+  const f = fakes();
+  let answer = (_: AreaDescription | null) => {};
+  f.geocoder.describe = () => new Promise((resolve) => (answer = resolve));
+  const saving = saveMemory(f, photo);
+  await wait();
+  expect(f.media.files.size).toBe(2);
+  expect(count(f, 'memory')).toBe(0);
+  answer({ name: 'Pier', timeZoneID: null });
+  await saving;
+  expect(f.db.first('SELECT name FROM place')).toMatchObject({ name: 'Pier' });
+});
+
+describe('what the camera made', () => {
+  const taken: SaveInput = { ...photo, media: { kind: 'photo', uri: 'file:///taken.jpg', temporary: true } };
+
+  test('is removed once the memory is saved', async () => {
+    const f = fakes();
+    await saveMemory(f, taken);
+    expect(f.media.discarded).toEqual(['file:///taken.jpg']);
+  });
+
+  test('is still there to try again after cancelling or failing', async () => {
+    const f = fakes();
+    f.geocoder.describe = () => new Promise(() => {});
+    const abort = new AbortController();
+    const saving = saveMemory(f, taken, abort.signal);
+    await wait();
+    abort.abort();
+    await expect(saving).rejects.toBeInstanceOf(CancelledError);
+    f.media.fail = new Error('disk full');
+    await expect(saveMemory(f, taken)).rejects.toThrow('disk full');
+    expect(f.media.files.size).toBe(0);
+    expect(f.media.discarded).toEqual([]);
+  });
+});
+
 describe('leaves nothing behind', () => {
   test('when the copy fails', async () => {
     const f = fakes();
@@ -63,11 +101,11 @@ describe('leaves nothing behind', () => {
     f.media.gate = () => new Promise<void>((resolve) => (finish = resolve));
     const abort = new AbortController();
     const saving = saveMemory(f, photo, abort.signal);
-    await new Promise((r) => setTimeout(r, 5));
+    await wait();
     abort.abort();
     await expect(saving).rejects.toBeInstanceOf(CancelledError);
     finish();
-    await new Promise((r) => setTimeout(r, 5));
+    await wait();
     expect(f.media.files.size).toBe(0);
     expect(count(f, 'memory')).toBe(0);
   });

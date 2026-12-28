@@ -4,6 +4,7 @@ import * as friendsDb from '@/db/friends';
 import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
 import { allPlaces, getPlace } from '@/db/places';
 import { getSetting, setSetting } from '@/db/settings';
+import { remember } from '@/db/remember';
 import type { Db } from '@/db/types';
 
 import { inParallel } from './parallel';
@@ -157,6 +158,8 @@ export function createFriends(deps: {
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
   /** Memories in the backup that aren't on this phone; null until counted. */
   let toRestore: number | null = null;
+  /** What `compare` found, for each account and with or without backup. */
+  const compared = remember(db, ['place', 'memory', 'share'], () => new Map<string, ReturnType<typeof compareAll>>());
   let snapshot = build();
 
   /** The backup, if it is on for the signed-in account. */
@@ -189,10 +192,18 @@ export function createFriends(deps: {
     changed.emit();
   }
 
-  /** What the server has yet to be told. Reads everything at once: there can be thousands. */
+  /** What the server has yet to be told. */
   function compare() {
     if (!accountID) return { on: false, total: 0, todo: [], tooLarge: [] };
     const on = backupOn() !== null;
+    const key = `${accountID} ${on}`;
+    const known = compared().get(key) ?? compareAll(accountID, on);
+    compared().set(key, known);
+    return known;
+  }
+
+  /** Reads everything at once: there can be thousands. */
+  function compareAll(accountID: string, on: boolean) {
     const shares = new Map(friendsDb.sharesOf(db, accountID).map((s) => [s.memoryID, s]));
     if (!on && shares.size === 0) return { on, total: 0, todo: [], tooLarge: [] };
     const memories = new Map(allMemories(db).map((m) => [m.id, m]));
@@ -325,10 +336,12 @@ export function createFriends(deps: {
     // Before anything is sent, so it is known to need removing if the memory is deleted.
     if (!share) friendsDb.setSharePeople(db, me, memoryID, people);
     try {
-      for (const field of ['mediaFilename', 'thumbnailFilename'] as const) {
+      // A video can turn out to be too large. Then its thumbnail has no business on the server.
+      const together = want.row.kind === 'video' ? 1 : 2;
+      await inParallel(['mediaFilename', 'thumbnailFilename'] as const, together, async (field) => {
         const path = pathFor(want.row, field);
         if (path && !share?.sent) await backend.upload(path, deps.media.uri(want.row[field]!));
-      }
+      });
       await backend.save(want.memory, want.people, want.backup);
       friendsDb.setShareSent(db, me, memoryID, want.key);
     } catch (error) {
@@ -436,8 +449,15 @@ export function createFriends(deps: {
         publish();
       }
       if (!accountID) return;
-      await refreshOverview();
-      await Promise.all([refreshPlaces(), sync()]);
+      // Without a username there are no friends yet. With one, their places needn't wait for the rest.
+      const known = Boolean(snapshot.overview?.username);
+      await inParallel([
+        ...(known ? [refreshPlaces] : []),
+        async () => {
+          await refreshOverview();
+          await Promise.all([known ? null : refreshPlaces(), sync()]);
+        },
+      ], 2, (work) => work());
       // Sync may just have removed the copies it counted.
       if (!backupOn() && snapshot.overview?.backup) await refreshOverview();
     },
@@ -534,18 +554,23 @@ export function createFriends(deps: {
       try {
         const rows = await backend.openFriendPlace(place.ownerID, place.placeID, at);
         const from = { id: place.ownerID, username: place.ownerName };
-        const memories = await inParallel(rows, DOWNLOADS, async (row): Promise<OpenMemory> => ({
-          id: row.id,
-          placeID: id,
-          kind: row.kind,
-          capturedAt: row.captured_at,
-          timeZoneID: row.time_zone,
-          heading: row.heading,
-          note: row.note,
-          mediaUri: row.media_path && (await backend.download(row.media_path)),
-          thumbnailUri: row.thumbnail_path && (await backend.download(row.thumbnail_path)),
-          from,
-        }));
+        const memories = await inParallel(rows, DOWNLOADS, async (row): Promise<OpenMemory> => {
+          const [mediaUri, thumbnailUri] = await inParallel(
+            [row.media_path, row.thumbnail_path], 2, async (path) => path && backend.download(path),
+          );
+          return {
+            id: row.id,
+            placeID: id,
+            kind: row.kind,
+            capturedAt: row.captured_at,
+            timeZoneID: row.time_zone,
+            heading: row.heading,
+            note: row.note,
+            mediaUri: mediaUri ?? null,
+            thumbnailUri: thumbnailUri ?? null,
+            from,
+          };
+        });
         content.set(id, { status: 'ready', memories });
       } catch (error) {
         if (__DEV__) console.warn('Could not open a friend’s place', error);
