@@ -12,6 +12,13 @@ import type { LiveMapState } from './useLiveMap';
 /** A map that tells the UI thread where it is. */
 export const LiveMap = Animated.createAnimatedComponent(MapView);
 
+/**
+ * For every map's `maxZoomLevel`. The maps library has a limit of 20 by default, and moves a map
+ * that comes to rest closer than that back out by itself, much further than the limit. Apple Maps
+ * can go closer than 20 in many places, and stops by itself where it can't.
+ */
+export const NO_ZOOM_LIMIT = 30;
+
 /** Gives the map the colour of old paper. Goes between the map and its icons, so those stay clear. */
 export function MapTint() {
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: useTheme().mapTint }]} />;

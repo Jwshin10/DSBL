@@ -7,7 +7,7 @@ import { locationHint } from '@/core/moments';
 import { time } from '@/core/tuning';
 import type { Coordinate, LocationSource } from '@/core/types';
 import { useAreaName, useLocationState } from '@/features/hooks';
-import { LiveMap, MapIcons, MapTint } from '@/features/map/MapIcons';
+import { LiveMap, MapIcons, MapTint, NO_ZOOM_LIMIT } from '@/features/map/MapIcons';
 import { useLiveMap } from '@/features/map/useLiveMap';
 import { usePhoneMarker, YouAreHere } from '@/features/map/YouAreHere';
 import { geocoder, suggestions } from '@/services/app';
@@ -185,6 +185,7 @@ function PinMap({
           ref={map}
           style={StyleSheet.absoluteFill}
           initialRegion={initial}
+          maxZoomLevel={NO_ZOOM_LIMIT}
           mapType="mutedStandard"
           showsUserLocation={phoneMarker}
           pitchEnabled={false}

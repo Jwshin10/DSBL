@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { MapPressEvent, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,7 +27,7 @@ import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
 import { MapFilterSheet } from './MapFilterSheet';
-import { LiveMap, MapIcons, MapTint } from './MapIcons';
+import { LiveMap, MapIcons, MapTint, NO_ZOOM_LIMIT } from './MapIcons';
 import { MemoryHints } from './MemoryHints';
 import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
@@ -37,8 +37,9 @@ import { useLiveMap } from './useLiveMap';
 import { usePhoneMarker, YouAreHere } from './YouAreHere';
 
 const CLOSE_UP = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
-/** A place in the middle, or all of several in view. With the user there, the outer ring is just inside the sides of the screen. */
-const onFoot = (...places: [Coordinate, ...Coordinate[]]): Region => regionAround(places, 2.3 * tuning.viewRadius);
+/** From side to side when zoomed in for walking (metres). With the user in the middle, the outer ring is just inside the screen. */
+const ON_FOOT = 2.3 * tuning.viewRadius;
+const onFoot = (at: Coordinate): Region => regionAround([at], ON_FOOT);
 /** Within this, the card counts down the last stretch. */
 const NEARLY = 300;
 /** Within this, the map starts out zoomed in for walking. */
@@ -71,6 +72,7 @@ const sameGlow = (a: PlaceView, b: PlaceView) =>
 export function MapScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const router = useRouter();
   const { places, fix } = useGate();
   const phoneMarker = usePhoneMarker();
@@ -150,15 +152,17 @@ export function MapScreen() {
     [],
   );
 
-  /** Moves in on places out of sight, no closer than the map may say where they are. */
+  /** Moves in on places out of sight, no closer than the map may say where they are. Never zooms out from one. */
   const visit = useCallback((ids: readonly string[]) => {
     const [first, ...others] = gate.getSnapshot().places
       .filter((p) => ids.includes(p.id) && !inSight(p))
       .map((p) => shownAt(p, settings.get('glowFar')));
     if (!first) return;
     centred.current = true;
-    moveTo(onFoot(first, ...others));
-  }, [moveTo]);
+    const now = state.frame.get();
+    const across = now ? width / pointsPerMetre(now, first.latitude) : ON_FOOT;
+    moveTo(regionAround([first, ...others], Math.min(ON_FOOT, across)));
+  }, [moveTo, state, width]);
   const select = useCallback((id: string) => {
     setSelected(id);
     visit([id]);
@@ -196,6 +200,7 @@ export function MapScreen() {
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
+        maxZoomLevel={NO_ZOOM_LIMIT}
         mapType="mutedStandard"
         userInterfaceStyle={theme.dark ? 'dark' : 'light'}
         showsUserLocation={phoneMarker}
@@ -210,6 +215,10 @@ export function MapScreen() {
           moved.emit();
         }}
         onPress={press}
+        // Whoever is already looking around isn't moved once the location is found.
+        onTouchMove={() => {
+          centred.current = true;
+        }}
         accessibilityLabel={strings.map.title}
       />
       <MapTint />
