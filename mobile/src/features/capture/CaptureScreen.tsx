@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tuning } from '@/core/tuning';
@@ -80,6 +80,13 @@ function draftHere(kind: Mode, fix: Fix | null, extra: Partial<Draft>): Draft {
     isCapture: true,
     ...extra,
   };
+}
+
+function askToDiscard(title: string, discard: () => void) {
+  Alert.alert(title, undefined, [
+    { text: strings.capture.keep, style: 'cancel' },
+    { text: strings.capture.discard, style: 'destructive', onPress: discard },
+  ]);
 }
 
 function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: (d: Draft) => void; onClose: () => void }) {
@@ -206,7 +213,9 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
         onMountError={() => setFailed(true)}
       />
       <View style={[styles.top, { top: insets.top + space.s }]}>
-        <RoundButton icon="close" size={44} theme={darkTheme} background={darkTheme.raised} label={strings.common.close} onPress={onClose} />
+        <RoundButton icon="close" size={44} theme={darkTheme} background={darkTheme.raised} label={strings.common.close}
+          onPress={() => (recordingSince === null ? onClose() : askToDiscard(strings.capture.discardVideo, onClose))}
+        />
         {recordingSince !== null && <Elapsed since={recordingSince} />}
         {/* As wide as the close button, so the time stays centred. */}
         <View style={{ width: 44 }} />
@@ -279,7 +288,13 @@ function Review({
       footer={
         <>
           <Button kind="primary" label={strings.common.save} onPress={() => onSave({ ...draft, note: note.trim() || null })} />
-          <Button kind="plain" label={strings.capture.retake} onPress={onRetake} />
+          <Button kind="plain" label={strings.capture.retake}
+            onPress={() => {
+              if (draft.kind === 'video') askToDiscard(strings.capture.discardVideo, onRetake);
+              else if (note.trim()) askToDiscard(strings.capture.discardNote, onRetake);
+              else onRetake();
+            }}
+          />
         </>
       }
     >
@@ -316,7 +331,9 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
             disabled={!note.trim()}
             onPress={() => onSave(draftHere('note', location.currentFix(), { note: note.trim() }))}
           />
-          <Button kind="plain" label={strings.common.cancel} onPress={onClose} />
+          <Button kind="plain" label={strings.common.cancel}
+            onPress={() => (note.trim() ? askToDiscard(strings.capture.discardNote, onClose) : onClose())}
+          />
         </>
       }
     >
