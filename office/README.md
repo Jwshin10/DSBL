@@ -1,0 +1,64 @@
+# Agent office
+
+A pixel office where Claude agents build and improve Linger on their own. They plan the next feature, build it, check it, review it, and hand you a finished pull request. You decide on big ideas and on every merge.
+
+It is a desktop app for making Linger, not part of Linger. Nothing in here is published to Expo Go.
+
+## Set it up (Windows)
+
+You need [Node.js](https://nodejs.org) 22 or newer, [Git for Windows](https://git-scm.com), and Claude Code signed in on this computer (run `claude` in a terminal once). With the [GitHub tool](https://cli.github.com) signed in too (`gh auth login`), pull requests open by themselves. Without it you get a link that needs one more click.
+
+Double-click `setup-office.bat`. It installs the app, puts **Linger HQ** on your desktop and opens it. From then on, use that icon. Double-click `setup-office.bat` again after pulling a new version of the office.
+
+On a Mac, run `node office/setup.mjs`.
+
+The app lives in `.agent-office/linger` in your user folder, with its own copy of the repository. It never touches the files you have open, and it is outside OneDrive on purpose: syncing thousands of package files made the first office slow.
+
+## How work moves
+
+1. **An opening check** tries what a job needs: git, a copy of the repository, sending to GitHub, the Claude sign-in and disk space. Nothing starts until those work.
+2. **Theo keeps the queue full.** Fixes and small or medium features start by themselves. Big ideas wait for you under Ideas.
+3. **A builder takes it** at their own desk, a copy of the repository with the packages already installed. Two people never work on the same part of the app at once.
+4. **Checks and a review run at the same time.** If something is wrong, the same builder fixes it, up to two more times.
+5. **It goes to GitHub as a pull request.** The office never merges. If a change touches something sensitive (the database, sign-in, the unlock rules, packages), it waits for your yes first.
+
+The **Build / Polish** switch changes what the office picks for itself. On Build it makes new features. On Polish it improves what exists; something new is fine when it makes an existing feature better or safer. What you ask for yourself is done on either.
+
+The office rests when five finished pieces are waiting for you, when the daily budget is used up, or when a plan limit passes the stop line.
+
+## Talking to people
+
+Choose anyone in **Talk to**. Mina is the manager: tell her what you need and she gives it to the right person. Everyone else answers for themselves. Someone who is working hears you at their next step and can change course.
+
+Mina can hire up to six specialists, for one task or until you let them go. She can let them go too. An employee with nothing to do uses no tokens. Core members always stay.
+
+The team shares one notebook: short lessons, and a note from each builder for whoever works on that part next. You can read it under Notes and remove a line.
+
+## The meters
+
+- **Today's tokens** counts what the office used against your daily budget. Text that Claude reads again from its cache is much cheaper, so it is shown apart.
+- **5-hour and weekly limits** are your real Claude plan limits, as percentages. They include everything you do with Claude, not only the office. New work waits once one passes the stop line (60% unless you change it).
+
+Work already under way may finish, so it can go a little past either line. The plan limits come from a part of the Claude Agent SDK that is marked experimental. If it changes, the meter says so and the daily budget still works.
+
+An `ANTHROPIC_API_KEY` on the computer is ignored, so work uses your plan and not pay-per-token billing. Set `OFFICE_USE_API_KEY=1` to use the key.
+
+## What agents can't do
+
+Commands run without asking you, after Claude's automatic safety check. Agents can't push, merge or publish, and the app keeps GitHub and Expo keys away from them. Only the office itself sends a finished branch.
+
+## Change it
+
+| What | Where |
+| --- | --- |
+| Name, repository, checks, what counts as sensitive | `office.config.json` |
+| The rules every agent reads | `brief.md` |
+| People, names, manners | `lib/staff.mjs` |
+| What each role is told | `lib/prompts.mjs` |
+| What each role may run | `lib/agents.mjs`, `KINDS` |
+| How work moves | `lib/office.mjs` |
+| Desks, checks, pull requests | `lib/workspace.mjs` |
+| The window | `app/main.mjs` |
+| The floor and the people | `public/scene.js`, `public/people.js` |
+
+`npm test` runs the tests, which use no tokens. To remove the office, delete the desktop icon and the `.agent-office` folder.

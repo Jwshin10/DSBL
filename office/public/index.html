@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent office</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><h1 id="name">Agent office</h1><p id="sub">Opening up…</p></div>
+  <div id="mode" class="mode" role="radiogroup" aria-label="What the office works on"></div>
+  <div id="meters" class="meters" role="group" aria-label="Usage"></div>
+  <div class="tools">
+    <button id="autopilot" type="button" role="switch" aria-checked="false">Autopilot</button>
+    <button id="sound" type="button" aria-pressed="false">Sound off</button>
+    <button id="settings" type="button">Settings</button>
+  </div>
+</header>
+<p id="notice" class="notice" role="status" hidden></p>
+<main>
+  <section class="floor" aria-label="The office floor"><canvas id="scene" role="img" aria-label="A pixel office. The Team tab lists the same people and what they are doing."></canvas><div id="recent" class="recent" aria-hidden="true"></div></section>
+  <aside>
+    <nav id="tabs" role="tablist" aria-label="Office panels"></nav>
+    <div id="panel" role="tabpanel" tabindex="0"></div>
+    <form id="talk">
+      <div class="to"><label for="to">Talk to</label><select id="to"></select></div>
+      <div><textarea id="message" aria-label="Your message" rows="2" maxlength="4000" placeholder="What do you need done?"></textarea><button class="main">Send</button></div>
+    </form>
+  </aside>
+</main>
+<dialog id="dialog"></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
