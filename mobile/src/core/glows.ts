@@ -70,5 +70,5 @@ export function areaGlows(
 
 /** Faint for one memory, brighter for more, up to a limit. */
 export function glowStrength(memories: number): number {
-  return Math.min(0.9, 0.3 + 0.13 * Math.log2(Math.max(1, memories)));
+  return Math.min(1, 0.42 + 0.13 * Math.log2(Math.max(1, memories)));
 }
