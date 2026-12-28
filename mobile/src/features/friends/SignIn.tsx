@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { TextInput } from 'react-native';
 
 import { tidyUsername, validUsername } from '@/core/friends';
 import { friends } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, inputStyle, Screen, T, useTheme } from '@/ui';
+import { Button, Input, Screen, T } from '@/ui';
 
 import { useTask } from './useTask';
 
@@ -12,7 +11,6 @@ const s = strings.friends;
 
 /** Signing in with a code sent by email. A new address makes a new account. */
 export function SignIn() {
-  const theme = useTheme();
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -33,12 +31,10 @@ export function SignIn() {
       <Screen>
         <T variant="title">{s.signInTitle}</T>
         <T dim>{s.signInBody}</T>
-        <TextInput
-          style={inputStyle(theme)}
+        <Input
           value={email}
           onChangeText={setEmail}
           placeholder={s.email}
-          placeholderTextColor={theme.secondary}
           accessibilityLabel={s.email}
           keyboardType="email-address"
           textContentType="emailAddress"
@@ -54,14 +50,13 @@ export function SignIn() {
   return (
     <Screen>
       <T>{s.codeSent(sentTo)}</T>
-      <TextInput
+      <Input
         autoFocus
-        style={[inputStyle(theme), { fontSize: 24, letterSpacing: 4 }]}
+        style={{ fontSize: 24, letterSpacing: 4 }}
         value={code}
         onChangeText={(text) => setCode(text.replace(/\D/g, ''))}
         maxLength={10}
         placeholder={s.code}
-        placeholderTextColor={theme.secondary}
         accessibilityLabel={s.code}
         keyboardType="number-pad"
         textContentType="oneTimeCode"
@@ -81,7 +76,6 @@ export function SignIn() {
 }
 
 export function ChooseUsername({ current = '', onDone }: { current?: string; onDone?: () => void }) {
-  const theme = useTheme();
   const [name, setName] = useState(current);
   const { busy, message, run } = useTask();
   const wanted = tidyUsername(name);
@@ -89,13 +83,11 @@ export function ChooseUsername({ current = '', onDone }: { current?: string; onD
     <Screen>
       <T variant="title">{s.usernameTitle}</T>
       <T dim>{s.usernameBody}</T>
-      <TextInput
-        style={inputStyle(theme)}
+      <Input
         value={name}
         onChangeText={setName}
         maxLength={21}
         placeholder={s.username}
-        placeholderTextColor={theme.secondary}
         accessibilityLabel={s.username}
         autoCapitalize="none"
         autoCorrect={false}

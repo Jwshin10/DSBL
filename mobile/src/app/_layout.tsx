@@ -1,11 +1,27 @@
+import { Jersey10_400Regular } from '@expo-google-fonts/jersey-10/400Regular';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 
 import { useLifecycle } from '@/features/useLifecycle';
 import { strings } from '@/strings';
-import { useTheme } from '@/ui';
+import { PIXEL_FONT, useTheme } from '@/ui';
+
+void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // Comes with the app. Should it fail, everything still works in the system font.
+  const [loaded, error] = useFonts({ [PIXEL_FONT]: Jersey10_400Regular });
+  const ready = loaded || error !== null;
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+  return ready && <Screens />;
+}
+
+function Screens() {
   const theme = useTheme();
   useLifecycle();
   const base = theme.dark ? DarkTheme : DefaultTheme;
@@ -27,6 +43,7 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerShadowVisible: false,
+          headerTitleStyle: { fontFamily: PIXEL_FONT, fontSize: 26 },
           headerBackButtonDisplayMode: 'minimal',
           // On iOS 26 the bar is see-through unless told otherwise, and screens start underneath it.
           headerTransparent: false,

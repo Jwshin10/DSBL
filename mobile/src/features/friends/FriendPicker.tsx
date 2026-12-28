@@ -17,7 +17,7 @@ export function FriendPicker({
         return (
           <Button
             key={id}
-            icon={on ? 'checkmark.circle.fill' : 'circle'}
+            icon={on ? 'boxOn' : 'boxOff'}
             label={username}
             selected={on}
             style={{ justifyContent: 'flex-start' }}

@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tuning } from '@/core/tuning';
@@ -16,12 +16,15 @@ import { aimAvailable, trueHeading, watchAim, type AimReading } from '@/services
 import { location } from '@/services/native/location';
 import { makeID, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
-import { Button, darkTheme, inputStyle, Message, radius, RoundButton, Screen, space, T, useTheme } from '@/ui';
+import { Button, darkTheme, Input, Message, PixelBox, PixelDisc, PixelFrame, paperTheme, RoundButton, Screen, space, T, useTheme } from '@/ui';
 import { formatDuration } from '@/ui/format';
 
 type Mode = 'photo' | 'video' | 'note';
 
 const FLIP_SIZE = 56;
+const SHUTTER = 80;
+const SHUTTER_INNER = 56;
+const RED = '#D9604C';
 
 /** Making a memory on the spot, with the current time, location and direction. */
 export function CaptureScreen() {
@@ -174,11 +177,11 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
           body={camera.canAskAgain ? strings.capture.cameraBody : strings.capture.cameraDenied}
         >
           {camera.canAskAgain ? (
-            <Button kind="primary" icon="camera.fill" label={strings.capture.allowCamera} onPress={() => void askForCamera()} />
+            <Button kind="primary" icon="camera" label={strings.capture.allowCamera} onPress={() => void askForCamera()} />
           ) : (
             <>
-              <Button icon="note.text" label={strings.add.note} onPress={() => router.replace('/capture?mode=note')} />
-              <Button icon="photo.on.rectangle" label={strings.add.fromPhotos} onPress={() => router.replace('/add')} />
+              <Button icon="note" label={strings.add.note} onPress={() => router.replace('/capture?mode=note')} />
+              <Button icon="photos" label={strings.add.fromPhotos} onPress={() => router.replace('/add')} />
               <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
             </>
           )}
@@ -204,7 +207,7 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
         onMountError={() => setFailed(true)}
       />
       <View style={[styles.top, { top: insets.top + space.s }]}>
-        <RoundButton icon="xmark" size={44} tint="#fff" background={darkTheme.raised} label={strings.common.close} onPress={onClose} />
+        <RoundButton icon="close" size={44} theme={darkTheme} background={darkTheme.raised} label={strings.common.close} onPress={onClose} />
         {recordingSince !== null && <Elapsed since={recordingSince} />}
         {/* As wide as the close button, so the time stays centred. */}
         <View style={{ width: 44 }} />
@@ -224,16 +227,17 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
             onPress={() => void (mode === 'photo' ? takePhoto() : record())}
             style={({ pressed }) => [styles.shutter, { opacity: !ready || pressed ? 0.6 : 1 }]}
           >
-            <View
-              style={[
-                styles.shutterInner,
-                mode === 'video' && { backgroundColor: '#E5342B' },
-                recordingSince !== null && { borderRadius: 8, width: 32, height: 32 },
-              ]}
-            />
+            <PixelDisc size={SHUTTER} fill={paperTheme.surface} line={paperTheme.line} shade={paperTheme.shade} />
+            {recordingSince !== null ? (
+              <PixelBox fill={RED} line={paperTheme.line} style={{ width: 32, height: 32 }} />
+            ) : (
+              <View style={{ width: SHUTTER_INNER, height: SHUTTER_INNER }}>
+                <PixelDisc size={SHUTTER_INNER} fill={mode === 'video' ? RED : paperTheme.raised} line={paperTheme.line} />
+              </View>
+            )}
           </Pressable>
           <RoundButton
-            icon="arrow.triangle.2.circlepath" size={FLIP_SIZE} tint="#fff" background={darkTheme.raised}
+            icon="flip" size={FLIP_SIZE} theme={darkTheme} background={darkTheme.raised}
             label={strings.capture.flip} disabled={busy}
             onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
           />
@@ -251,7 +255,9 @@ function Elapsed({ since }: { since: number }) {
   }, []);
   return (
     <View style={styles.elapsed}>
-      <T color="#fff" style={{ fontVariant: ['tabular-nums'] }}>
+      <PixelFrame fill={darkTheme.surface} line={darkTheme.line} />
+      <View style={styles.recording} />
+      <T variant="label" color={darkTheme.text} style={{ fontVariant: ['tabular-nums'] }}>
         {formatDuration(now - since)} / {formatDuration(tuning.maxVideoSeconds * 1000)}
       </T>
     </View>
@@ -272,22 +278,22 @@ function Review({ draft, onRetake, onSave }: { draft: Draft; onRetake: () => voi
       }
     >
       <View style={{ height: insets.top }} />
-      {draft.kind === 'photo' ? (
-        <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
-      ) : (
-        <View style={[styles.preview, styles.videoPreview, { backgroundColor: theme.raised }]}>
-          <T variant="title">{formatDuration(draft.durationMs ?? 0)}</T>
-          <T dim>{strings.look.video}</T>
-        </View>
-      )}
-      <TextInput
-        style={inputStyle(theme)}
+      <PixelBox fill={theme.surface} line={theme.line} style={styles.print}>
+        {draft.kind === 'photo' ? (
+          <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
+        ) : (
+          <View style={[styles.preview, styles.videoPreview, { backgroundColor: theme.raised }]}>
+            <T variant="title">{formatDuration(draft.durationMs ?? 0)}</T>
+            <T dim>{strings.look.video}</T>
+          </View>
+        )}
+      </PixelBox>
+      <Input
         value={note}
         onChangeText={setNote}
         multiline
         maxLength={tuning.noteMaxLength}
         placeholder={strings.capture.noteOptional}
-        placeholderTextColor={theme.secondary}
         accessibilityLabel={strings.capture.noteOptional}
       />
     </Screen>
@@ -295,7 +301,6 @@ function Review({ draft, onRetake, onSave }: { draft: Draft; onRetake: () => voi
 }
 
 function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: () => void }) {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState('');
   return (
@@ -314,15 +319,14 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
     >
       <View style={{ height: insets.top }} />
       <T variant="title">{strings.capture.noteTitle}</T>
-      <TextInput
+      <Input
         autoFocus
         multiline
         maxLength={tuning.noteMaxLength}
-        style={[inputStyle(theme), { minHeight: 180, textAlignVertical: 'top' }]}
+        style={{ minHeight: 180, textAlignVertical: 'top' }}
         value={note}
         onChangeText={setNote}
         placeholder={strings.capture.notePlaceholder}
-        placeholderTextColor={theme.secondary}
         accessibilityLabel={strings.capture.noteTitle}
       />
     </Screen>
@@ -334,9 +338,10 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
-  shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 4, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  shutterInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
-  elapsed: { backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 },
-  preview: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.l },
+  shutter: { width: SHUTTER, height: SHUTTER, alignItems: 'center', justifyContent: 'center' },
+  elapsed: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 12, paddingVertical: 6 },
+  recording: { width: 8, height: 8, backgroundColor: RED },
+  print: { padding: 12, paddingBottom: 36 },
+  preview: { width: '100%', aspectRatio: 3 / 4 },
   videoPreview: { alignItems: 'center', justifyContent: 'center', gap: space.s },
 });

@@ -10,7 +10,7 @@ import { useFriends } from '@/features/hooks';
 import { clock, shareMemory } from '@/services/app';
 import { CancelledError, StorageFullError } from '@/services/ports';
 import { strings } from '@/strings';
-import { Button, Message, radius, Screen, space, T, TopBar, useTheme } from '@/ui';
+import { Button, Message, Screen, space, T, TopBar, useTheme } from '@/ui';
 import { formatBytes } from '@/ui/format';
 
 import { Preview } from './Preview';
@@ -226,6 +226,7 @@ function AskWhere({
   onSkip: (keys: string[]) => void;
   onClose: () => void;
 }) {
+  const theme = useTheme();
   const [all, setAll] = useState(true);
   const asked = all ? drafts : drafts.slice(0, 1);
   const keys = asked.map((d) => d.key);
@@ -244,7 +245,7 @@ function AskWhere({
             key={d.key}
             uri={previewUri(d)}
             kind={d.kind === 'video' ? 'video' : 'photo'}
-            style={{ width: 120, height: 120, borderRadius: radius.m, marginRight: space.s }}
+            style={{ width: 120, height: 120, borderWidth: 2, borderColor: theme.line, marginRight: space.s }}
           />
         ))}
       </ScrollView>
@@ -252,7 +253,7 @@ function AskWhere({
         <Button
           kind="plain"
           selected={all}
-          icon={all ? 'checkmark.square.fill' : 'square'}
+          icon={all ? 'boxOn' : 'boxOff'}
           label={strings.where.applyAll(drafts.length)}
           onPress={() => setAll(!all)}
         />

@@ -118,7 +118,7 @@ export function LookScreen() {
       return (
         <Screen center>
           <Message title={strings.look.askTitle} body={strings.look.askBody}>
-            <Button kind="primary" icon="camera.fill" label={strings.look.allowCamera} onPress={() => void askForCamera()} />
+            <Button kind="primary" icon="camera" label={strings.look.allowCamera} onPress={() => void askForCamera()} />
             <Button label={strings.look.useGallery} onPress={() => setChosen('gallery')} />
           </Message>
         </Screen>
@@ -147,15 +147,14 @@ export function LookScreen() {
       {!asking && !isMessage && (
         <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
           <RoundButton
-            icon="xmark" size={44} tint="#fff" background={darkTheme.raised}
+            icon="close" size={44} theme={darkTheme} background={darkTheme.raised}
             label={strings.common.close} onPress={() => router.back()}
           />
           {canSwitch && (
             <RoundButton
-              icon={gallery ? 'camera.viewfinder' : 'square.stack'}
+              icon={gallery ? 'viewfinder' : 'gallery'}
               size={44}
-              tint="#fff"
-              background={darkTheme.raised}
+              theme={darkTheme} background={darkTheme.raised}
               label={gallery ? strings.look.camera : strings.look.gallery}
               onPress={() => setChosen(gallery ? 'camera' : 'gallery')}
             />
@@ -166,7 +165,7 @@ export function LookScreen() {
         <View style={[styles.next, { bottom: insets.bottom + space.m }]} pointerEvents="box-none">
           <Button
             theme={darkTheme}
-            icon="arrow.right.circle"
+            icon="next"
             hint={strings.look.showNext}
             label={strings.look.nextSet(from + 1, from + shown.length, memories.length)}
             onPress={() => setSet((page + 1) % sets)}

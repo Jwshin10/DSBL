@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
 import { tidyUsername, validUsername, type Person } from '@/core/friends';
 import { useAppActive, useFriends } from '@/features/hooks';
 import { friends } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, Card, inputStyle, Message, RoundButton, Screen, Sheet, space, T, useTheme } from '@/ui';
+import { Button, Input, Message, RoundButton, Screen, Section, Sheet, space, T, useTheme } from '@/ui';
 
 import { askToTurnOn } from './backup';
 import { ChooseUsername, SignIn } from './SignIn';
@@ -91,12 +91,10 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
       {backup.on && backup.restoring !== 0 && <T dim>{strings.settings.restoring(backup.restoring)}</T>}
 
       <Section title={s.add}>
-        <TextInput
-          style={inputStyle(theme)}
+        <Input
           value={name}
           onChangeText={setName}
           placeholder={s.addPlaceholder}
-          placeholderTextColor={theme.secondary}
           accessibilityLabel={s.addPlaceholder}
           autoCapitalize="none"
           autoCorrect={false}
@@ -105,7 +103,7 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
         />
         {adding.message && <T dim accessibilityLiveRegion="polite">{adding.message}</T>}
         <Button kind="primary" label={s.ask} busy={adding.busy} disabled={!validUsername(wanted)} onPress={() => void add()} />
-        <Button icon="location.magnifyingglass" label={s.nearby} onPress={() => router.push('/nearby')} />
+        <Button icon="search" label={s.nearby} onPress={() => router.push('/nearby')} />
       </Section>
 
       {overview.incoming.length > 0 && (
@@ -126,7 +124,7 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
         {overview.friends.length === 0 && <T dim>{s.none}</T>}
         {overview.friends.map((p) => (
           <Row key={p.id} name={p.username}>
-            <RoundButton icon="ellipsis" size={40} background={theme.raised} label={s.options(p.username)} onPress={() => setOptions(p)} />
+            <RoundButton icon="more" size={40} background={theme.raised} label={s.options(p.username)} onPress={() => setOptions(p)} />
           </Row>
         ))}
         {waiting > 0 && <T dim variant="small">{s.waiting(waiting)}</T>}
@@ -187,15 +185,6 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
         />
       </Sheet>
     </Screen>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space.s }}>
-      <T variant="heading">{title}</T>
-      <Card>{children}</Card>
-    </View>
   );
 }
 

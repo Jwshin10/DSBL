@@ -6,11 +6,12 @@ import type { FoundAsset, IgnoredArea } from '@/core/types';
 import * as areas from '@/db/areas';
 import * as decisions from '@/db/decisions';
 import { openAppDatabase } from '@/db/open';
-import { getSetting, setSetting, type Settings } from '@/db/settings';
+import { getSetting, setSetting, type AppearanceMode, type Settings } from '@/db/settings';
 import { getSpots, keepSpots } from '@/db/spots';
 
 import { createArrivals } from './arrivals';
 import { createFriends } from './friends';
+import { applyAppearance } from './native/appearance';
 import { localNotifier, regionMonitor } from './native/arrivals';
 import { supabaseBackend } from './native/backend';
 import { appleGeocoder } from './native/geocoder';
@@ -70,6 +71,15 @@ export const settings = {
     dataChanged.emit();
   },
 };
+
+const showAppearance = () => applyAppearance(settings.get('appearance'));
+// Before the first screen is drawn, so the app doesn't start in the other mode.
+showAppearance();
+
+export function setAppearance(mode: AppearanceMode) {
+  settings.set('appearance', mode);
+  showAppearance();
+}
 
 /** Failures here only delay arrival alerts, so they must not interrupt what the user is doing. */
 export function refreshArrivals() {
@@ -181,6 +191,7 @@ export async function eraseEverything() {
   await deleteEverything({
     db, media: mediaFiles, monitor: regionMonitor, notifier: localNotifier,
   });
+  showAppearance();
   gate.reload();
   dataChanged.emit();
 }
@@ -204,6 +215,8 @@ let foreground = false;
 export async function enterForeground() {
   if (foreground) return;
   foreground = true;
+  // If iOS started the app in the background, there was no window to apply it to yet.
+  showAppearance();
   gate.begin();
   await location.refresh();
   if (!foreground) return;

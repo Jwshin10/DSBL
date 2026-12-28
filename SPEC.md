@@ -380,7 +380,7 @@ Without these limits, a memory saved at home would notify every evening.
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Light, dark or automatic appearance, permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
 | **Friends** | Sign in, username, adding by username, requests, friends, blocked people, account |
 | **Nearby** | People within about 150 m who have this screen open |
 | **Developer** | Fake location and live distances. Development only |
@@ -414,7 +414,17 @@ Every permission can be refused without a dead end. Show what still works and a 
 
 ### Look and feel
 
-Quiet and personal. Dark-friendly, large imagery, little text, no streaks or scores. Opening a place is the one moment that gets a real animation and a haptic. Support light and dark mode, Dynamic Type, VoiceOver and Reduce Motion. Use system fonts. Keep all text in one strings file.
+Quiet and personal. Dark-friendly, large imagery, little text, no streaks or scores. Opening a place is the one moment that gets a real animation and a haptic. Support light and dark mode, following the phone unless the user picks one in Settings, Dynamic Type, VoiceOver and Reduce Motion. Keep all text in one strings file.
+
+**Style.** Retro pixel art in faded pastels: creams and browns, with caramel for the main action, and a little blush and sage. It should feel like finding old photos.
+
+- Colours are in `src/ui/theme.ts`. Screens use those, not their own. Text needs a contrast of 4.5 to 1 against what is behind it, outlines 3 to 1.
+- Icons are drawn as text in `src/ui/pixel/icons.ts`, 16 by 16. Add new ones there.
+- Buttons, cards and fields have stepped corners and an outline of one pixel, which is 2 points (`PixelFrame`, `PixelDisc`). A button has a darker lower edge and moves down when pressed.
+- Headings and buttons use the pixel font, Jersey 10. Anything longer uses the system font, which is easier to read.
+- Memories in the camera look like printed photos and slips of paper.
+- The map is Apple's muted one under a thin layer of paper colour. Glows and clouds stay soft, so they stand out as light and weather. Orbs in the camera are pixels too, with pixels of 4 points so they show over a busy picture.
+- Nothing is shown by colour alone: what is chosen also has a tick or a filled mark. Anything to tap is at least 44 points high, or reacts that far around it.
 
 ### Backup
 

@@ -8,7 +8,7 @@ export function LookBackChoice({ value, onChange }: { value: LookBack | null; on
   return LOOK_BACKS.map((option) => (
     <Button
       key={option}
-      icon={value === option ? 'largecircle.fill.circle' : 'circle'}
+      icon={value === option ? 'radioOn' : 'radioOff'}
       label={strings.onboarding.lookBack[option]}
       selected={value === option}
       style={{ justifyContent: 'flex-start' }}

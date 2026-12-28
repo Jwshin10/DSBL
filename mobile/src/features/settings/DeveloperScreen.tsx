@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { offset, validCoordinate } from '@/core/geo';
 import type { Coordinate } from '@/core/types';
@@ -7,7 +7,7 @@ import { useGate, useLocationState } from '@/features/hooks';
 import { clock, save, scan, settings } from '@/services/app';
 import { location } from '@/services/native/location';
 import { strings } from '@/strings';
-import { Button, Card, inputStyle, Screen, space, T, useTheme } from '@/ui';
+import { Button, Card, Input, Screen, space, T } from '@/ui';
 
 const s = strings.developer;
 
@@ -95,12 +95,10 @@ export function DeveloperScreen() {
 const parse = (text: string) => (text.trim() === '' ? NaN : Number(text.replace(',', '.')));
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  const theme = useTheme();
   return (
     <View style={{ gap: space.xs }}>
       <T variant="small" dim>{label}</T>
-      <TextInput
-        style={inputStyle(theme)}
+      <Input
         value={value}
         onChangeText={onChange}
         keyboardType="numbers-and-punctuation"

@@ -4,7 +4,7 @@ import { settings } from '@/services/app';
 import { strings } from '@/strings';
 import { Button, Sheet, T } from '@/ui';
 
-const ICONS = { all: 'eye', mine: 'person.fill', friends: 'person.2.fill', none: 'eye.slash' } as const;
+const ICONS = { all: 'eye', mine: 'person', friends: 'friends', none: 'eyeOff' } as const;
 
 /** Whose memories the map shows. */
 export function MapFilterSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {

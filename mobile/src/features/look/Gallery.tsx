@@ -44,7 +44,7 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
       />
       {memories.length > 1 && (
         <T
-          variant="small"
+          variant="label"
           color="#fff"
           center
           style={{ position: 'absolute', top: insets.top + space.m + 4, left: 70, right: 70 }}

@@ -54,7 +54,7 @@ export function MemoryPage({
         ]}
       >
         {!isNote && memory.note && <T color="#fff" style={styles.shadow}>{memory.note}</T>}
-        <T variant="small" color="rgba(255,255,255,0.85)" style={styles.shadow}>{caption}</T>
+        <T variant="label" color={darkTheme.text} style={styles.shadow}>{caption}</T>
         {children}
       </View>
     </View>

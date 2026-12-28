@@ -97,10 +97,20 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 **Top bar**
 - [ ] On Settings, Friends, Find people nearby, Suggestions, Add from Photos and Fix a recent location, everything starts below the bar without scrolling, and nothing shows through it.
 
+**Look**
+- [ ] Headings and buttons use the pixel font from the first screen on, also in flight mode after a restart. Names in other alphabets, such as Korean, still show and aren't cut off.
+- [ ] Icons, corners and round buttons have sharp edges, not blurred ones, also while the map moves.
+- [ ] Buttons move down when pressed. Switches in Settings change with one tap anywhere on their row, and VoiceOver reads them as switches that are on or off.
+- [ ] The map has muted, paper-like colours in light and dark mode, and street names can still be read. Pins, glows and the blue dot keep their own colours.
+- [ ] Sheets slide up with stepped corners at the top, and long ones scroll.
+- [ ] In the camera, photos and videos look like prints and notes like paper. Orbs are drawn in large pixels, their light in steps, and can be seen against a bright sky as well as in the dark.
+
 **Accessibility**
 - [ ] The whole app at the largest text size, and with VoiceOver.
 - [ ] Reduce Motion: no expanding rings, orbs don't pulse, clouds hang still, the rest still works.
 - [ ] Light and dark mode.
+- [ ] **Appearance** in Settings: Light and Dark change every screen at once, with the map, status bar, top bar, keyboard and alerts, whatever the iPhone is set to. The choice is still there after closing and reopening Linger, with no flash of the other mode after the launch screen, which always follows the iPhone.
+- [ ] Automatic goes back to the iPhone's mode at once, and follows when that changes with Linger open.
 
 ## In a full build
 

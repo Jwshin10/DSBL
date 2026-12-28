@@ -6,11 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { defaultLookBack, lookBackStart, type LookBack } from '@/core/scan';
 import { clock, friends, photos, scan, settings } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, Icon, Screen, space, T, useTheme } from '@/ui';
+import { Button, Icon, PixelDisc, Screen, space, T, useTheme } from '@/ui';
 
 import { LookBackChoice } from './LookBackChoice';
 
-const ICONS = ['mappin.and.ellipse', 'lock.fill', 'iphone'] as const;
+const ICONS = ['place', 'lock', 'phone'] as const;
 const { pages } = strings.onboarding;
 
 /** Three pages, then Photos access and how far back to look. */
@@ -56,7 +56,7 @@ export function OnboardingScreen() {
           <>
             <Button
               kind="primary"
-              icon="person.2.fill"
+              icon="friends"
               label={strings.friends.onboardingYes}
               onPress={() => {
                 leave();
@@ -82,7 +82,7 @@ export function OnboardingScreen() {
           <>
             <View style={{ flexDirection: 'row', justifyContent: 'center', gap: space.s, marginBottom: space.m }} accessibilityElementsHidden>
               {pages.map((_, i) => (
-                <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === step ? theme.glow : theme.line }} />
+                <View key={i} style={{ width: i === step ? 20 : 8, height: 8, backgroundColor: i === step ? theme.text : theme.line }} />
               ))}
             </View>
             <Button kind="primary" label={strings.common.next} onPress={() => setStep(step + 1)} />
@@ -90,8 +90,15 @@ export function OnboardingScreen() {
         }
       >
         {top}
-        <View style={{ alignSelf: 'center', width: 120, height: 120, borderRadius: 60, backgroundColor: theme.surface, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={ICONS[step]!} size={52} color={theme.glow} />
+        <View style={{ alignSelf: 'center', width: 140, height: 140, alignItems: 'center', justifyContent: 'center' }}>
+          <PixelDisc size={140} fill={theme.surface} line={theme.line} shade={theme.shade} />
+          <Icon name={ICONS[step]!} size={80} />
+          <View style={{ position: 'absolute', left: -44, top: 0 }}>
+            <Icon name="sparkles" size={48} />
+          </View>
+          <View style={{ position: 'absolute', right: -30, bottom: 8 }}>
+            <Icon name="sparkles" size={32} />
+          </View>
         </View>
         <T variant="title" center>{page.title}</T>
         <T dim center>{page.body}</T>
