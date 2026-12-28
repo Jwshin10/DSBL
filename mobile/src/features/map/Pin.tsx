@@ -6,7 +6,7 @@ import { glowScale, iconScale, pointsPerMetre } from '@/core/mapFrame';
 import type { Coordinate } from '@/core/types';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Icon, useTheme } from '@/ui';
+import { Icon, PIXEL_FONT, PixelDisc, useTheme } from '@/ui';
 import { formatDistance } from '@/ui/format';
 
 import { At, useMapState } from './MapIcons';
@@ -21,7 +21,9 @@ export const Pin = memo(
   function Pin({ place, selected, onPress }: Props) {
     const theme = useTheme();
     const { open, memoryCount, friend } = place;
-    const size = selected ? 48 : 40;
+    const alone = !friend && memoryCount === 1;
+    // Whose it is, the lock and a number need more room.
+    const size = (selected ? 48 : 40) + (friend && memoryCount > 1 ? 8 : 0);
     return (
       <At
         coordinate={place.coordinate}
@@ -38,18 +40,22 @@ export const Pin = memo(
       >
         <View style={styles.area}>
           {open && <Glow coordinate={place.coordinate} color={theme.glow} />}
-          <View
-            style={[
-              styles.pin,
-              {
-                width: size, height: size, borderRadius: size / 2,
-                backgroundColor: open ? theme.glow : theme.surface,
-                borderColor: open ? theme.glow : selected ? theme.sea : theme.line,
-              },
-            ]}
-          >
-            {friend && <Icon name="person.fill" size={13} color={open ? theme.onGlow : theme.secondary} />}
-            <Icon name={open ? 'lock.open.fill' : 'lock.fill'} size={friend ? 13 : 16} color={open ? theme.onGlow : theme.secondary} />
+          <View style={[styles.pin, { width: size, height: size }]}>
+            <PixelDisc
+              size={size}
+              fill={open ? theme.glow : theme.surface}
+              line={selected ? theme.sea : theme.line}
+              shade={open ? theme.glowShade : theme.shade}
+            />
+            {friend && <Icon name="person" size={16} color={open ? theme.onGlow : theme.text} />}
+            <View style={friend && styles.beside}>
+              <Icon
+                name={open ? 'unlock' : 'lock'}
+                size={alone ? 21 : 16}
+                tone={open ? 'cream' : undefined}
+                color={open ? theme.onGlow : theme.text}
+              />
+            </View>
             {memoryCount > 1 && (
               <Text allowFontScaling={false} style={[styles.count, { color: open ? theme.onGlow : theme.text }]}>
                 {memoryCount}
@@ -82,6 +88,8 @@ function Glow({ coordinate: { latitude }, color }: { coordinate: Coordinate; col
 const styles = StyleSheet.create({
   area: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, opacity: 0.3 },
-  pin: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, flexDirection: 'row', gap: 2 },
-  count: { fontSize: 12, fontWeight: '700' },
+  // The icons have room around them already.
+  pin: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', paddingBottom: 2 },
+  beside: { marginLeft: -3 },
+  count: { fontFamily: PIXEL_FONT, fontSize: 17, lineHeight: 18, marginLeft: 1 },
 });

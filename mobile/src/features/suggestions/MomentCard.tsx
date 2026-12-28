@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Moment } from '@/core/moments';
 import { tuning } from '@/core/tuning';
@@ -7,7 +7,7 @@ import type { FoundAsset } from '@/core/types';
 import { useAreaName } from '@/features/hooks';
 import { Preview } from '@/features/saving/Preview';
 import { strings } from '@/strings';
-import { Button, Card, Icon, inputStyle, radius, space, T, useTheme } from '@/ui';
+import { Button, Card, Icon, Input, PixelFrame, space, T, useTheme } from '@/ui';
 import { formatDateTime, formatDuration } from '@/ui/format';
 
 const COLLAPSED = 12;
@@ -45,18 +45,19 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <T variant="heading">{title}</T>
-          <Pressable accessibilityRole="button" accessibilityHint={strings.suggestions.changeDate} onPress={onChangeDate} hitSlop={8}>
+          <Pressable accessibilityRole="button" accessibilityHint={strings.suggestions.changeDate} onPress={onChangeDate} hitSlop={{ top: 4, bottom: 10, left: 8, right: 8 }} style={styles.date}>
+            <Icon name="calendar" size={16} color={theme.secondary} />
             <T dim variant="small">{date}</T>
           </Pressable>
         </View>
         <Pressable
           accessibilityRole="button"
-          hitSlop={10}
+          hitSlop={12}
           onPress={() =>
             setChosen(picked.length === assets.length ? new Set() : new Set(assets.map((a) => a.assetID)))
           }
         >
-          <T variant="small" style={{ fontWeight: '600' }}>
+          <T variant="label">
             {picked.length === assets.length ? strings.suggestions.selectNone : strings.suggestions.selectAll}
           </T>
         </Pressable>
@@ -79,14 +80,12 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
       )}
 
       {picked.length > 0 && (
-        <TextInput
-          style={inputStyle(theme)}
+        <Input
           value={note}
           onChangeText={setNote}
           multiline
           maxLength={tuning.noteMaxLength}
           placeholder={strings.suggestions.notePlaceholder}
-          placeholderTextColor={theme.secondary}
           accessibilityLabel={strings.suggestions.notePlaceholder}
         />
       )}
@@ -101,7 +100,7 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
         <Button style={styles.half} label={strings.suggestions.notNow} onPress={onNotNow} />
       </View>
       {onIgnore && (
-        <Button kind="plain" icon="eye.slash" label={strings.suggestions.ignoreHere} onPress={() => onIgnore(name)} />
+        <Button kind="plain" icon="eyeOff" label={strings.suggestions.ignoreHere} onPress={() => onIgnore(name)} />
       )}
     </Card>
   );
@@ -124,22 +123,23 @@ export function Tile({
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
       onPress={onPress}
-      style={[styles.tile, { backgroundColor: theme.raised }, selected && { borderColor: theme.sea, borderWidth: 3 }]}
+      style={[styles.tile, { backgroundColor: theme.raised, borderColor: selected ? theme.sea : theme.line, borderWidth: selected ? 4 : 2 }]}
     >
       <Preview uri={uri} kind={asset.kind} style={StyleSheet.absoluteFill} />
-      <View style={[styles.check, { backgroundColor: selected ? theme.sea : 'rgba(0,0,0,0.35)' }]}>
-        {selected && <Icon name="checkmark" size={14} color={theme.onSea} />}
+      <View style={styles.check}>
+        <PixelFrame fill={selected ? theme.sea : theme.surface} line={theme.line} />
+        {selected && <Icon name="check" size={16} color={theme.onSea} />}
       </View>
       <View style={styles.tags}>
         {asset.kind === 'video' && (
           <View style={styles.tag}>
-            <Icon name="play.fill" size={11} color="#fff" />
+            <Icon name="play" size={16} color="#fff" />
             {asset.durationMs !== null && <T variant="small" color="#fff" maxFontSizeMultiplier={1.3}>{formatDuration(asset.durationMs)}</T>}
           </View>
         )}
         {missing && (
           <View style={styles.tag}>
-            <Icon name="mappin.slash" size={13} color="#fff" />
+            <Icon name="pinOff" size={16} color="#fff" />
           </View>
         )}
       </View>
@@ -149,21 +149,22 @@ export function Tile({
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
+  date: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 30 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: {
-    width: '31.8%', aspectRatio: 1, borderRadius: radius.s, overflow: 'hidden',
+    width: '31.8%', aspectRatio: 1, overflow: 'hidden',
     // React Native 0.88 gives a stretched item with an aspectRatio in a wrapping row no height,
     // so without this the tiles are invisible.
     alignSelf: 'flex-start',
   },
   check: {
-    position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12,
-    borderWidth: 1.5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', top: 6, right: 6, width: 24, height: 24,
+    alignItems: 'center', justifyContent: 'center',
   },
   tags: { position: 'absolute', bottom: 5, left: 5, flexDirection: 'row', gap: 4 },
   tag: {
-    flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.55)',
-    borderRadius: 6, paddingHorizontal: 5, minHeight: 20,
+    flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(36,26,23,0.72)',
+    paddingHorizontal: 5, minHeight: 20,
   },
   row: { flexDirection: 'row', gap: space.s },
   half: { flex: 1 },

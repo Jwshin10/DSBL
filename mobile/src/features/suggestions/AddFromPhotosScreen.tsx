@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, TextInput, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
 import { tuning } from '@/core/tuning';
@@ -14,14 +14,13 @@ import { makeID } from '@/services/native/system';
 import { normalizeAssetID } from '@/services/native/photos';
 import { photos } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, inputStyle, Message, Screen, space, T, useTheme } from '@/ui';
+import { Button, Input, Message, Screen, space, T } from '@/ui';
 import { formatDateTime } from '@/ui/format';
 
 import { Tile } from './MomentCard';
 
 /** The system picker, which needs no permission. Works even when access to Photos is denied. */
 export function AddFromPhotosScreen() {
-  const theme = useTheme();
   const router = useRouter();
   const headerHeight = useHeaderHeight();
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
@@ -138,14 +137,13 @@ export function AddFromPhotosScreen() {
         ))}
       </View>
       <Button kind="plain" icon="calendar" label={strings.suggestions.changeDate} onPress={() => setDating(true)} />
-      <TextInput
-        style={[inputStyle(theme), { marginTop: space.s }]}
+      <Input
+        style={{ marginTop: space.s }}
         value={note}
         onChangeText={setNote}
         multiline
         maxLength={tuning.noteMaxLength}
         placeholder={strings.suggestions.notePlaceholder}
-        placeholderTextColor={theme.secondary}
         accessibilityLabel={strings.suggestions.notePlaceholder}
       />
       {saving && <SaveFlow drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}

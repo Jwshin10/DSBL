@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Modal, TextInput, View } from 'react-native';
+import { Alert, Modal, View } from 'react-native';
 
 import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
@@ -8,9 +8,9 @@ import { WhereStep } from '@/features/saving/WhereStep';
 import { friends, gate, placesChanged, shareMemory } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, darkTheme, inputStyle, RoundButton, Sheet, space, T, useTheme } from '@/ui';
+import { Button, darkTheme, Input, RoundButton, Sheet, space, T } from '@/ui';
 
-const look = { size: 46, tint: darkTheme.text, background: darkTheme.raised };
+const look = { size: 46, theme: darkTheme, background: darkTheme.raised };
 
 /** Runs a change that needs the place to still be open. */
 export function whileOpen(change: () => void) {
@@ -53,7 +53,6 @@ function FriendsMemoryActions({ memory, onGone }: Props) {
 }
 
 function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
-  const theme = useTheme();
   const { overview } = useFriends();
   const people = overview?.friends ?? [];
   const [sharing, setSharing] = useState<string[] | null>(null);
@@ -84,28 +83,28 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
     <View style={{ flexDirection: 'row', gap: space.m }}>
       <RoundButton
         {...look}
-        icon="square.and.pencil"
+        icon="pencil"
         label={memory.note ? strings.memory.editNote : strings.memory.addNote}
         onPress={() => setNote(memory.note ?? '')}
       />
       {people.length > 0 && (
         <RoundButton
           {...look}
-          icon="person.2.fill"
+          icon="friends"
           label={strings.share.edit}
           onPress={() => setSharing(friends.sharedWith(memory.id))}
         />
       )}
-      <RoundButton {...look} icon="mappin.and.ellipse" label={strings.memory.move} onPress={() => setMoving(true)} />
+      <RoundButton {...look} icon="place" label={strings.memory.move} onPress={() => setMoving(true)} />
       <RoundButton {...look} tint={darkTheme.danger} icon="trash" label={strings.memory.delete} onPress={confirmDelete} />
 
       <Sheet visible={note !== null} onClose={() => setNote(null)}>
         <T variant="heading">{memory.note ? strings.memory.editNote : strings.memory.addNote}</T>
-        <TextInput
+        <Input
           autoFocus
           multiline
           maxLength={tuning.noteMaxLength}
-          style={[inputStyle(theme), { minHeight: 110, textAlignVertical: 'top' }]}
+          style={{ minHeight: 110, textAlignVertical: 'top' }}
           value={note ?? ''}
           onChangeText={setNote}
           accessibilityLabel={strings.capture.noteOptional}

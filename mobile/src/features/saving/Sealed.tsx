@@ -8,7 +8,7 @@ import Animated, {
 
 import { gate } from '@/services/app';
 import { strings } from '@/strings';
-import { Icon, space, T, useTheme } from '@/ui';
+import { Icon, PixelDisc, PixelFrame, space, T, useTheme } from '@/ui';
 
 /** Shown for a moment after saving: the memory closes into its place. */
 export function Sealed({ placeIDs, onDone }: { placeIDs: string[]; onDone: () => void }) {
@@ -53,9 +53,13 @@ export function Sealed({ placeIDs, onDone }: { placeIDs: string[]; onDone: () =>
       style={[styles.fill, { backgroundColor: theme.background }]}
     >
       <View style={styles.stage}>
-        <Animated.View style={[styles.card, { backgroundColor: theme.raised }, cardStyle]} />
-        <Animated.View style={[styles.seal, { backgroundColor: theme.glow }, sealStyle]}>
-          <Icon name="lock.fill" size={34} color={theme.onGlow} />
+        <Animated.View style={[styles.card, cardStyle]}>
+          <PixelFrame fill={theme.surface} line={theme.line} />
+          <Icon name="photo" size={112} />
+        </Animated.View>
+        <Animated.View style={[styles.seal, sealStyle]}>
+          <PixelDisc size={84} fill={theme.glow} line={theme.line} shade={theme.glowShade} />
+          <Icon name="lock" tone="cream" size={48} color={theme.onGlow} />
         </Animated.View>
       </View>
       <Animated.View entering={still ? undefined : FadeIn.delay(600)} style={{ gap: space.s, padding: space.l }}>
@@ -69,6 +73,6 @@ export function Sealed({ placeIDs, onDone }: { placeIDs: string[]; onDone: () =>
 const styles = StyleSheet.create({
   fill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   stage: { width: 200, height: 240, alignItems: 'center', justifyContent: 'center' },
-  card: { position: 'absolute', width: 150, height: 190, borderRadius: 18 },
-  seal: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginTop: 90 },
+  card: { position: 'absolute', width: 150, height: 190, alignItems: 'center', paddingTop: 20 },
+  seal: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', marginTop: 90 },
 });

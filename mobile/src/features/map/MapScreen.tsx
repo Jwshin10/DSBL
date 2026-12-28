@@ -27,7 +27,7 @@ import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
 import { MapFilterSheet } from './MapFilterSheet';
-import { LiveMap, MapIcons } from './MapIcons';
+import { LiveMap, MapIcons, MapTint } from './MapIcons';
 import { MemoryHints } from './MemoryHints';
 import { Pin } from './Pin';
 import { PlaceSheet } from './PlaceSheet';
@@ -172,6 +172,7 @@ export function MapScreen() {
         ref={map}
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
+        mapType="mutedStandard"
         userInterfaceStyle={theme.dark ? 'dark' : 'light'}
         showsUserLocation={phoneMarker}
         showsCompass={false}
@@ -187,6 +188,7 @@ export function MapScreen() {
         onPress={press}
         accessibilityLabel={strings.map.title}
       />
+      <MapTint />
       <MapIcons state={state}>
         <AreaGlows glows={glows} onPress={selectArea} />
         <Reach />
@@ -200,7 +202,7 @@ export function MapScreen() {
 
       <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
         <RoundButton
-          icon="photo.on.rectangle.angled"
+          icon="photos"
           size={46}
           badge={moments.length}
           label={moments.length ? strings.map.suggestionsWaiting(moments.length) : strings.map.suggestions}
@@ -209,14 +211,14 @@ export function MapScreen() {
         <View style={{ flexDirection: 'row', gap: space.m }} pointerEvents="box-none">
           {(configured || developerTools) && (
             <RoundButton
-              icon="person.2.fill"
+              icon="friends"
               size={46}
               badge={requests}
               label={requests ? strings.map.friendsWaiting(requests) : strings.map.friends}
               onPress={() => router.push('/friends')}
             />
           )}
-          <RoundButton icon="gearshape" size={46} label={strings.map.settings} onPress={() => router.push('/settings')} />
+          <RoundButton icon="settings" size={46} label={strings.map.settings} onPress={() => router.push('/settings')} />
         </View>
       </View>
 
@@ -225,14 +227,14 @@ export function MapScreen() {
           <View style={{ gap: space.m }} pointerEvents="box-none">
             {places.length > 0 && (
               <RoundButton
-                icon={filter === 'none' ? 'eye.slash' : 'eye'}
+                icon={filter === 'none' ? 'eyeOff' : 'eye'}
                 size={46}
                 label={`${strings.map.filter}, ${strings.map.filters[filter]}`}
                 onPress={() => setFiltering(true)}
               />
             )}
             <RoundButton
-              icon="location.fill"
+              icon="here"
               size={46}
               label={strings.map.showMe}
               disabled={!fix}
@@ -243,6 +245,7 @@ export function MapScreen() {
             icon="plus"
             size={60}
             background={theme.glow}
+            shade={theme.glowShade}
             tint={theme.onGlow}
             label={strings.map.add}
             onPress={() => setAdding(true)}
@@ -262,10 +265,10 @@ export function MapScreen() {
         }}
       >
         <T variant="heading">{strings.add.title}</T>
-        <Button icon="camera.fill" label={strings.add.photo} onPress={() => go('/capture?mode=photo')} />
-        <Button icon="video.fill" label={strings.add.video} onPress={() => go('/capture?mode=video')} />
-        <Button icon="note.text" label={strings.add.note} onPress={() => go('/capture?mode=note')} />
-        <Button icon="photo.on.rectangle" label={strings.add.fromPhotos} onPress={() => go('/add')} />
+        <Button icon="camera" label={strings.add.photo} onPress={() => go('/capture?mode=photo')} />
+        <Button icon="video" label={strings.add.video} onPress={() => go('/capture?mode=video')} />
+        <Button icon="note" label={strings.add.note} onPress={() => go('/capture?mode=note')} />
+        <Button icon="photos" label={strings.add.fromPhotos} onPress={() => go('/add')} />
       </Sheet>
       <MapFilterSheet visible={filtering} onClose={() => setFiltering(false)} />
       {returnedTo && <ReturnOverlay {...returnedTo} onDone={() => setReturnedTo(null)} />}
@@ -314,7 +317,7 @@ function StatusCard() {
       <Card>
         <T variant="heading">{strings.map.askTitle}</T>
         <T dim>{strings.map.askBody}</T>
-        <Button kind="primary" icon="location.fill" label={strings.map.allowLocation} onPress={() => void allowLocation()} />
+        <Button kind="primary" icon="here" label={strings.map.allowLocation} onPress={() => void allowLocation()} />
       </Card>
     );
   }

@@ -6,7 +6,7 @@ import Animated, {
   withTiming, type SharedValue,
 } from 'react-native-reanimated';
 
-import { Icon, space, T, useTheme } from '@/ui';
+import { Icon, PixelDisc, space, T, useTheme } from '@/ui';
 
 /** The one moment that gets a real animation: a place opens because the user came back. */
 export function ReturnOverlay({ title, name, onDone }: { title: string; name: string; onDone: () => void }) {
@@ -29,10 +29,11 @@ export function ReturnOverlay({ title, name, onDone }: { title: string; name: st
       pointerEvents="none"
       entering={FadeIn.duration(250)}
       exiting={FadeOut.duration(500)}
-      style={[styles.fill, { backgroundColor: theme.dark ? 'rgba(23,16,23,0.82)' : 'rgba(252,245,235,0.86)' }]}
+      style={[styles.fill, { backgroundColor: theme.dark ? 'rgba(36,26,23,0.86)' : 'rgba(246,234,215,0.88)' }]}
     >
       <View style={styles.center}>
         {!still && [0, 1, 2].map((i) => <Ring key={i} index={i} progress={progress} color={theme.glow} />)}
+        {SPARKLES.map((spot, i) => <Sparkle key={i} index={i} progress={progress} {...spot} />)}
         <Badge progress={progress} />
       </View>
       <View style={{ gap: space.xs, padding: space.l }}>
@@ -51,6 +52,25 @@ function Ring({ index, progress, color }: { index: number; progress: SharedValue
   return <Animated.View style={[styles.ring, { borderColor: color }, style]} />;
 }
 
+/** Where the sparkles around the badge are, and how large. */
+const SPARKLES = [
+  { left: -22, top: 2, size: 48 },
+  { left: 142, top: 22, size: 32 },
+  { left: 124, top: 124, size: 48 },
+] as const;
+
+function Sparkle({
+  index, progress, left, top, size,
+}: { index: number; progress: SharedValue<number>; left: number; top: number; size: number }) {
+  // Appears whole, one after the other.
+  const style = useAnimatedStyle(() => ({ opacity: progress.get() > 0.25 + index * 0.2 ? 1 : 0 }));
+  return (
+    <Animated.View style={[{ position: 'absolute', left, top }, style]}>
+      <Icon name="sparkles" size={size} />
+    </Animated.View>
+  );
+}
+
 function Badge({ progress }: { progress: SharedValue<number> }) {
   const theme = useTheme();
   const opacity = useSharedValue(0);
@@ -60,8 +80,9 @@ function Badge({ progress }: { progress: SharedValue<number> }) {
     transform: [{ scale: 0.7 + 0.3 * Math.min(1, progress.get() * 2) }],
   }));
   return (
-    <Animated.View style={[styles.badge, { backgroundColor: theme.glow }, style]}>
-      <Icon name="lock.open.fill" size={44} color={theme.onGlow} />
+    <Animated.View style={[styles.badge, style]}>
+      <PixelDisc size={108} fill={theme.glow} line={theme.line} shade={theme.glowShade} />
+      <Icon name="unlock" tone="cream" size={64} color={theme.onGlow} />
     </Animated.View>
   );
 }
@@ -70,5 +91,5 @@ const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   center: { width: 160, height: 160, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute', width: 130, height: 130, borderRadius: 65, borderWidth: 3 },
-  badge: { width: 108, height: 108, borderRadius: 54, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 108, height: 108, alignItems: 'center', justifyContent: 'center' },
 });

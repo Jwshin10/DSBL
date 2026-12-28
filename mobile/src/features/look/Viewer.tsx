@@ -23,7 +23,7 @@ export function Viewer({ memory: initial, onClose }: { memory: OpenMemory; onClo
       </MemoryPage>
       <View style={{ position: 'absolute', top: insets.top + space.s, right: space.m }}>
         <RoundButton
-          icon="xmark" size={44} tint="#fff" background={darkTheme.raised}
+          icon="close" size={44} theme={darkTheme} background={darkTheme.raised}
           label={strings.common.close} onPress={onClose}
         />
       </View>

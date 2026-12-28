@@ -14,8 +14,8 @@ import { CLOUD, cloudImage, CLOUDS, driftOf, edgeImage, type Cloud } from './clo
 const FRAME = 1000 / 30;
 
 const LOOK = {
-  dark: { light: '190,182,202', shade: '88,80,102', edge: '122,113,136', cloud: 0.72, mist: 0.92 },
-  light: { light: '255,255,255', shade: '176,172,198', edge: '226,223,236', cloud: 0.95, mist: 0.97 },
+  dark: { light: '214,196,180', shade: '104,84,76', edge: '138,116,104', cloud: 0.72, mist: 0.92 },
+  light: { light: '255,252,244', shade: '206,182,166', edge: '242,230,214', cloud: 0.95, mist: 0.97 },
 };
 
 /**

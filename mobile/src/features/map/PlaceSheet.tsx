@@ -1,11 +1,11 @@
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, TextInput } from 'react-native';
+import { Alert } from 'react-native';
 
 import { friends, gate, placesChanged } from '@/services/app';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, inputStyle, Sheet, T, useTheme } from '@/ui';
+import { Button, Input, Sheet, T } from '@/ui';
 import { formatDistance } from '@/ui/format';
 
 /** What can be known and done about a place without opening it. */
@@ -42,7 +42,6 @@ export function PlaceSheet({ place, onClose }: { place: PlaceView | null; onClos
 function Content({
   place, onClose, onGo,
 }: { place: PlaceView; onClose: () => void; onGo: (to: Href) => void }) {
-  const theme = useTheme();
   const [name, setName] = useState<string | null>(null);
   const title = place.name ?? strings.common.unnamedPlace;
   const fixable = gate.correctable().some((m) => m.placeID === place.id);
@@ -80,9 +79,8 @@ function Content({
     return (
       <>
         <T variant="heading">{strings.place.rename}</T>
-        <TextInput
+        <Input
           autoFocus
-          style={inputStyle(theme)}
           value={name}
           onChangeText={setName}
           maxLength={80}
@@ -131,7 +129,7 @@ function Content({
           <Button icon="pencil" label={strings.place.rename} onPress={() => setName(place.name ?? '')} />
           {fixable && (
             <Button
-              icon="mappin.and.ellipse"
+              icon="place"
               label={strings.place.wrongLocation}
               onPress={() => onGo('/correct')}
             />

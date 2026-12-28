@@ -1,8 +1,8 @@
 import { Camera } from 'expo-camera';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Pressable, Switch, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, View } from 'react-native';
 
 import { lookBackStart } from '@/core/scan';
 import { tuning } from '@/core/tuning';
@@ -17,7 +17,7 @@ import {
 import { location } from '@/services/native/location';
 import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
-import { Button, Card, Icon, Screen, Sheet, space, T, useTheme } from '@/ui';
+import { Button, Icon, Screen, Section, Sheet, space, T, Toggle, useTheme } from '@/ui';
 import { formatBytes, formatDate, formatDistance } from '@/ui/format';
 
 import { AppearanceChoice } from './AppearanceChoice';
@@ -125,7 +125,7 @@ export function SettingsScreen() {
             <Button kind="plain" label={s.remove} onPress={() => ignored.remove(area.id)} />
           </View>
         ))}
-        <Button icon="location.fill" label={s.addHere} onPress={() => void addHere()} />
+        <Button icon="here" label={s.addHere} onPress={() => void addHere()} />
         {noFix && <T dim variant="small">{s.addHereFailed}</T>}
       </Section>
 
@@ -225,15 +225,6 @@ function Permissions() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: space.s }}>
-      <T variant="heading">{title}</T>
-      <Card>{children}</Card>
-    </View>
-  );
-}
-
 function Row({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
   const theme = useTheme();
   return (
@@ -242,39 +233,11 @@ function Row({ label, value, onPress }: { label: string; value?: string; onPress
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={value ? `${label}, ${value}` : label}
       onPress={onPress}
-      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s, minHeight: 32 }}
+      style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s, minHeight: onPress ? 44 : 32 }}
     >
       <T style={{ flexGrow: 1 }}>{label}</T>
       {value && <T dim>{value}</T>}
-      {onPress && <Icon name="chevron.right" size={14} color={theme.secondary} />}
+      {onPress && <Icon name="right" size={16} color={theme.secondary} />}
     </Pressable>
-  );
-}
-
-function Toggle({
-  label, body, value, disabled, onChange,
-}: {
-  label: string;
-  body?: string;
-  value: boolean;
-  disabled?: boolean;
-  onChange: (value: boolean) => void;
-}) {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.m }}>
-      <View style={{ flex: 1 }}>
-        <T>{label}</T>
-        {body && <T dim variant="small">{body}</T>}
-      </View>
-      <Switch
-        value={value}
-        disabled={disabled}
-        onValueChange={onChange}
-        trackColor={{ true: theme.sea }}
-        accessibilityLabel={label}
-        accessibilityHint={body}
-      />
-    </View>
   );
 }
