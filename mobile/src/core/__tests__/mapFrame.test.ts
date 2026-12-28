@@ -1,7 +1,8 @@
 import { offset } from '../geo';
 import {
-  fitOf, followed, glowScale, iconScale, measuredFrame, nearestOnScreen, onScreen, pointsPerMetre, project, type MapFrame,
+  fitOf, followed, glowScale, iconScale, measuredFrame, nearestOnScreen, onScreen, openScale, pointsPerMetre, project, type MapFrame,
 } from '../mapFrame';
+import { tuning } from '../tuning';
 
 const home = { latitude: 40.8, longitude: -73.97 };
 const frame: MapFrame = { ...project(home), scale: 6e7, left: 200, top: 380 };
@@ -77,4 +78,27 @@ test('the glow around open pins draws in while zooming out', () => {
   // Still a rim around the largest pin (48 of 84 points), but not much more.
   expect(before * 84).toBeGreaterThan(50);
   expect(before * 84).toBeLessThan(56);
+});
+
+test('an open pin with its glow keeps the same share of the inner ring while the ring shows', () => {
+  const share = (perMetre: number) => {
+    const scale = openScale(perMetre, 0.28);
+    return (84 * scale * glowScale(scale)) / (2 * tuning.unlockRadius * perMetre);
+  };
+  for (const perMetre of [8.7, 6, 4, 2.5, 1.7]) expect(share(perMetre)).toBeCloseTo(0.483, 2);
+  // The ring is hidden below a radius of 15 points.
+  expect(share(1.5)).toBeLessThan(0.55);
+  // Closer up it takes less.
+  expect(share(12)).toBeLessThan(0.48);
+});
+
+test('open pins never grow when zooming out, and never outgrow locked ones', () => {
+  let before = 1;
+  for (let perMetre = 20; perMetre > 0.0005; perMetre /= 1.2) {
+    const now = openScale(perMetre, 0.28);
+    expect(now).toBeLessThanOrEqual(before + 1e-9);
+    expect(now).toBeLessThanOrEqual(iconScale(perMetre, 0.28));
+    expect(now).toBeGreaterThanOrEqual(0.28);
+    before = now;
+  }
 });

@@ -44,12 +44,14 @@ export function MapIcons({ state, children }: { state: LiveMapState; children: R
 
 /** Keeps its middle on a place on the map. */
 export function At({
-  coordinate, size, least = 1, label, onPress, children,
+  coordinate, size, least = 1, scaling = iconScale, label, onPress, children,
 }: {
   coordinate: Coordinate;
   size: number;
   /** Smallest share of its size it shrinks to when the map is zoomed out. Without it, it never shrinks. */
   least?: number;
+  /** A worklet that says how large it is drawn at a zoom, never below `least`. */
+  scaling?: (perMetre: number, least: number) => number;
   /** For VoiceOver. Without it, VoiceOver skips the icon. */
   label?: string;
   /** For VoiceOver. Taps go to the map. */
@@ -65,7 +67,7 @@ export function At({
     if (!p || Math.abs(p.x) > OUTSIDE || Math.abs(p.y) > OUTSIDE) {
       return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     }
-    const scale = iconScale(pointsPerMetre(now, latitude), least);
+    const scale = scaling(pointsPerMetre(now, latitude), least);
     return {
       opacity: 1,
       transform: [{ translateX: p.x - size / 2 }, { translateY: p.y - size / 2 }, { scale }],

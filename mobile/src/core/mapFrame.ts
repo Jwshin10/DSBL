@@ -1,3 +1,4 @@
+import { tuning } from './tuning';
 import type { Coordinate } from './types';
 
 /** Around the equator, as the map draws it (metres). */
@@ -67,6 +68,26 @@ const GLOW_LEFT = 0.64;
 export function glowScale(scale: number): number {
   'worklet';
   return GLOW_LEFT + (1 - GLOW_LEFT) * Math.max(0, (scale - 0.3) / 0.7);
+}
+
+/** Radius of the inner ring when open pins have their full size (points). Their glow is then just under half as wide as the ring. */
+const RING_AT_FULL = 87;
+/** Smallest an open pin is drawn while the ring can be seen. About the size of a locked one on a map of a whole city. */
+const OPEN_LEAST = 0.3;
+
+/**
+ * How large open pins are drawn, up to 1. With its glow, one always takes the same share of the
+ * inner ring, so it never hides the ring. Once the ring is too small to be drawn, open pins stay
+ * small dots, never larger than locked ones.
+ */
+export function openScale(perMetre: number, least: number): number {
+  'worklet';
+  const share = Math.min(1, (perMetre * tuning.unlockRadius) / RING_AT_FULL);
+  // The scale whose glow is `share` as wide as at full size: solves scale * glowScale(scale) = share.
+  const a = (1 - GLOW_LEFT) / 0.7;
+  const b = GLOW_LEFT - 0.3 * a;
+  const fitted = (Math.sqrt(b * b + 4 * a * share) - b) / (2 * a);
+  return Math.min(iconScale(perMetre, least), Math.max(OPEN_LEAST, fitted));
 }
 
 /** From where the map says two coordinates are: `at`, and another `degrees` east of it. */
