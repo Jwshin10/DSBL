@@ -7,13 +7,11 @@ import { tuning } from '@/core/tuning';
 import { useGate } from '@/features/hooks';
 import { useTheme } from '@/ui';
 
-import { appearsAt, DASH, roomFor } from './dashes';
+import { appearsAt, DASH, ringScale, roomFor, SMALLEST } from './dashes';
 import { At, useMapState } from './MapIcons';
 
 /** Room the rings reserve. They may be larger. */
 const BOX = 300;
-/** Rings smaller than this would touch the user's own dot. */
-const SMALLEST = 15;
 
 /**
  * Dashed rings around the user: memories open within the inner one and can be seen within the
@@ -26,7 +24,7 @@ export function Reach() {
   const latitude = Math.round((fix?.latitude ?? 0) * 1000) / 1000;
   const scale = useDerivedValue(() => {
     const now = frame.get();
-    return now ? pointsPerMetre(now, latitude) : 0;
+    return now ? ringScale(pointsPerMetre(now, latitude)) : 0;
   });
   const color = useTheme().dark ? '255,214,92' : '176,98,20';
   if (!fix || status === 'approximate' || !(fix.accuracy <= tuning.usableAccuracy)) return null;

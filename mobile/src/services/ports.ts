@@ -45,7 +45,7 @@ export interface PhotoLibrary {
 export type MediaSource = {
   kind: 'photo' | 'video';
   uri: string;
-  /** The app made this file, so it can be removed once copied. */
+  /** The app made this file, so it can be removed once the memory is saved. */
   temporary?: boolean;
 };
 
@@ -54,6 +54,8 @@ export type StoredMedia = { mediaFilename: string; thumbnailFilename: string | n
 export interface MediaFiles {
   /** Copies media into the app. Leaves nothing behind if it fails. */
   store(source: MediaSource): Promise<StoredMedia>;
+  /** Removes a temporary file that is no longer needed. */
+  discard(source: MediaSource): void;
   /** Moves in a file that was made by `store` before, unchanged. Returns its new name. */
   adopt(uri: string): Promise<string>;
   uri(filename: string): string;

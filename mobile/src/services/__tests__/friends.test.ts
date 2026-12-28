@@ -102,7 +102,7 @@ function setup(server = newServer()) {
     f.clock.at += 1000;
     gate.onFix({ ...at, accuracy, timestamp: f.clock.at });
   };
-  return { ...f, server, friends, gate, save, goTo };
+  return { ...f, server, backend, friends, gate, save, goTo };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -332,13 +332,26 @@ describe('backup', () => {
     expect(server.shared.size).toBe(1);
   });
 
+  test('nothing of a video that is too large is sent', async () => {
+    const { db, friends, save, server } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    db.run("UPDATE memory SET kind = 'video' WHERE id = ?", [memoryID]);
+    server.tooLarge = true;
+    friends.share(memoryID, ['ben']);
+    await friends.sync();
+    expect(server.uploads).toBe(1);
+    expect(friends.getSnapshot().tooLarge).toBe(1);
+  });
+
   test('erasing everything waits for an upload, so nothing is left on the server', async () => {
     const { friends, save, server } = setup();
     await friends.refresh();
     await save();
     await save();
     let finish = () => {};
-    server.gate = () => new Promise<void>((resolve) => (finish = resolve));
+    const held = new Promise<void>((resolve) => (finish = resolve));
+    server.gate = () => held;
     friends.setBackup(true);
     const sending = friends.sync();
     await settle();
@@ -359,11 +372,26 @@ describe('backup', () => {
     server.online = false;
     friends.setBackup(true);
     await expect(friends.sync()).rejects.toThrow('offline');
-    expect(uri).toHaveBeenCalledTimes(1);
+    // Both files of the first.
+    expect(uri).toHaveBeenCalledTimes(2);
   });
 });
 
 describe('friends’ places', () => {
+  test('are asked for along with the overview, once there is a username', async () => {
+    const { backend, friends, gate, server } = setup();
+    await friends.refresh();
+    server.pins = [PIN];
+    let answer = () => {};
+    const { overview } = backend;
+    backend.overview = () => new Promise<void>((resolve) => (answer = resolve)).then(overview);
+    const refreshing = friends.refresh();
+    await settle();
+    expect(gate.getSnapshot().places).toHaveLength(1);
+    answer();
+    await refreshing;
+  });
+
   test('stay locked, showing only who and how many, until the user is there', async () => {
     const { friends, gate, goTo, server } = setup();
     server.pins = [PIN];

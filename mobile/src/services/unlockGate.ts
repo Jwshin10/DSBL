@@ -101,11 +101,11 @@ export function createUnlockGate(deps: {
   /** Places come back to and not left since. Stepping in and out isn't another return. */
   const welcomed = new Set<string>();
   // Fixes arrive every second, but what is stored rarely changes.
-  const ownPlaces = remember(db, () => places.allPlaces(db));
-  const sharedPlaces = remember(db, () => friendPlaces(db));
-  const summaries = remember(db, () => places.placeSummaries(db));
+  const ownPlaces = remember(db, ['place'], () => places.allPlaces(db));
+  const sharedPlaces = remember(db, ['friendPlace'], () => friendPlaces(db));
+  const summaries = remember(db, ['place', 'memory'], () => places.placeSummaries(db));
   /** What was handed out at open places. */
-  const content = remember(db, () => new Map<string, OpenMemory[]>());
+  const content = remember(db, ['place', 'memory'], () => new Map<string, OpenMemory[]>());
   let lock: LockState = startTrying(clock.now());
   let fix: Fix | null = null;
   let precise = true;

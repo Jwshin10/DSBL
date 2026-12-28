@@ -1,7 +1,7 @@
 import { plausibleDate } from '@/core/dates';
 import { assetCoordinate } from '@/core/moments';
 import type { Coordinate, FoundAsset, LocationSource, MemoryKind } from '@/core/types';
-import { clock, photos, save, settings, suggestions } from '@/services/app';
+import { clock, geocoder, photos, save, settings, suggestions } from '@/services/app';
 import { orCancelled } from '@/services/ports';
 
 /** Something the user chose to keep, before it has everything a memory needs. */
@@ -51,6 +51,8 @@ export const needsDate = (draft: Draft) => !plausibleDate(draft.capturedAt, cloc
 /** Saves one draft that has a place and a date. */
 export async function saveDraft(draft: Draft, signal: AbortSignal) {
   if (!draft.at || draft.capturedAt === null) throw new Error('Draft is incomplete');
+  // Saving needs the name of the place. Asked for now, it's there once the media is ready.
+  void geocoder.describe(draft.at);
   let { heading } = draft;
   let uri = draft.fileUri;
   if (draft.kind !== 'note' && !uri) {

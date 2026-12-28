@@ -5,8 +5,16 @@ import { tuning } from '@/core/tuning';
 const IMPERIAL = /-(US|LR|MM)\b/i;
 
 let imperialHere: boolean | null = null;
-// Looking it up is slow, and it can only change in the phone's settings, so while the app is away.
-AppState.addEventListener('change', () => (imperialHere = null));
+let numbers: Intl.NumberFormat | null = null;
+const dates = new Map<string, Intl.DateTimeFormat>();
+// Making these is slow, and they can only change in the phone's settings, so while the app is away.
+AppState.addEventListener('change', () => {
+  imperialHere = null;
+  numbers = null;
+  dates.clear();
+});
+
+const formatNumber = (n: number) => (numbers ??= new Intl.NumberFormat()).format(n);
 
 const usesImperial = () => (imperialHere ??= IMPERIAL.test(Intl.DateTimeFormat().resolvedOptions().locale));
 
@@ -15,11 +23,11 @@ export function formatDistance(metres: number, imperial = usesImperial()): strin
     const feet = metres * 3.28084;
     if (feet < 1000) return `${feet < 100 ? Math.round(feet) : roundTo(feet, 10)} ft`;
     const miles = metres / 1609.344;
-    return `${miles < 10 ? miles.toFixed(1) : Math.round(miles).toLocaleString()} mi`;
+    return `${miles < 10 ? miles.toFixed(1) : formatNumber(Math.round(miles))} mi`;
   }
   if (metres < 1000) return `${metres < 100 ? Math.round(metres) : roundTo(metres, 10)} m`;
   const km = metres / 1000;
-  return `${km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString()} km`;
+  return `${km < 10 ? km.toFixed(1) : formatNumber(Math.round(km))} km`;
 }
 
 /** How much closer the user must get to open a place this far away. */
@@ -52,11 +60,22 @@ export function formatTime(ms: number): string {
 
 function format(ms: number, options: Intl.DateTimeFormatOptions, timeZone?: string): string {
   try {
-    return new Intl.DateTimeFormat(undefined, { ...options, timeZone }).format(ms);
+    return formatter(ms, options, timeZone).format(ms);
   } catch {
     // An unknown time zone name.
-    return new Intl.DateTimeFormat(undefined, options).format(ms);
+    return formatter(ms, options).format(ms);
   }
+}
+
+function formatter(ms: number, options: Intl.DateTimeFormatOptions, timeZone?: string): Intl.DateTimeFormat {
+  // Without a time zone it's the phone's, which can change by itself while travelling.
+  const key = JSON.stringify([options, timeZone ?? [new Date().getTimezoneOffset(), new Date(ms).getTimezoneOffset()]]);
+  let known = dates.get(key);
+  if (!known) {
+    known = new Intl.DateTimeFormat(undefined, { ...options, timeZone });
+    dates.set(key, known);
+  }
+  return known;
 }
 
 export function formatDuration(ms: number): string {

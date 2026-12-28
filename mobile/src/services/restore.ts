@@ -6,6 +6,7 @@ import { allPlaces, getPlace, insertPlace } from '@/db/places';
 import type { Db } from '@/db/types';
 
 import type { BackedUpMemory } from './friends';
+import { inParallel } from './parallel';
 import type { MediaFiles } from './ports';
 
 /** Puts one memory from the backup on this phone. A failure leaves nothing behind. */
@@ -30,8 +31,8 @@ export async function restoreMemory(
     return name;
   };
   try {
-    const mediaFilename = await fetch(memory.media_path);
-    const thumbnailFilename = await fetch(memory.thumbnail_path);
+    const [mediaFilename = null, thumbnailFilename = null] =
+      await inParallel([memory.media_path, memory.thumbnail_path], 2, fetch);
     if (deps.stopped()) return media.remove(files);
     db.transaction(() => {
       const at = { latitude: memory.latitude, longitude: memory.longitude };

@@ -6,6 +6,8 @@ import type { Coordinate } from '@/core/types';
 import type { AreaDescription, Geocoder } from '../ports';
 
 const cache = new Map<string, AreaDescription>();
+/** Being looked up right now, so asking again meanwhile gets the same answer. */
+const asked = new Map<string, Promise<AreaDescription | null>>();
 /** About 10 m: close enough to share a name, and Apple limits how often we may ask. */
 const keyFor = (at: Coordinate) => `${at.latitude.toFixed(4)},${at.longitude.toFixed(4)}`;
 
@@ -17,20 +19,26 @@ function nameOf(address: Location.LocationGeocodedAddress): string | null {
   return district ?? city ?? region ?? country ?? null;
 }
 
+async function lookUp(at: Coordinate): Promise<AreaDescription | null> {
+  try {
+    const [address] = await Location.reverseGeocodeAsync(at);
+    return address ? { name: nameOf(address), timeZoneID: address.timezone } : null;
+  } catch {
+    return null;
+  }
+}
+
 export const appleGeocoder: Geocoder = {
   async describe(at) {
     const key = keyFor(at);
-    const known = cache.get(key);
+    const known = cache.get(key) ?? asked.get(key);
     if (known) return known;
-    try {
-      const [address] = await Location.reverseGeocodeAsync(at);
-      if (!address) return null;
-      const area = { name: nameOf(address), timeZoneID: address.timezone };
-      cache.set(key, area);
-      return area;
-    } catch {
-      return null;
-    }
+    const answer = lookUp(at);
+    asked.set(key, answer);
+    const area = await answer;
+    asked.delete(key);
+    if (area) cache.set(key, area);
+    return area;
   },
 
   async search(text) {
