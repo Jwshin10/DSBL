@@ -38,7 +38,7 @@ function stopwatch(job) {
   return PHASES.filter(([k]) => times[k] >= 500).map(([k, word]) => `${word} ${span(times[k])}`).join(', ')
 }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
-const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Review', coding: 'Coding', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
+const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Review', coding: 'Coding', design: 'Design', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
 const STATUS = { idle: 'Free', thinking: 'Thinking', working: 'Working', scouting: 'Planning' }
 const JOB = { queued: 'Waiting to start', working: 'Being built', checking: 'Being checked', shipping: 'Going to GitHub', ready: 'Ready for you', held: 'Needs your yes', merged: 'Merged', filed: 'Read', stopped: 'Stopped', failed: 'Put aside', binned: 'Turned down' }
 const LANE = { fix: 'quick fix', feature: 'feature', big: 'big feature' }

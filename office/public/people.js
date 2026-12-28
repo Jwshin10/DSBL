@@ -14,6 +14,7 @@ const LOOKS = {
   ravi: { skin: 2, hair: 0, style: 'curly', shirt: 1 },
   elle: { skin: 0, hair: 4, style: 'long', shirt: 4 },
   bruno: { skin: 3, hair: 1, style: 'beard', shirt: 3 },
+  iris: { skin: 5, hair: 3, style: 'bob', shirt: 4, glasses: true },
   noor: { skin: 2, hair: 6, style: 'scarf', shirt: 7 },
   felix: { skin: 1, hair: 2, style: 'short', shirt: 6, glasses: true },
   coco: { skin: 4, hair: 1, style: 'curly', shirt: 5 },

@@ -84,7 +84,7 @@ The office notebook:
 ${list(lessons, 'empty')}
 
 Use message_colleague only when it saves work. Use add_lesson when something cost you time that would cost the next person time too. Most jobs teach nothing new, and that is fine.`
-  if (job.dept !== 'coding') {
+  if (!DEPARTMENTS[job.dept]?.builds) {
     return `${top}
 
 Do not change files. Your final message is the report the owner reads: start with the answer, then the reasons, with links or file names for each claim. Use Markdown and keep it under 600 words.`

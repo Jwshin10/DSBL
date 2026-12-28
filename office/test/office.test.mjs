@@ -345,3 +345,13 @@ test('a specialist hired for one task goes home when it is done', async () => {
   await until(() => job.status === 'ready' && !office.state.staff.some((s) => s.hired), 'gone home')
   assert.notEqual(job.by, 'Ravi')
 })
+
+test('work on the look goes to Design, and the two building departments help each other out', async () => {
+  const { office } = setup({ build: () => new Promise(() => {}) })
+  const look = ask(office, { dept: 'design', area: 'map' })
+  const code = ask(office, { area: 'friends' })
+  const more = ask(office, { dept: 'design', area: 'profile' })
+  assert.equal(look.staffId, 'iris')
+  assert.equal(office.person(code.staffId).dept, 'coding')
+  assert.equal(office.person(more.staffId).dept, 'coding')
+})

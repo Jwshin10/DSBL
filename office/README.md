@@ -26,6 +26,19 @@ The **Build / Polish** switch changes what the office picks for itself. On Build
 
 The office rests when five finished pieces are waiting for you, when the daily budget is used up, or when a plan limit passes the stop line.
 
+## The rooms
+
+| Room | What you see there |
+| --- | --- |
+| Lobby | Mina's desk, new employees arriving, and one parcel for each finished piece waiting for you |
+| Coding Department | Builders at work, and reviewers checking it |
+| Design | Work on how the app looks and moves |
+| Marketing & Research | Reports, words and launch plans, and Theo's own desk |
+| Conference Room | Planning and talks with you, big ideas on the screen, and the shared notebook |
+| Break Room | Whoever is free |
+
+Coding and Design help each other when their own people are busy.
+
 ## Talking to people
 
 Choose anyone in **Talk to**. Mina is the manager: tell her what you need and she gives it to the right person. Everyone else answers for themselves. Someone who is working hears you at their next step and can change course.

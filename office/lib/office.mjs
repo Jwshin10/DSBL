@@ -44,6 +44,8 @@ export function dayKey(ms) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+const builds = (dept) => Boolean(DEPARTMENTS[dept]?.builds)
+
 const clip = (text, max) => {
   const t = String(text ?? '').trim()
   return t.length > max ? `${t.slice(0, max - 1)}…` : t
@@ -141,7 +143,7 @@ export class Office {
   /** Installs packages on the desks one after another, so the first jobs don't wait for it. */
   async warmDesks() {
     if (!this.state.settings.autopilot) return
-    for (const person of this.builders().slice(0, this.state.settings.maxJobs)) {
+    for (const person of this.builders().filter((s) => !s.hired)) {
       if (person.status !== 'idle' || this.warmed?.has(person.id)) continue
       ;(this.warmed ??= new Set()).add(person.id)
       this.set(person, { status: 'thinking', task: 'Getting the desk ready' })
@@ -384,7 +386,7 @@ export class Office {
     const id = this.id('e')
     const person = { id, name: this.freeName(id), role: clip(role, 40), dept, trait: clip(focus, 400), area, forTask, hired: true, status: 'idle', task: '', activity: '', since: this.now() }
     // Guest desks are reused, so their packages are usually there already.
-    if (dept === 'coding') person.desk = Array.from({ length: KEEP.hired }, (_, i) => `guest-${i + 1}`).find((d) => !hired.some((h) => h.desk === d))
+    if (builds(dept)) person.desk = Array.from({ length: KEEP.hired }, (_, i) => `guest-${i + 1}`).find((d) => !hired.some((h) => h.desk === d))
     this.state.staff.push(person)
     this.say('mina', `Welcome ${person.name}, our new ${person.role.toLowerCase()}!`)
     return person
@@ -473,6 +475,7 @@ export class Office {
               ...(mode === 'polish' && { improves: { type: 'text', max: 60, about: 'The existing feature this makes better or safer' } }),
               area: { type: 'choice', values: this.config.areas },
               size: { type: 'choice', values: LANES },
+              team: { type: 'choice', values: Object.keys(DEPARTMENTS).filter(builds), about: 'design when it is mostly about how something looks or moves, otherwise coding' },
               urgent: { type: 'choice', values: ['no', 'yes'], about: 'Yes only for a bug that stops the app from working' },
               specialist: { type: 'text', max: 200, optional: true, about: 'Leave out unless this needs a skill the builders lack. Then: the role, a colon, and what they should be good at' },
             },
@@ -495,19 +498,20 @@ export class Office {
     }
   }
 
-  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, specialist }) {
+  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, team, specialist }) {
     const isUrgent = urgent === 'yes'
+    const dept = builds(team) ? team : 'coding'
     if (mode === 'build' && size === 'fix' && !isUrgent) return { text: 'The office is on Build, so fixes wait. Pitch something new instead.' }
     if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is on Polish. Name the existing feature this improves.' }
     const brief = `Why: ${clip(why, 400)}${improves ? `\n\nImproves: ${clip(improves, 60)}` : ''}\n\nPlan: ${clip(plan, 1800)}`
     if (size === 'big') {
       if (this.openPitches().length >= this.state.settings.maxOpenPitches) return { text: 'Enough big ideas are waiting for the owner. Pitch a smaller one.' }
-      this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, specialist, status: 'open' })
+      this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, status: 'open' })
       this.trim('pitches', (p) => p.status !== 'open')
       this.say(person.id, `I have a big idea for you: ${clip(title, 90)}`, 'owner')
       return { taken: true, text: 'The owner will look at it.' }
     }
-    this.addJob({ title, brief, dept: 'coding', lane: size, area, mode, urgent: isUrgent, own: true, specialist })
+    this.addJob({ title, brief, dept, lane: size, area, mode, urgent: isUrgent, own: true, specialist })
     this.say(person.id, `Next up: ${clip(title, 90)}`)
     return { taken: true, text: 'It is in the queue.' }
   }
@@ -521,7 +525,7 @@ export class Office {
     const pitch = this.openPitches().find((p) => p.id === id)
     if (!pitch) throw new Error('That idea is no longer open.')
     pitch.status = 'approved'
-    this.addJob({ title: pitch.title, brief: pitch.brief, dept: 'coding', lane: 'big', area: pitch.area, mode: pitch.mode, specialist: pitch.specialist, approved: true, notes: note?.trim() ? [`From the owner: ${clip(note, 1000)}`] : [] })
+    this.addJob({ title: pitch.title, brief: pitch.brief, dept: pitch.dept ?? 'coding', lane: 'big', area: pitch.area, mode: pitch.mode, specialist: pitch.specialist, approved: true, notes: note?.trim() ? [`From the owner: ${clip(note, 1000)}`] : [] })
   }
 
   dismiss({ id, note }) {
@@ -541,7 +545,7 @@ export class Office {
   }
 
   builders() {
-    return this.state.staff.filter((s) => s.dept === 'coding' && !s.temp)
+    return this.state.staff.filter((s) => builds(s.dept) && !s.temp)
   }
 
   /** `own` marks work the office gave itself. It follows the switch; the owner's asks don't. */
@@ -576,7 +580,7 @@ export class Office {
         if (active.length >= settings.maxJobs) break
         if (job.own && ownBlock) continue
         // Two jobs in the same part of the app would trip over each other.
-        if (job.dept === 'coding' && job.area !== 'other' && active.some((j) => j.dept === 'coding' && j.area === job.area)) continue
+        if (builds(job.dept) && job.area !== 'other' && active.some((j) => builds(j.dept) && j.area === job.area)) continue
         const person = this.pick(job)
         if (person) this.work(job, person).catch((error) => this.park(job, error))
       }
@@ -612,10 +616,14 @@ export class Office {
         // No room for another employee: the builders do it themselves.
       }
     }
-    const free = this.state.staff.filter((s) => s.dept === job.dept && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
+    const near = (s) => s.dept === job.dept || (builds(job.dept) && builds(s.dept))
+    const free = this.state.staff.filter((s) => near(s) && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
     const before = free.find((s) => s.id === job.staffId) ?? free.find((s) => s.hired)
-    if (job.dept !== 'coding') return before ?? free[0] ?? this.bringIn({ dept: job.dept, role: 'Extra hands' })
-    return before ?? free.find((s) => this.memoryOf(s, job.area)) ?? free.find((s) => !this.state.memories[s.id]) ?? free[0]
+    if (!builds(job.dept)) return before ?? free[0] ?? this.bringIn({ dept: job.dept, role: 'Extra hands' })
+    // Designers and builders help each other out when their own people are busy.
+    const own = free.filter((s) => s.dept === job.dept)
+    const from = own.length ? own : free
+    return before ?? from.find((s) => this.memoryOf(s, job.area)) ?? from.find((s) => !this.state.memories[s.id]) ?? from[0]
   }
 
   /** Puts aside work that can't go on, and says why. The next job starts. */
@@ -643,10 +651,10 @@ export class Office {
     Object.assign(job, { status: 'working', problem: null, stopWanted: false, staffId: person.id, by: person.name, files: [] })
     this.phase(job, 'setup')
     try {
-      if (job.dept === 'coding') await this.build(job, person, known)
+      if (builds(job.dept)) await this.build(job, person, known)
       else await this.study(job, person)
     } finally {
-      if (job.dept === 'coding' && job.place) {
+      if (builds(job.dept) && job.place) {
         // Nothing half-done is lost: it stays on the job's branch.
         if (job.status !== 'ready') await this.workspace.finish(job, true).catch(() => {})
         await this.workspace.release(job).catch(() => {})

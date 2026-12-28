@@ -58,7 +58,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .recent p { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
 .recent span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent b { color: var(--yellow); }
-canvas#scene { display: block; flex: none; width: min(100%, calc((100dvh - 96px) * 1.7204)); aspect-ratio: 640 / 372; }
+canvas#scene { display: block; flex: none; width: min(100%, calc((100dvh - 96px) * 1.7778)); aspect-ratio: 640 / 360; }
 aside { background: var(--paper); display: flex; flex-direction: column; min-height: 0; border: 3px solid var(--blue); }
 nav { display: flex; background: var(--blue); }
 nav button { flex: 1 1 auto; background: none; border: 0; box-shadow: none; border-radius: 0; color: #dbe4ec; padding: 6px 4px; min-height: 40px; font-size: 14px; }
