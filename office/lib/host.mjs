@@ -1,25 +1,24 @@
 // Puts the office together: settings, saved history, desks, Claude and the opening check.
 
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRunner, readAccount, readPlan } from './agents.mjs'
 import { checkOffice } from './health.mjs'
+import { officeHome, readConfig } from './home.mjs'
 import { Office } from './office.mjs'
-import { createWorkspace, slug, touched } from './workspace.mjs'
+import { createWorkspace, touched } from './workspace.mjs'
 
 const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const MINUTE = 60_000
 
 export async function openOffice({ onState }) {
-  const config = JSON.parse(await readFile(path.join(here, 'office.config.json'), 'utf8'))
+  const config = await readConfig()
   const brief = await readFile(path.join(here, 'brief.md'), 'utf8')
   // The installed app remembers which project it was set up from.
   const { repo } = await readFile(path.join(here, 'place.json'), 'utf8').then(JSON.parse, () => config)
   const root = path.resolve(here, repo)
-  // In the user's home folder, away from OneDrive, which would try to sync every package.
-  const home = path.resolve(process.env.OFFICE_HOME ?? path.join(homedir(), '.agent-office', slug(config.project)))
+  const home = await officeHome(config)
   const saveFile = path.join(home, 'office.json')
   await mkdir(path.join(home, 'no-keys'), { recursive: true })
 
