@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { StyleSheet } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -13,7 +14,7 @@ const SIZE = 170;
 const SPARK = 44;
 
 /** Soft lights over the areas where places out of sight are, brighter where there are more memories. */
-export function AreaGlows({
+export const AreaGlows = memo(function AreaGlows({
   glows, onPress,
 }: { glows: readonly AreaGlow[]; onPress: (placeIDs: string[]) => void }) {
   const { dark } = useTheme();
@@ -40,7 +41,7 @@ export function AreaGlows({
       </At>
     );
   });
-}
+});
 
 const styles = StyleSheet.create({
   light: { width: SIZE, height: SIZE },

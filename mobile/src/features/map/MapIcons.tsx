@@ -65,7 +65,8 @@ export function At({
     const now = frame.get();
     const p = now && onScreen(now, { x, y });
     if (!p || Math.abs(p.x) > OUTSIDE || Math.abs(p.y) > OUTSIDE) {
-      return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
+      // Leaves the rest as it was: a style with a transform is sent to the screen on every frame.
+      return { opacity: 0 };
     }
     const scale = scaling(pointsPerMetre(now, latitude), least);
     return {

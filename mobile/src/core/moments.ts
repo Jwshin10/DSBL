@@ -9,7 +9,6 @@ export type Moment = {
   /** Where the moment's first located photo was taken. */
   coordinate: Coordinate | null;
   startsAt: number | null;
-  endsAt: number | null;
   /** Assets that need "Where was this?" before they can be saved. */
   missingLocation: string[];
 };
@@ -60,12 +59,11 @@ function toMoment(assets: FoundAsset[], coordinate: Coordinate | null): Moment {
     assets,
     coordinate,
     startsAt: assets[0]!.capturedAt,
-    endsAt: assets[assets.length - 1]!.capturedAt,
     missingLocation: assets.filter((a) => !assetCoordinate(a)).map((a) => a.assetID),
   };
 }
 
-export type LocationHint = { coordinate: Coordinate; capturedAt: number; differenceMs: number };
+export type LocationHint = { coordinate: Coordinate; differenceMs: number };
 
 /**
  * The located photo taken closest in time, within two hours. Only ever a suggestion: the user
@@ -83,7 +81,7 @@ export function locationHint(
     const differenceMs = other.capturedAt - capturedAt;
     if (Math.abs(differenceMs) > tuning.momentGap) continue;
     if (!best || Math.abs(differenceMs) < Math.abs(best.differenceMs)) {
-      best = { coordinate, capturedAt: other.capturedAt, differenceMs };
+      best = { coordinate, differenceMs };
     }
   }
   return best;

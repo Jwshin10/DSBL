@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
@@ -17,7 +17,7 @@ import { strings } from '@/strings';
 import { Button, Input, Message, Screen, space, T } from '@/ui';
 import { formatDateTime } from '@/ui/format';
 
-import { Tile } from './MomentCard';
+import { Tile, toggled } from './MomentCard';
 
 /** The system picker, which needs no permission. Works even when access to Photos is denied. */
 export function AddFromPhotosScreen() {
@@ -30,6 +30,15 @@ export function AddFromPhotosScreen() {
   const [saving, setSaving] = useState<Draft[] | null>(null);
   const [dating, setDating] = useState(false);
   const opened = useRef(false);
+  const tiles = useMemo(
+    () => (drafts ?? []).map((d) => ({
+      asset: { assetID: d.key, kind: d.kind === 'video' ? 'video' as const : 'photo' as const, durationMs: d.durationMs },
+      uri: previewUri(d) ?? undefined,
+      missing: d.at === null,
+    })),
+    [drafts],
+  );
+  const toggle = useCallback((key: string) => setChosen((keys) => toggled(keys, key)), []);
 
   const pick = useCallback(async () => {
     setFailed(false);
@@ -120,19 +129,15 @@ export function AddFromPhotosScreen() {
     >
       <T dim>{first === null ? strings.suggestions.unknownDate : formatDateTime(first)}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {drafts.map((d, i) => (
+        {tiles.map(({ asset, uri, missing }, i) => (
           <Tile
-            key={d.key}
-            asset={{ assetID: d.key, kind: d.kind === 'video' ? 'video' : 'photo', durationMs: d.durationMs }}
-            uri={previewUri(d) ?? undefined}
-            selected={chosen.has(d.key)}
-            missing={d.at === null}
-            label={strings.suggestions.item(d.kind === 'video' ? 'video' : 'photo', i + 1, drafts.length, d.at === null)}
-            onPress={() => {
-              const next = new Set(chosen);
-              if (!next.delete(d.key)) next.add(d.key);
-              setChosen(next);
-            }}
+            key={asset.assetID}
+            asset={asset}
+            uri={uri}
+            selected={chosen.has(asset.assetID)}
+            missing={missing}
+            label={strings.suggestions.item(asset.kind, i + 1, tiles.length, missing)}
+            onPress={toggle}
           />
         ))}
       </View>

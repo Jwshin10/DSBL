@@ -4,8 +4,6 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** Every word the app shows. Nothing here may describe what is inside a locked place. */
 export const strings = {
-  appName: 'Linger',
-
   common: {
     cancel: 'Cancel',
     close: 'Close',
@@ -13,7 +11,6 @@ export const strings = {
     tryAgain: 'Try again',
     next: 'Next',
     save: 'Save',
-    delete: 'Delete',
     undo: 'Undo',
     openSettings: 'Open iPhone Settings',
     unnamedPlace: 'Unnamed place',
@@ -239,7 +236,6 @@ export const strings = {
   look: {
     compassWait: 'Finding your direction…',
     compassPoor: 'The compass isn’t sure yet, so memories are just in front of you. Move your phone in a figure of eight, away from metal.',
-    title: 'Look around',
     nextSet: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
     showNext: 'Show the next ones',
     gallery: 'Show as gallery',

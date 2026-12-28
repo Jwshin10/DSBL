@@ -206,3 +206,19 @@ describe('correcting a location', () => {
     expect(gate.getSnapshot().places).toMatchObject([{ id: a.placeID, memoryCount: 2 }]);
   });
 });
+
+test('a new fix reads nothing from the database unless something was written', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  const { placeID } = await save();
+  gate.reload();
+  fixAt(5);
+  fixAt(4);
+  const read = jest.spyOn(f.db, 'all');
+  gate.memories(placeID);
+  read.mockClear();
+  fixAt(3);
+  expect(gate.memories(placeID)[0]!.note).toBe('secret');
+  expect(read).not.toHaveBeenCalled();
+  f.db.run('UPDATE memory SET note = ?', ['changed']);
+  expect(gate.memories(placeID)[0]!.note).toBe('changed');
+});

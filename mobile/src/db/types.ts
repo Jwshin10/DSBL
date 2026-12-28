@@ -11,4 +11,6 @@ export interface Db {
   first<T>(sql: string, params?: SqlValue[]): T | null;
   /** Runs `work` in a transaction, undoing everything if it throws. */
   transaction<T>(work: () => T): T;
+  /** Grows with every write, so what was read before it can be reused until then. */
+  writes(): number;
 }

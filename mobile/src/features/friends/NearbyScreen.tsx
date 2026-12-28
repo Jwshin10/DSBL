@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import type { Person } from '@/core/friends';
-import { useAppActive, useFriends } from '@/features/hooks';
-import { friends, refreshArrivals } from '@/services/app';
+import { useAppActive, useAskForLocation, useFriends } from '@/features/hooks';
+import { friends } from '@/services/app';
 import { location } from '@/services/native/location';
 import { strings } from '@/strings';
 import { Button, Card, Screen, space, T } from '@/ui';
@@ -24,10 +24,7 @@ export function NearbyScreen() {
   const [state, setState] = useState<'looking' | 'noLocation' | 'failed'>('looking');
   const { busy, message, run } = useTask();
 
-  useEffect(() => {
-    if (location.getSnapshot().permission !== 'undetermined') return;
-    void location.request().then(() => location.start()).then(refreshArrivals);
-  }, []);
+  useAskForLocation();
 
   useEffect(() => {
     if (!active || !signedIn) return;

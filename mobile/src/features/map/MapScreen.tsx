@@ -58,6 +58,19 @@ const inSight = (place: PlaceView) => place.open || place.near;
 const shownAt = (place: PlaceView, glowFar: boolean): Coordinate =>
   glowFar && !inSight(place) ? approximate(place.coordinate) : place.coordinate;
 
+/** The same list for as long as only distances change, which they do with every fix. */
+function useSteady(next: PlaceView[]): PlaceView[] {
+  const [kept, setKept] = useState(next);
+  if (kept === next || (kept.length === next.length && kept.every((p, i) => sameGlow(p, next[i]!)))) return kept;
+  setKept(next);
+  return next;
+}
+
+/** All that glows and the list behind one show. */
+const sameGlow = (a: PlaceView, b: PlaceView) =>
+  a.id === b.id && a.name === b.name && a.memoryCount === b.memoryCount &&
+  a.coordinate.latitude === b.coordinate.latitude && a.coordinate.longitude === b.coordinate.longitude;
+
 export function MapScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -70,6 +83,7 @@ export function MapScreen() {
   const { configured, overview } = useFriends();
   const requests = overview?.incoming.length ?? 0;
   const { map, state, area, moveTo, events } = useLiveMap();
+  const mapPadding = useMemo(() => ({ top: insets.top + 60, left: 0, right: 0, bottom: 200 }), [insets.top]);
   const centred = useRef(false);
   const [moved] = useState(() => createSignal());
   const pins = useMemo(() => places.filter((p) => isShown(filter, p.friend !== null)), [filter, places]);
@@ -79,7 +93,7 @@ export function MapScreen() {
     const height = (p: PlaceView) => (p.open ? 2 : p.id === selected ? 1 : 0);
     return pins.filter((p) => !glowFar || inSight(p)).sort((a, b) => height(a) - height(b));
   }, [glowFar, pins, selected]);
-  const beyond = useMemo(() => (glowFar ? pins.filter((p) => !inSight(p)) : []), [glowFar, pins]);
+  const beyond = useSteady(useMemo(() => (glowFar ? pins.filter((p) => !inSight(p)) : []), [glowFar, pins]));
   const glows = useMemo(() => areaGlows(beyond, area), [area, beyond]);
   const hinted = useMemo(() => pins.map((p) => ({ ...p, coordinate: shownAt(p, glowFar) })), [glowFar, pins]);
   const [around, setAround] = useState<readonly string[]>([]);
@@ -176,7 +190,7 @@ export function MapScreen() {
         userInterfaceStyle={theme.dark ? 'dark' : 'light'}
         showsUserLocation={phoneMarker}
         showsCompass={false}
-        mapPadding={{ top: insets.top + 60, left: 0, right: 0, bottom: 200 }}
+        mapPadding={mapPadding}
         // The icons on top only follow a flat map with north up.
         pitchEnabled={false}
         rotateEnabled={false}

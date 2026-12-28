@@ -1,10 +1,10 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { createVideoPlayer, type VideoPlayer } from 'expo-video';
 
 import { tuning } from '@/core/tuning';
 
 import { StorageFullError, type MediaFiles, type StoredMedia } from '../ports';
+import { writeJpeg } from './pictures';
 import { makeID } from './system';
 
 /** Space kept free so the phone and the database keep working. */
@@ -20,19 +20,6 @@ function ensureFolder() {
 
 function ensureSpace(bytes: number) {
   if (Paths.availableDiskSpace < bytes + HEADROOM) throw new StorageFullError();
-}
-
-type ImageSource = Parameters<typeof ImageManipulator.manipulate>[0];
-
-/** Writes a JPEG no larger than `maxSide`, never enlarging. */
-async function writeJpeg(source: ImageSource, to: string, maxSide: number, quality: number) {
-  // Large photos are shrunk while decoding, so the full size never has to fit in memory.
-  const image = await ImageManipulator.manipulate(source, {
-    maxWidth: maxSide,
-    maxHeight: maxSide,
-  }).renderAsync();
-  const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: quality });
-  await new File(result.uri).move(fileNamed(to));
 }
 
 function whenReady(player: VideoPlayer): Promise<void> {
@@ -52,7 +39,7 @@ function whenReady(player: VideoPlayer): Promise<void> {
   });
 }
 
-/** The first picture of a video file. */
+/** The first picture of a video file. Release it after use. */
 export async function videoFrame(uri: string, maxSide: number) {
   const player = createVideoPlayer(uri);
   try {
@@ -68,7 +55,11 @@ export async function videoFrame(uri: string, maxSide: number) {
 async function writeVideoThumbnail(video: string, to: string): Promise<boolean> {
   try {
     const frame = await videoFrame(fileNamed(video).uri, tuning.thumbnailMaxSide);
-    await writeJpeg(frame, to, tuning.thumbnailMaxSide, 0.8);
+    try {
+      await writeJpeg(frame, fileNamed(to), tuning.thumbnailMaxSide, 0.8);
+    } finally {
+      frame.release();
+    }
     return true;
   } catch {
     // A video without a thumbnail is still a memory.
@@ -94,9 +85,9 @@ export const mediaFiles: MediaFiles = {
       let thumbnail: StoredMedia['thumbnailFilename'] = stored.thumbnailFilename;
       if (kind === 'photo') {
         ensureSpace(20 * 1024 * 1024);
-        await writeJpeg(uri, stored.mediaFilename, tuning.photoMaxSide, 0.9);
+        await writeJpeg(uri, fileNamed(stored.mediaFilename), tuning.photoMaxSide, 0.9);
         await writeJpeg(
-          fileNamed(stored.mediaFilename).uri, stored.thumbnailFilename, tuning.thumbnailMaxSide, 0.8,
+          fileNamed(stored.mediaFilename).uri, fileNamed(stored.thumbnailFilename), tuning.thumbnailMaxSide, 0.8,
         );
       } else {
         ensureSpace(source.size);

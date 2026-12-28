@@ -76,17 +76,25 @@ export function lastSavedAt(db: Db, placeID: string): number {
   );
 }
 
+type Files = Pick<MemoryRow, 'mediaFilename' | 'thumbnailFilename'>;
+
 export function filesAt(db: Db, placeID: string): string[] {
   return memoriesAt(db, placeID).flatMap(filesOf);
 }
 
-export function filesOf(row: MemoryRow): string[] {
+/** The same for every place at once. */
+export function lastSaves(db: Db): Map<string, number> {
+  const rows = db.all<{ placeID: string; at: number }>('SELECT placeID, MAX(savedAt) AS at FROM memory GROUP BY placeID');
+  return new Map(rows.map((r) => [r.placeID, r.at]));
+}
+
+export function filesOf(row: Files): string[] {
   return [row.mediaFilename, row.thumbnailFilename].filter((f) => f !== null);
 }
 
 export function allFiles(db: Db): string[] {
   return db
-    .all<MemoryRow>('SELECT * FROM memory WHERE mediaFilename IS NOT NULL')
+    .all<Files>('SELECT mediaFilename, thumbnailFilename FROM memory WHERE mediaFilename IS NOT NULL')
     .flatMap(filesOf);
 }
 

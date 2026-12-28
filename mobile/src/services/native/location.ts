@@ -31,6 +31,8 @@ const changed = createSignal();
 const fixes = createSignal<Fix>();
 
 function update(patch: Partial<LocationState>) {
+  const keys = Object.keys(patch) as (keyof LocationState)[];
+  if (keys.every((key) => patch[key] === state[key])) return;
   state = { ...state, ...patch };
   changed.emit();
 }
@@ -51,13 +53,12 @@ function toFix({ coords, timestamp }: Location.LocationObject): Fix {
   };
 }
 
-function apply(p: Location.LocationPermissionResponse) {
-  update({
+const toState = (p: Location.LocationPermissionResponse) =>
+  ({
     permission: p.granted ? 'granted' : p.status === 'undetermined' ? 'undetermined' : 'denied',
     precise: p.ios?.accuracy !== 'reduced',
     background: p.ios?.scope === 'always',
-  });
-}
+  }) satisfies Partial<LocationState>;
 
 export const location = {
   subscribe: changed.subscribe,
@@ -70,12 +71,11 @@ export const location = {
       Location.getForegroundPermissionsAsync(),
       Location.hasServicesEnabledAsync(),
     ]);
-    apply(permission);
-    update({ servicesOn });
+    update({ ...toState(permission), servicesOn });
   },
 
   async request() {
-    apply(await Location.requestForegroundPermissionsAsync());
+    update(toState(await Location.requestForegroundPermissionsAsync()));
   },
 
   async requestAlways(): Promise<boolean> {
