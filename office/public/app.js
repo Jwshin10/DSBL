@@ -606,6 +606,33 @@ $('talk').addEventListener('submit', async (e) => {
     talkWith(talkTo)
   }
 })
+// The message box is dragged by its top edge, or moved with the arrow keys. A double click makes it small again.
+const SMALL = 62
+function resizeBox(height) {
+  // The panel above always keeps some room.
+  const others = $('talk').offsetHeight - $('message').offsetHeight + $('tabs').offsetHeight + 120
+  const most = Math.max(SMALL, Math.min($('talk').parentElement.clientHeight - others, innerHeight * 0.65))
+  const now = Math.round(Math.min(most, Math.max(SMALL, height)))
+  $('message').style.height = `${now}px`
+  $('grip').setAttribute('aria-valuenow', String(now))
+  $('grip').setAttribute('aria-valuemax', String(Math.round(most)))
+}
+$('grip').addEventListener('pointerdown', (e) => {
+  const [from, height] = [e.clientY, $('message').offsetHeight]
+  const move = (to) => resizeBox(height + from - to.clientY)
+  e.currentTarget.setPointerCapture(e.pointerId)
+  e.currentTarget.addEventListener('pointermove', move)
+  e.currentTarget.addEventListener('lostpointercapture', (end) => end.currentTarget.removeEventListener('pointermove', move), { once: true })
+})
+$('grip').addEventListener('dblclick', () => resizeBox(SMALL))
+$('grip').addEventListener('keydown', (e) => {
+  const step = { ArrowUp: 24, ArrowDown: -24 }[e.key]
+  if (!step) return
+  e.preventDefault()
+  resizeBox($('message').offsetHeight + step)
+})
+window.addEventListener('resize', () => resizeBox($('message').offsetHeight))
+resizeBox(SMALL)
 $('to').addEventListener('change', (e) => talkWith(e.target.value))
 $('message').addEventListener('keydown', (e) => {
   // While Korean or Japanese is being composed, Enter finishes the letter instead of sending.

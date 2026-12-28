@@ -5,10 +5,10 @@
 import { Inbox } from './inbox.mjs'
 import { DEPARTMENTS, ROOMS, STAFF, TEMP_NAMES } from './staff.mjs'
 import * as prompts from './prompts.mjs'
+import { builds, LANES, toolShapes } from './tools.mjs'
 
 const MINUTE = 60_000
 const KEEP = { chat: 60, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6 }
-const LANES = ['fix', 'feature', 'big']
 /** How much thought, how many steps and how much help each lane gets. */
 const PACE = {
   fix: { effort: 'low', maxTurns: 60, helpers: false },
@@ -17,6 +17,8 @@ const PACE = {
 }
 /** A builder keeps their memory for the next job only while it is recent and still small enough to be quick. */
 const MEMORY = { minutes: 60, tokens: 80_000 }
+/** The map stays the same for as long as Claude still has the instructions stored, so they are not paid for again. */
+const MAP = { quiet: 55, old: 180 }
 /** First try, then up to two rounds of corrections. After that the job is parked. */
 const ROUNDS = 3
 const DONE = ['merged', 'filed', 'binned']
@@ -44,8 +46,6 @@ export function dayKey(ms) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-const builds = (dept) => Boolean(DEPARTMENTS[dept]?.builds)
-
 const clip = (text, max) => {
   const t = String(text ?? '').trim()
   return t.length > max ? `${t.slice(0, max - 1)}…` : t
@@ -65,6 +65,8 @@ export class Office {
     this.live = new Map() // staff id -> tokens so far in the current run
     this.inboxes = new Map() // staff id -> Inbox of the job they are building
     this.map = '' // the map of the code, made from the files
+    this.mapAt = 0
+    this.usedAt = 0 // when the shared instructions were last used
     this.state = this.restore(saved)
   }
 
@@ -271,14 +273,13 @@ export class Office {
   }
 
   notebookTools(person, job) {
-    // The same words for every builder: Claude then reuses one stored copy of the instructions for all of them.
     const team = this.builders()
+    const shapes = this.shapes()
     let left = 5
     return {
       ...this.ownerTool(person),
       add_lesson: {
-        about: 'Write one line in the office notebook that will save the next person time.',
-        fields: { area: { type: 'choice', values: this.config.areas }, lesson: { type: 'text', max: 200 } },
+        ...shapes.add_lesson,
         run: ({ area, lesson }) => {
           const { notebook } = this.state
           const text = clip(lesson, 200)
@@ -290,8 +291,7 @@ export class Office {
         },
       },
       message_colleague: {
-        about: `Tell or ask a colleague something. They see it while they work, so carry on without waiting; an answer reaches you the same way. If they are not working, you get their last note instead. ${team.map((s) => s.name).join(', ')}.`,
-        fields: { who: { type: 'choice', values: team.map((s) => s.name) }, message: { type: 'text', max: 600 } },
+        ...shapes.message_colleague,
         run: ({ who, message }) => {
           const other = team.find((s) => s.name === who)
           if (!other) return 'Nobody by that name is around.'
@@ -310,8 +310,7 @@ export class Office {
   ownerTool(person) {
     return {
       tell_owner: {
-        about: 'Answer the owner when they have spoken to you. Not for progress: your final note covers that.',
-        fields: { message: { type: 'text', max: 1500 } },
+        ...this.shapes().tell_owner,
         run: ({ message }) => {
           this.say(person.id, message, 'owner', this.askedIn?.get(person.id))
           return 'They have it. Carry on.'
@@ -337,6 +336,23 @@ export class Office {
 
   // ---- Running one agent ------------------------------------------------------
 
+  shapes() {
+    return toolShapes({ areas: this.config.areas, team: this.builders() })
+  }
+
+  /** The same tools in the same order for everyone who works in the code. Those that aren't theirs do nothing. */
+  allTools(own) {
+    return Object.fromEntries(Object.entries(this.shapes()).map(([name, shape]) => [name, own[name] ?? { ...shape, off: true, run: () => 'That is not part of this work.' }]))
+  }
+
+  /** Makes a new map after a quiet hour, when the stored instructions are gone anyway, or once it is hours old. */
+  async refreshMap(cwd) {
+    const now = this.now()
+    if (this.map && now - this.usedAt < MAP.quiet * MINUTE && now - this.mapAt < MAP.old * MINUTE) return
+    this.map = await this.workspace.describe(cwd)
+    this.mapAt = now
+  }
+
   system() {
     return prompts.commonSystem({ config: this.config, brief: this.brief, map: this.map })
   }
@@ -348,7 +364,11 @@ export class Office {
     this.set(person, { status, task: title, activity, jobId: job?.id ?? null, model: request.model, tools: 0 })
     const helpers = new Map()
     const inbox = new Inbox()
-    if (request.kind !== 'talk') this.inboxes.set(person.id, inbox)
+    if (request.kind !== 'talk') {
+      this.inboxes.set(person.id, inbox)
+      this.usedAt = this.now()
+      request.officeTools = this.allTools(request.officeTools ?? {})
+    }
     let result
     try {
       result = await this.run({ system: this.system(), title, ...request, inbox, signal: stop.signal, onEvent: (event) => this.onAgentEvent(person, helpers, status, job, event) })
@@ -497,7 +517,7 @@ export class Office {
     try {
       this.set(theo, { status: 'scouting', task: `Planning for ${prompts.MODES[mode].name}` })
       const cwd = await this.workspace.readingRoom()
-      this.map = await this.workspace.describe(cwd)
+      await this.refreshMap(cwd)
       const count = state.settings.maxIdeas - this.openPitches().length
       const result = await this.runAs(theo, {
         title: `Planning for ${prompts.MODES[mode].name}: ${lens.split('.')[0]}`,
@@ -513,18 +533,7 @@ export class Office {
         officeTools: {
           ...this.ownerTool(theo),
           pitch_idea: {
-            about: 'Put one idea forward.',
-            fields: {
-              title: { type: 'text', max: 90, about: 'What to do, starting with a verb' },
-              why: { type: 'text', max: 240, about: 'What changes for the person using the app, in one or two short sentences. The owner decides from this' },
-              plan: { type: 'text', max: 1800, about: 'How it works and how to build it, with the files to start from' },
-              ...(mode === 'polish' && { improves: { type: 'text', max: 60, about: 'The existing feature this makes better or safer' } }),
-              area: { type: 'choice', values: this.config.areas },
-              size: { type: 'choice', values: LANES },
-              team: { type: 'choice', values: Object.keys(DEPARTMENTS).filter(builds), about: 'design when it is mostly about how something looks or moves, otherwise coding' },
-              urgent: { type: 'choice', values: ['no', 'yes'], about: 'Yes only for a bug that stops the app from working' },
-              specialist: { type: 'text', max: 200, optional: true, about: 'Leave out unless this needs a skill the builders lack. Then: the role, a colon, and what they should be good at' },
-            },
+            ...this.shapes().pitch_idea,
             run: (idea) => {
               if (found >= count) return 'That is enough ideas for one round.'
               const answer = this.takeIdea(theo, mode, idea)
@@ -776,7 +785,7 @@ export class Office {
     job.place = await this.workspace.prepare(job, job.desk)
     if (job.stopWanted) return this.stopped(job, 'You stopped this before it began.')
     // From the main version only. A map that differs from desk to desk would be paid for again at each one.
-    if (!begun || !this.map) this.map = await this.workspace.describe(job.place.cwd)
+    if (!begun || !this.map) await this.refreshMap(job.place.cwd)
 
     const memory = known ? { sessionId: job.sessionId } : begun ? null : this.memoryOf(person, job.area)
     const handoff = this.state.notebook.handoffs[job.area]
@@ -878,8 +887,7 @@ export class Office {
       officeTools: {
         ...this.ownerTool(reviewer),
         sign_off: {
-          about: 'Give your decision on this work.',
-          fields: { decision: { type: 'choice', values: ['pass', 'send_back'] }, remark: { type: 'text', max: 1200 } },
+          ...this.shapes().sign_off,
           run: (v) => {
             verdict = v
             return 'Thank you.'
@@ -1170,14 +1178,17 @@ export class Office {
   /** Starts work the owner asked for: from Mina for anyone, or from one person for themselves. */
   workTool(message, person = null) {
     return {
-      about: person ? 'Take on a piece of work the owner asked you for. You start as soon as this talk is over.' : 'Give a piece of work to a department, or to one person.',
-      fields: {
-        title: { type: 'text', max: 120 },
-        brief: { type: 'text', max: 6000 },
-        ...(!person && { department: { type: 'choice', values: Object.keys(DEPARTMENTS) }, who: { type: 'text', max: 40, optional: true, about: 'The name of one person, when the owner named them or their specialty fits' } }),
-        area: { type: 'choice', values: this.config.areas },
-        size: { type: 'choice', values: LANES, about: 'fix: a contained correction. feature: one builder in one go. big: several parts, or server, database or new packages' },
-      },
+      ...(person ? this.shapes().take_on_work : {
+        about: 'Give a piece of work to a department, or to one person.',
+        fields: {
+          title: { type: 'text', max: 120 },
+          brief: { type: 'text', max: 6000 },
+          department: { type: 'choice', values: Object.keys(DEPARTMENTS) },
+          who: { type: 'text', max: 40, optional: true, about: 'The name of one person, when the owner named them or their specialty fits' },
+          area: { type: 'choice', values: this.config.areas },
+          size: { type: 'choice', values: LANES, about: 'fix: a contained correction. feature: one builder in one go. big: several parts, or server, database or new packages' },
+        },
+      }),
       run: ({ title, brief, department, who, area, size }) => {
         const worker = person ?? (who && this.state.staff.find((s) => s.name.toLowerCase() === who.trim().toLowerCase() && DEPARTMENTS[s.dept] && !s.temp))
         if (who && !worker) return `${who} can't take work. Choose someone from the departments, or leave the name out.`

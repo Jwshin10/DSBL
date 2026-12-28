@@ -11,6 +11,8 @@ const until = async (check, what) => {
   }
   assert.fail(`never happened: ${what}`)
 }
+/** The office tools that are part of this run. Everyone is shown the others too. */
+const own = (request) => Object.fromEntries(Object.entries(request.officeTools ?? {}).filter(([, t]) => !t.off))
 const idea = (over = {}) => ({ title: 'Voice memories', why: 'w', plan: 'p', area: 'capture', size: 'feature', urgent: 'no', ...over })
 
 /** An office whose agents follow a script instead of thinking. */
@@ -19,7 +21,8 @@ function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile
   let rounds = 0
   const run = async (request) => {
     log.calls.push(request)
-    const { officeTools: t = {}, kind } = request
+    const { kind } = request
+    const t = own(request)
     if (t.sign_off) t.sign_off.run({ decision: verdicts.shift() ?? 'pass', remark: 'Name the button.' })
     else if (t.share_views) for (const idea of t.share_views.fields.idea.values) t.share_views.run({ idea, vera_vote: 'yes', vera_says: 'Safe.', otis_vote: 'no', otis_says: 'Costly.', june_vote: 'yes', june_says: 'Sweet.' })
     else if (t.reply) group(t)
@@ -238,7 +241,7 @@ test('no new ideas come while enough finished work waits, but approved work goes
   office.state.planAfter = 0
   const asked = ask(office, { title: 'Asked' })
   await until(() => asked.status === 'ready', 'asked')
-  const planned = () => calls.some((c) => c.officeTools?.pitch_idea)
+  const planned = () => calls.some((c) => own(c).pitch_idea)
   assert.ok(!planned())
   assert.match(office.state.hold, /waiting for you/)
   office.finished({ id: first.id })
@@ -375,7 +378,7 @@ test('the owner can talk to anyone: free people answer, busy people hear it at w
   office.talk({ to: 'noor', text: 'What did you find?' })
   await until(() => office.state.chat.some((c) => c.from === 'noor' && c.to === 'owner'), 'Noor answers')
   assert.match(calls[0].prompt, /You are Noor.*What did you find\?/s)
-  assert.ok(calls[0].officeTools.take_on_work)
+  assert.ok(own(calls[0]).take_on_work)
 
   const job = ask(office)
   await until(() => calls.some((c) => c.kind === 'build'), 'building')
@@ -423,7 +426,7 @@ test('a second look goes to the same reviewer, who reads only what changed', asy
   const { office, calls } = setup({ verdicts: ['send_back'] })
   const job = ask(office)
   await until(() => job.status === 'ready', 'ready')
-  const [first, second] = calls.filter((c) => c.officeTools.sign_off)
+  const [first, second] = calls.filter((c) => own(c).sign_off)
   assert.equal(first.resume, undefined)
   assert.match(second.resume, /^s\d/)
   assert.match(second.prompt, /since abc/)
@@ -514,4 +517,26 @@ test('a lively group does not push out what the owner and one person said', () =
   for (let i = 0; i < 200; i++) office.say('gus', `Box ${i}`)
   assert.equal(chat(office, 'all').length, 60)
   assert.equal(chat(office, 'mina').length, 1)
+})
+
+test('everyone who works in the code gets the same instructions, word for word, until a quiet hour', async () => {
+  let clock = Date.now()
+  let maps = 0
+  const { office, calls } = setup({ ideas: [idea()] })
+  office.now = () => clock
+  office.workspace.describe = async () => `map ${++maps}`
+  const job = ask(office, { lane: 'fix' })
+  await until(() => job.status === 'ready', 'a fix')
+  office.setting({ mode: 'polish' })
+  await office.plan()
+  office.talk({ to: 'noor', text: 'Hi' })
+  await until(() => calls.length === 4 && office.live.size === 0, 'a build, a review, a plan and a talk')
+  const opening = (c) => JSON.stringify([c.system, Object.entries(c.officeTools).map(([name, t]) => [name, t.about, t.fields])])
+  assert.equal(new Set(calls.map(opening)).size, 1)
+  assert.deepEqual(calls.map((c) => Object.keys(own(c)).length), [3, 2, 2, 1])
+  assert.match(calls[1].officeTools.pitch_idea.run({}), /not part of this work/)
+  clock += 56 * 60_000
+  const later = ask(office, { title: 'B' })
+  await until(() => later.status === 'ready', 'later')
+  assert.match(calls.at(-1).system, /map 2/)
 })

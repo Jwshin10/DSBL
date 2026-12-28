@@ -98,7 +98,13 @@ nav button b { position: absolute; top: 2px; right: 5px; background: var(--red);
 .badge { width: 18px; height: 18px; image-rendering: pixelated; }
 #panel { flex: 1; overflow-y: auto; padding: 14px 16px 18px; scrollbar-color: #c9ab7c transparent; }
 #panel > * + * { margin-top: 14px; }
-#talk { border-top: 3px solid var(--ink); padding: 9px 16px 13px; background: var(--cream); }
+#talk { flex: none; border-top: 3px solid var(--ink); padding: 0 16px 13px; background: var(--cream); }
+/* The box grows upwards, so it is dragged by its top edge. */
+#talk #grip { display: grid; place-items: center; height: 17px; margin: 0 -16px; cursor: ns-resize; touch-action: none; }
+#grip::before { content: ''; width: 44px; height: 6px; border-block: 2px solid #b99a6d; }
+#grip:hover::before, #grip:active::before { border-color: var(--ink); }
+#grip:focus-visible { outline-offset: -4px; }
+#message { resize: none; height: 62px; }
 #talk label { font: 400 18px var(--sign); }
 #talk div { display: flex; gap: 11px; align-items: stretch; margin-top: 7px; }
 #talk button { flex: none; }
