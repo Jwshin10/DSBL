@@ -38,10 +38,12 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] After opening another screen or leaving the app and coming back, the clouds carry on without a jump.
 - [ ] With a pin out of view, a faint glow at the edge points to it. Hidden pins never glow.
 - [ ] Two dashed rings follow you, one at 10 m and one at 100 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
+- [ ] A blue beam on the blue dot points where the top of the phone points. Turn around once, also through north: it follows smoothly and never spins the long way round. Compare with Apple Maps. It widens when the compass is unsure and is gone when it doesn't know.
+- [ ] After opening another screen or leaving the app and coming back, the beam shows the right direction again.
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot. The map doesn't turn or tilt.
 - [ ] Pinching and dragging that starts on a pin or a ring still moves the map.
 - [ ] Memories further than 100 m away also show a pin, exactly where they are.
-- [ ] Zoomed in, pins and the blue dot have their full size. Zooming out from about where the 100 m ring is half as wide as the screen, they shrink with the map, the glow around open pins included. On a map of the whole city they are small dots that can still be seen and tapped.
+- [ ] Zoomed in, pins and the blue dot have their full size. Zooming out from about where the 100 m ring is half as wide as the screen, they shrink with the map. The glow around open pins shrinks faster, to a narrow rim. On a map of the whole city they are small dots that can still be seen and tapped, open ones hardly larger than locked ones.
 - [ ] Pins and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
 - [ ] Tapping a pin opens it, also with other pins close by. With VoiceOver, pins and the dot are read out, and pins can be opened.

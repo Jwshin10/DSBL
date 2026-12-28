@@ -57,6 +57,18 @@ export function iconScale(perMetre: number, least: number): number {
   return Math.max(least, share);
 }
 
+/** How wide the glow of an open pin still is on a map of a whole city, next to the pin itself. */
+const GLOW_LEFT = 0.64;
+
+/**
+ * How large the glow around an open pin is, for a pin drawn at `scale`. Zooming out, it draws in
+ * to a narrow rim, so open pins hardly take more room than locked ones.
+ */
+export function glowScale(scale: number): number {
+  'worklet';
+  return GLOW_LEFT + (1 - GLOW_LEFT) * Math.max(0, (scale - 0.3) / 0.7);
+}
+
 /** From where the map says two coordinates are: `at`, and another `degrees` east of it. */
 export function measuredFrame(at: Coordinate, point: Point, degrees: number, east: Point): MapFrame | null {
   const scale = ((east.x - point.x) * 360) / degrees;

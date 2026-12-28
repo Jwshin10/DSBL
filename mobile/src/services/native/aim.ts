@@ -60,3 +60,31 @@ export function trueHeading(reading: AimReading | null): number | null {
   // Pointing almost straight up or down has no meaningful direction.
   return Math.abs(tilt) > 75 ? null : heading;
 }
+
+/** Which way the phone's top edge points, from true north, and how far off that may be (degrees). */
+export type HeadingReading = { heading: number; within: number };
+
+/** What Expo's accuracy 1, 2 and 3 stand for. At 0 the direction means nothing. */
+const WITHIN = [null, 50, 35, 20] as const;
+
+/** Follows which way the phone points, for a map, until the returned function is called. */
+export function watchHeading(listener: (reading: HeadingReading | null) => void): () => void {
+  let stopped = false;
+  let subscription: Location.LocationSubscription | null = null;
+  Location.watchHeadingAsync(({ trueHeading: heading, accuracy }) => {
+    if (stopped) return;
+    const within = WITHIN[accuracy] ?? null;
+    listener(heading < 0 || within === null ? null : { heading, within });
+  }).then(
+    (started) => {
+      if (stopped) started.remove();
+      else subscription = started;
+    },
+    // No compass or no permission: the map does without.
+    () => undefined,
+  );
+  return () => {
+    stopped = true;
+    subscription?.remove();
+  };
+}
