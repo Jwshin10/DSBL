@@ -18,13 +18,13 @@ const point = ([x, y]) => ({ x: px(x), y: px(y) })
 const WAYS = {
   conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], studio: [1199, 300], studioDoor: [1199, 442],
   west: [413, 442], designDoor: [413, 594], design: [413, 748], designLane: [413, 822],
-  left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], cross: [1199, 474], east: [1366, 474], breakDoor: [1366, 597], breakRoom: [1366, 768],
+  left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], cross: [1199, 474], east: [1366, 474], breakDoor: [1366, 597], breakRoom: [1366, 768], breakMid: [1230, 782], breakLow: [1230, 824],
   entrance: [836, 640], outside: [836, 862],
 }
 const LINKS = [
   ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'], ['codingDoor', 'left'],
   ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['cross', 'studioDoor'], ['studio', 'studioDoor'], ['cross', 'east'], ['east', 'breakDoor'],
-  ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['west', 'designDoor'], ['designDoor', 'design'], ['design', 'designLane'],
+  ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['breakRoom', 'breakMid'], ['breakMid', 'breakLow'], ['west', 'designDoor'], ['designDoor', 'design'], ['design', 'designLane'],
   ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'],
 ]
 
@@ -62,11 +62,8 @@ const HOME = {
   gus: at('west', 298, 494, [[392, 494]], { label: 520 }),
 }
 export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
-export const BREAK = [
-  [1105, 800], [1212, 798], [1427, 795], [1015, 805], [1300, 800], [1541, 795], [1258, 785], [1180, 826], [1484, 822], [1240, 765], [1060, 822], [1395, 822], [1130, 752], [1366, 815],
-].map(([x, y]) => at('breakRoom', x, y, [[x, y]]))
 /** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
-const chair = (way, x, y, faces, out, label) => at(way, x, y, out, { sit: true, faces, label, stay: [25, 60] })
+const chair = (way, x, y, faces, out, label, more) => at(way, x, y, out, { sit: true, faces, label, cozy: true, stay: [25, 60], ...more })
 /** Where people without work spend their time in the lobby. `stay` is for how many seconds, and `stars` is the reward it needs. */
 export const LOBBY = [
   chair('right', 1019, 483, 1, [[996, 508], [980, 508]], 498), chair('cross', 1148, 480, -1, [[1182, 504], [1199, 504]], 496),
@@ -85,6 +82,22 @@ export const LOBBY = [
   // A short stop on a stroll
   ...[[720, 478, 'left'], [905, 490, 'middle'], [760, 618, 'entrance'], [912, 616, 'entrance'], [1090, 602, 'aisle']].map(([x, y, way]) => at(way, x, y, [], { stay: [2, 6] })),
 ]
+/** What there is to do in the Break Room. `gives` is something to eat or drink, which they take to a place that is `cozy`. */
+export const BREAK = [
+  at('breakMid', 1160, 752, [[1212, 766]], { back: true, busy: true, gives: 'coffee', stay: [7, 12] }),
+  at('breakMid', 1250, 762, [], { back: true, busy: true, gives: 'chips', stay: [6, 10] }),
+  at('breakRoom', 1308, 756, [], { back: true, busy: true, gives: 'juice', stay: [5, 9] }),
+  // At the high tables, and on the stool
+  at('breakLow', 1020, 802, [[1020, 824]], { faces: 1, cozy: true, stay: [25, 55] }), at('breakLow', 1093, 808, [[1093, 824]], { faces: -1, cozy: true, stay: [25, 55] }),
+  at('breakLow', 1197, 801, [], { faces: -1, cozy: true, stay: [25, 55] }),
+  chair('breakLow', 1138, 803, 1, [[1112, 824]], 819),
+  // A nap on the sofas, or a drink if they brought one
+  chair('breakRoom', 1429, 797, 1, [[1452, 797], [1452, 822], [1392, 822]], 808, { nap: true, stay: [45, 100] }),
+  chair('breakRoom', 1544, 797, -1, [[1524, 797], [1524, 822], [1392, 822]], 808, { nap: true, stay: [45, 100] }),
+  // A drawing on the whiteboard, and a dance
+  at('breakRoom', 1470, 756, [[1392, 756]], { back: true, busy: true, draws: true, stay: [18, 30] }),
+  at('breakMid', 1262, 812, [], { dance: true, stay: [12, 25] }), at('breakRoom', 1326, 814, [], { dance: true, stay: [12, 25] }),
+]
 const DOOR = at('outside', 836, 862)
 const OVERFLOW = [[1250, 484], [1298, 484], [1344, 484]].map(([x, y]) => at('aisle', x, y, [[1199, y]]))
 
@@ -101,6 +114,7 @@ const FRONT = [
   // The round table that hides the knees of whoever sits at it
   { line: 560, parts: [[1067, 520, 1094, 566], [1055, 527, 1106, 562], [1049, 532, 1112, 556], [1044, 537, 1118, 551]] },
   { line: 552, parts: [[450, 546, 482, 561], [577, 546, 610, 561]] },
+  { line: 800, parts: [[1414, 794, 1443, 806], [1530, 794, 1560, 806]] },
   { line: 532, parts: [[263, 451, 313, 484], [324, 463, 352, 486], [249, 482, 361, 541]] },
   // Walls hide whoever walks through behind them, except where the doors are.
   { line: 422, parts: [[112, 309, 1562, 343], [112, 343, 440, 423], [492, 343, 629, 423], [681, 343, 1173, 423], [1225, 343, 1566, 423]] },
@@ -244,6 +258,7 @@ export function createScene(canvas, { onPick }) {
   /** Planning and talks with the owner happen in the Conference Room. Whoever is free picks a place. */
   function placeFor(person, actor, now) {
     if (HOME[person.id]) return actor.seat
+    if (person.status !== 'idle') actor.holds = null
     const meeting = ['scouting', 'meeting'].includes(person.status) || (person.status !== 'idle' && person.task === 'Talking with you')
     if (meeting) actor.spot = freeSpot(TABLE, actor)
     else if (person.status !== 'idle') actor.spot = null
@@ -262,9 +277,12 @@ export function createScene(canvas, { onPick }) {
     if (free && now < actor.leaveAt) return
     const others = [...people.values()].filter((a) => a !== actor).flatMap((a) => [a.spot ?? a.seat, a.place])
     const open = (spots) => spots.filter((s) => s !== actor.spot && (s.stars ?? 0) <= state.stars && !others.some((o) => o && Math.hypot(o.x - s.x, o.y - s.y) < 12))
-    const choices = open(Math.random() < 0.75 ? LOBBY : BREAK)
+    // With a coffee in hand, people look for a place to enjoy it. It is finished when they leave there.
+    const treat = free ? actor.spot.gives : null
+    const wishes = Math.random() < (treat ? 0.3 : 0.6) ? LOBBY : BREAK
+    const choices = open(treat ? wishes.filter((s) => s.cozy) : wishes)
     const next = choices[Math.floor(Math.random() * choices.length)]
-    if (next) actor.spot = next
+    if (next) Object.assign(actor, { spot: next, holds: treat })
     actor.leaveAt = null
   }
 
@@ -286,7 +304,7 @@ export function createScene(canvas, { onPick }) {
     for (const person of next.staff) {
       let actor = people.get(person.id)
       if (!actor) {
-        actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, phase: Math.random() * 9, quietSince: first ? -Infinity : now }
+        actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince: first ? -Infinity : now }
         actor.seat = seatFor(person)
         actor.person = person
         if (first) {
@@ -450,17 +468,45 @@ export function createScene(canvas, { onPick }) {
     Object.assign(cat, { here: true, x: px(x), y: px(y) })
     add(2, x, y, (cx, cy) => {
       drawCat(ctx, cx, cy, { pose, frame: still.matches ? 0 : Math.floor(t / { nap: 1100, sit: 520, walk: 190 }[pose]) % 2, facing: !nap && stride < 0 ? -1 : 1, happy: loved })
-      if (!nap || loved || still.matches) return
-      ctx.fillStyle = '#5f669a'
-      for (const start of [0, 0.5]) {
-        const rise = (t / 2600 + start) % 1
-        ctx.globalAlpha = 1 - rise
-        ctx.font = `${7 + rise * 3}px "Jersey 10"`
-        ctx.fillText('z', cx + 7 + rise * 5, cy - 8 - rise * 9)
-      }
-      ctx.globalAlpha = 1
+      if (nap && !loved) snore(cx + 7, cy - 8, t)
     })
     return layers
+  }
+
+  /** A z that rises from whoever is asleep. */
+  function snore(x, y, t) {
+    if (still.matches) return
+    ctx.fillStyle = '#5f669a'
+    for (const start of [0, 0.5]) {
+      const rise = (t / 2600 + start) % 1
+      ctx.globalAlpha = 1 - rise
+      ctx.font = `${7 + rise * 3}px "Jersey 10"`
+      ctx.fillText('z', x + rise * 5, y - rise * 9)
+    }
+    ctx.globalAlpha = 1
+  }
+
+  const NOTE = ['.###', '.#.#', '.#.#', '##.#', '##.#', '..##']
+
+  /** Notes in the air around whoever dances. */
+  function music(x, y, t) {
+    if (still.matches) return
+    for (const [start, side, color] of [[0, -1, '#7d6bc0'], [0.5, 1, '#e4577e']]) {
+      const rise = (t / 1900 + start) % 1
+      ctx.globalAlpha = Math.min(1, (1 - rise) * 2)
+      NOTE.forEach((row, j) => [...row].forEach((c, i) => c === '#' && r(color, x + side * (11 + rise * 4) + i * 0.9 - 2 + Math.sin(rise * 9), y - 16 - rise * 14 + j * 0.9, 1, 1)))
+    }
+    ctx.globalAlpha = 1
+  }
+
+  const DOODLE = ['#.....#', '##...##', '#######', '#.###.#', '#######', '##.#.##', '.#####.']
+
+  /** A cat, drawn on the whiteboard line by line. */
+  function doodle(actor, now) {
+    const done = still.matches ? 1 : Math.min(1, 1 - (actor.leaveAt - now - 3000) / 15000)
+    r('#fbfdf8', px(1420), px(656), px(29), px(30))
+    const dots = DOODLE.flatMap((row, j) => [...row].map((c, i) => [c, i, j])).filter(([c]) => c === '#')
+    for (const [, i, j] of dots.slice(0, Math.max(0, Math.floor(dots.length * done)))) r('#d2642f', px(1424) + i * 1.25, px(660) + j * 1.25, 1.3, 1.3)
   }
 
   /** The time on the wall is the real time. */
@@ -621,8 +667,11 @@ export function createScene(canvas, { onPick }) {
 
   // ---- One frame ----------------------------------------------------------------
 
+  /** Whoever has no work strolls. Feet slow down with it. */
+  const strolls = ({ person, leaving }) => person.status === 'idle' && !leaving
+
   function move(actor, now, dt) {
-    let left = dt * 82
+    let left = dt * (strolls(actor) ? 34 : 82)
     while (left > 0 && actor.path.length) {
       const goal = actor.path[0]
       const [dx, dy] = [goal.x - actor.x, goal.y - actor.y]
@@ -688,6 +737,8 @@ export function createScene(canvas, { onPick }) {
       const at = working && SCREENS.get(Math.round(actor.x * PICTURE))
       if (at) screen(at, now, Math.floor(actor.phase * 7))
     }
+    const artist = list.find(([, a]) => !a.path.length && a.place === a.spot && a.place.draws && a.leaveAt)
+    if (artist) doodle(artist[1], now)
     // Paint from the back of a room to the front.
     const layers = [...rewards(now), [px(423), () => wallClock(new Date())], [px(731), () => steam(now)], ...FRONT.map(({ line, parts }) => [px(line), () => front(parts)])]
     for (const [id, actor] of list) {
@@ -695,6 +746,8 @@ export function createScene(canvas, { onPick }) {
       const busy = sitting && actor.place === actor.seat && actor.person.status !== 'idle'
       const resting = sitting && actor.place === actor.spot
       const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || resting) && actor.place.back && !speaking(actor) ? 'back' : 'front'
+      const pastime = resting ? actor.place : {}
+      const asleep = pastime.nap && !actor.holds && !speaking(actor)
       const door = DOORS.find(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top + 4 && actor.y < bottom)
       layers.push([actor.y, () => {
         ctx.save()
@@ -705,14 +758,18 @@ export function createScene(canvas, { onPick }) {
         }
         drawPerson(ctx, actor.x, actor.y, actor.look, {
           view,
-          step: sitting ? (actor.place.sit ? 'sit' : 0) : Math.floor(now / 115 + actor.phase) % 4,
+          step: pastime.dance && !still.matches ? Math.floor(now / 230 + actor.phase) % 4 : sitting ? (actor.place.sit ? 'sit' : 0) : Math.floor(now / (strolls(actor) ? 210 : 115) + actor.phase) % 4,
           facing: view !== 'side' ? 1 : sitting ? actor.place.faces : actor.facing,
-          eyes: speaking(actor) && Math.floor(now / 170) % 2 ? 'talk' : (now / 1000 + actor.phase) % 4 < 0.14 ? 'shut' : 'open',
+          eyes: speaking(actor) && Math.floor(now / 170) % 2 ? 'talk' : asleep || (now / 1000 + actor.phase) % 4 < 0.14 ? 'shut' : 'open',
           bob: !still.matches && sitting && (now / 900 + actor.phase) % 2 < 1 ? 0.6 : 0,
-          reach: busy && !still.matches ? (Math.floor(now / 150 + actor.phase) % 2 ? 1 : -1) : 0,
+          reach: (busy || pastime.busy) && !still.matches ? (Math.floor(now / 150 + actor.phase) % 2 ? 1 : -1) : 0,
           lit: id === picked,
+          holds: actor.holds,
+          sips: sitting && !still.matches && (now / 1000 + actor.phase * 3) % 5 < 0.9,
         })
         ctx.restore()
+        if (asleep) snore(actor.x + actor.place.faces * 5, actor.y - TALL - 1, now + actor.phase * 900)
+        if (pastime.dance) music(actor.x, actor.y, now + actor.phase * 900)
       }])
     }
     for (const [, paint] of layers.sort((a, b) => a[0] - b[0])) paint()

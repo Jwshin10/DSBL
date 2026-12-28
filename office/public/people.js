@@ -316,8 +316,25 @@ function sprite(look, view, step, eyes, reach) {
   return picture
 }
 
+/** What people carry out of the Break Room. */
+const TREATS = {
+  coffee: [['.....', 'wwww.', 'wwwww', 'wwwww', 'wwww.'], { w: '#fffaf0' }],
+  chips: [['yyyy', 'yrry', 'yrry', 'yyyy', 'yyyy'], { y: '#f2b632', r: '#cc4b3c' }],
+  juice: [['..p.', 'gggg', 'gwwg', 'gwwg', 'gggg'], { g: '#5aa45e', w: '#fffaf0', p: '#e58f86' }],
+}
+const treats = new Map()
+function treat(name) {
+  if (!treats.has(name)) {
+    const g = new Grid(7, 7)
+    g.art(...TREATS[name], 1, 1)
+    g.outline()
+    treats.set(name, g.picture())
+  }
+  return treats.get(name)
+}
+
 /** x is the middle, y is where the feet touch the floor. */
-export function drawPerson(ctx, x, y, look, { step = 0, view = 'front', facing = 1, eyes = 'open', bob = 0, reach = 0, lit = false } = {}) {
+export function drawPerson(ctx, x, y, look, { step = 0, view = 'front', facing = 1, eyes = 'open', bob = 0, reach = 0, lit = false, holds = null, sips = false } = {}) {
   if (step !== 'sit') {
     ctx.fillStyle = 'rgba(38,26,60,.22)'
     ctx.beginPath()
@@ -332,6 +349,14 @@ export function drawPerson(ctx, x, y, look, { step = 0, view = 'front', facing =
     ctx.shadowBlur = 9
   }
   ctx.drawImage(sprite(look, view, step, eyes, reach), (-PW * DOT) / 2, -PH * DOT, PW * DOT, PH * DOT)
+  if (holds && view !== 'back') {
+    // In front of the chest, or at the mouth for a sip, with the hand around it
+    const [i, j] = view === 'side' ? (sips ? [18, 16] : [17, 25]) : sips ? [11, 17] : [15, 26]
+    const at = (a, b) => [(a - PW / 2) * DOT, (b - PH) * DOT]
+    ctx.drawImage(treat(holds), ...at(i, j), 7 * DOT, 7 * DOT)
+    ctx.fillStyle = SKIN[look.skin]
+    ctx.fillRect(...at(i - 1, j + 3), 2.6 * DOT, 2 * DOT)
+  }
   ctx.restore()
 }
 /** How tall someone is on the floor, for signs above their head. */
