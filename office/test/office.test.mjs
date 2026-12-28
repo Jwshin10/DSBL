@@ -308,6 +308,19 @@ test('what the owner did with a pull request, and why, reaches the next plan', a
   assert.ok(office.past().includes('[turned down] Other one. The owner said: Too busy'))
 })
 
+test('work is only called merged when GitHub agrees', async () => {
+  const { office } = setup({ outcome: 'OPEN' })
+  const job = ask(office)
+  await until(() => job.status === 'ready', 'ready')
+  await assert.rejects(office.act({ type: 'finished', id: job.id }), /not merged yet/)
+  // The first version took the owner's word for it.
+  Object.assign(job, { status: 'merged', pr: { url: 'x', opened: false } })
+  await office.readOutcomes()
+  assert.equal(job.status, 'ready')
+  assert.equal(job.pr.opened, true)
+  assert.match(office.state.chat.at(-1).text, /GitHub says it isn't/)
+})
+
 test('the owner merges from the office, and only finished work can be merged', async () => {
   const { office, calls } = setup({ merges: [new Error('Not merged: these checks failed'), 'CONFLICT'] })
   const job = ask(office)

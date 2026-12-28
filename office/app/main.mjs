@@ -41,7 +41,7 @@ function openLink(link) {
 
 async function onMessage({ id, act, ready, show, open }) {
   if (ready && latest) window?.call('officeState', latest)
-  if (show) window?.show().catch(() => {})
+  if (show) window?.show().catch((error) => console.error('The window did not come forward:', error.message))
   if (open) openLink(open)
   if (!act) return
   let answer = {}
@@ -63,7 +63,7 @@ async function close() {
   setTimeout(() => process.exit(0), 500)
 }
 
-if (!(await claim(home, (word) => word === 'show' && window?.show().catch(() => {})))) {
+if (!(await claim(home, (word) => word === 'show' && window?.show().catch((error) => console.error('The window did not come forward:', error.message))))) {
   report({ open: true })
   setTimeout(() => process.exit(0), 200)
 } else {
