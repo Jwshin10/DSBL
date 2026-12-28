@@ -334,6 +334,7 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 - New captures use the current time, location and camera direction.
 - Videos can be up to 3 minutes.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.
+- Cancel, Retake and close ask "Discard?" before throwing away a typed note or a video, including one still recording. A photo with no note is retaken at once.
 - Photos and videos made in the app are also saved to the Photos library by default, so they aren't lost if the app is deleted. This can be turned off. Ask for write-only access if full access wasn't granted, and record the new asset as `saved` so it's never suggested back. For photos, include the location in the EXIF data. Videos saved this way may have no location in Photos.
 - If no accurate location is available, use the "Where was this?" screen.
 
