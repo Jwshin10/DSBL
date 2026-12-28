@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { glowScale, iconScale, pointsPerMetre } from '@/core/mapFrame';
+import { glowScale, iconScale, openScale, pointsPerMetre } from '@/core/mapFrame';
 import type { Coordinate } from '@/core/types';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
@@ -29,6 +29,7 @@ export const Pin = memo(
         coordinate={place.coordinate}
         size={84}
         least={LEAST}
+        scaling={open ? openScale : iconScale}
         onPress={() => onPress(place.id)}
         label={strings.map.pin(
           place.name ?? strings.common.unnamedPlace,
@@ -80,7 +81,7 @@ function Glow({ coordinate: { latitude }, color }: { coordinate: Coordinate; col
   const { frame } = useMapState();
   const style = useAnimatedStyle(() => {
     const now = frame.get();
-    return { transform: [{ scale: now ? glowScale(iconScale(pointsPerMetre(now, latitude), LEAST)) : 1 }] };
+    return { transform: [{ scale: now ? glowScale(openScale(pointsPerMetre(now, latitude), LEAST)) : 1 }] };
   });
   return <Animated.View style={[styles.halo, { backgroundColor: color }, style]} />;
 }

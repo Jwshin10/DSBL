@@ -47,6 +47,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Glows shrink when zooming out, as pins do, and stay on their spot. Nearby ones join; zoomed in, they part again. All of them can still be told apart from the map on a view of the whole city.
 - [ ] Tapping a glow opens its place, or a list if there are several, and places can still be renamed and deleted from there. VoiceOver reads glows out and can open them.
 - [ ] Zoomed in, pins and the blue dot have their full size. Zooming out from about where the 100 m ring is half as wide as the screen, they shrink with the map. The glow around open pins shrinks faster, to a narrow rim. On a map of the whole city they are small dots that can still be seen and tapped, open ones hardly larger than locked ones.
+- [ ] An open pin with its glow is just under half as wide as the 10 m ring at every zoom where the ring shows, and never covers the ring when you stand at the memory. Zoomed further out it is a small dot, no larger than locked ones.
 - [ ] Pins and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
 - [ ] Tapping a pin opens it, also with other pins close by. With VoiceOver, pins and the dot are read out, and pins can be opened.
