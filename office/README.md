@@ -80,7 +80,7 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | Pull requests and merging | `lib/github.mjs` |
 | Starting and closing the app | `app/start.mjs`, `app/main.mjs` |
 | The window | `app/browser.mjs`, and `public/bridge.js` on the page's side |
-| The floor and the people | `public/scene.js`, `public/people.js` |
+| The floor and the people | `public/scene.js`, `public/people.js`, and `public/props.js` for rewards and small pictures |
 | The lights: which rooms have a switch, and when | `public/scene.js`, `LIGHTS` and `lamps` |
 | The picture of the rooms | `public/floor.webp` with the lights on, `public/floor-dark.webp` with them off (places in `scene.js` are measured in its pixels) |
 

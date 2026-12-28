@@ -21,7 +21,12 @@
 </header>
 <p id="notice" class="notice" role="status" hidden></p>
 <main>
-  <section class="floor" aria-label="The office floor"><canvas id="scene" role="img" aria-label="A pixel office. The Team tab lists the same people and what they are doing."></canvas><div id="recent" class="recent" aria-hidden="true"></div></section>
+  <section class="floor" aria-label="The office floor"><canvas id="scene" role="img" aria-label="A pixel office. The Team tab lists the same people and what they are doing."></canvas>
+    <div class="desk">
+      <section class="staffed" aria-labelledby="now-title"><h2 id="now-title">Working now</h2><div id="now" class="cards"></div></section>
+      <section class="heard" aria-hidden="true"><h2>Just said</h2><div id="recent" class="recent"></div></section>
+    </div>
+  </section>
   <aside>
     <nav id="tabs" role="tablist" aria-label="Office panels"></nav>
     <div id="panel" role="tabpanel" tabindex="0"></div>

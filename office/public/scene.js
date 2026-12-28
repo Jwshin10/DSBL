@@ -1,31 +1,29 @@
 // The office floor. It only shows the state it is given: people walk to where their status puts them.
 // The rooms are a picture, floor.webp. Every place below is measured in that picture's own pixels.
 
-import { drawPerson, lookOf } from './people.js'
+import { drawCat, drawPerson, lookOf, TALL } from './people.js'
+import { INK } from './pixels.js'
+import { arcade, fishTank, flowers, icon, trophy } from './props.js'
 
 const W = 640
 const H = 360
 const PICTURE = 1672 / W
-const INK = '#232a3d'
 
 const px = (n) => n / PICTURE
 const point = ([x, y]) => ({ x: px(x), y: px(y) })
 
 // Where people can walk: points, and which of them connect. Doors are the only way between rooms.
 const WAYS = {
-  conference: [472, 298], conferenceDoor: [472, 410],
-  coding: [645, 296], codingDoor: [645, 410],
-  studio: [1199, 302], studioDoor: [1199, 410],
-  west: [413, 410], design: [413, 748], designLane: [413, 822],
-  east: [1366, 410], breakRoom: [1366, 762],
-  left: [645, 475], middle: [836, 475], right: [1010, 475], rightTop: [1010, 410],
-  entrance: [836, 675], outside: [836, 862],
+  conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], studio: [1199, 300], studioDoor: [1199, 442],
+  west: [413, 442], designDoor: [413, 594], design: [413, 748], designLane: [413, 822],
+  left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], breakDoor: [1366, 597], breakRoom: [1366, 768],
+  entrance: [836, 640], outside: [836, 862],
 }
 const LINKS = [
-  ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'],
-  ['codingDoor', 'left'], ['left', 'middle'], ['middle', 'right'], ['right', 'rightTop'], ['rightTop', 'studioDoor'],
-  ['studio', 'studioDoor'], ['studioDoor', 'east'], ['east', 'breakRoom'], ['west', 'design'], ['design', 'designLane'],
-  ['middle', 'entrance'], ['entrance', 'outside'],
+  ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'], ['codingDoor', 'left'],
+  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'studioDoor'], ['studio', 'studioDoor'],
+  ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['west', 'designDoor'], ['designDoor', 'design'], ['design', 'designLane'],
+  ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'],
 ]
 
 /** A place to be. `way` is the walking point it hangs on, and `out` leads from the place to that point. */
@@ -35,9 +33,10 @@ const BACK = { back: true }
 
 export const SEATS = {
   coding: [
-    ...[727, 838, 948].map((x) => at('coding', x, 162, [[x, 174], [660, 174], [660, 296]], { label: 178 })),
+    // The first of these sits next to the name of the room, so the bubble moves off it.
+    ...[727, 838, 948].map((x) => at('coding', x, 162, [[x, 174], [655, 174], [655, 296]], { label: 178, shift: x === 727 ? -10 : 0 })),
     ...[793, 887, 708, 970].map((x) => at('coding', x, 270, [[x, 296]], { ...BACK, label: 283 })),
-    ...[787, 889].map((x) => at('coding', x, 162, [[x, 174], [660, 174], [660, 296]], { label: 178 })),
+    ...[787, 889].map((x) => at('coding', x, 162, [[x, 174], [655, 174], [655, 296]], { label: 178 })),
   ],
   studio: [
     at('studio', 1201, 262, [[1201, 302]], { ...BACK, label: 274 }),
@@ -58,14 +57,14 @@ export const SEATS = {
 const ROOM = { coding: 'coding', board: 'coding', design: 'design', research: 'studio', marketing: 'studio', ideas: 'studio' }
 const HOME = {
   mina: at('middle', 868, 432, [], { label: 436 }),
-  gus: at('west', 292, 508),
+  gus: at('west', 298, 494, [[392, 494]], { label: 520 }),
 }
 export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
 export const BREAK = [
   [1105, 800], [1212, 798], [1427, 795], [1015, 805], [1300, 800], [1541, 795], [1258, 785], [1160, 822], [1484, 822], [1240, 765], [1060, 822], [1395, 822], [1130, 752], [1366, 815],
 ].map(([x, y]) => at('breakRoom', x, y, [[x, y]]))
 const DOOR = at('outside', 836, 862)
-const OVERFLOW = [[1330, 500], [1290, 540], [1420, 560]].map(([x, y]) => at('east', x, y, [[1366, y]]))
+const OVERFLOW = [[1250, 484], [1298, 484], [1344, 484]].map(([x, y]) => at('aisle', x, y, [[1199, y]]))
 
 /** The parts of the picture that stand in front of someone: [left, top, right, bottom], and the line that decides who is in front. */
 const FRONT = [
@@ -76,31 +75,54 @@ const FRONT = [
   { line: 280, parts: [[1392, 241, 1448, 280], [1383, 250, 1457, 270]] },
   { line: 305, parts: [[1402, 279, 1437, 304]] },
   ...[[197, 768], [253, 768], [517, 768], [601, 768]].map(([x, y]) => ({ line: 803, parts: [[x - 16, y, x + 16, y + 28]] })),
-  { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411]] },
+  { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411], [798, 389, 838, 409]] },
+  { line: 532, parts: [[263, 451, 313, 484], [324, 463, 352, 486], [249, 482, 361, 541]] },
+  // Walls hide whoever walks through behind them, except where the doors are.
+  { line: 422, parts: [[112, 309, 1562, 343], [112, 343, 440, 423], [492, 343, 629, 423], [681, 343, 1173, 423], [1225, 343, 1566, 423]] },
+  { line: 718, parts: [[94, 600, 692, 642], [92, 642, 387, 722], [439, 642, 692, 722]] },
+  { line: 730, parts: [[987, 600, 1582, 650], [987, 650, 1340, 734], [1392, 650, 1588, 734]] },
 ]
 
-/** The outline of each room with a light switch. The lobby is always lit. */
+/** The openings in the walls: [middle, top, bottom]. Whoever is in one shows only below its top, not above the wall as well. */
+const DOORS = [[466, 343, 423], [655, 343, 423], [1199, 343, 423], [413, 642, 722], [1366, 650, 734]].map((door) => door.map(px))
+
+/** The outline of each room with a light switch, and of its doorway where that shows in the lobby. The lobby is always lit. */
 const LIGHTS = {
-  conference: [[125, 48], [558, 48], [556, 313], [112, 313]],
-  coding: [[577, 48], [1103, 48], [1103, 307], [577, 307]],
-  studio: [[1115, 48], [1550, 48], [1559, 313], [1115, 313]],
-  design: [[99, 567], [345, 567], [345, 603], [391, 603], [391, 722], [435, 722], [435, 612], [672, 612], [672, 628], [692, 628], [692, 827], [80, 827], [99, 590]],
-  breakRoom: [[982, 630], [1002, 630], [1002, 613], [1342, 613], [1342, 738], [1391, 738], [1391, 613], [1582, 613], [1597, 827], [984, 827]],
+  conference: [[[125, 48], [558, 48], [556, 309], [113, 309]], [[440, 343], [492, 343], [492, 423], [440, 423]]],
+  coding: [[[577, 48], [1103, 48], [1103, 309], [577, 309]], [[629, 343], [681, 343], [681, 423], [629, 423]]],
+  studio: [[[1115, 48], [1550, 48], [1559, 309], [1115, 309]], [[1173, 343], [1225, 343], [1225, 423], [1173, 423]]],
+  design: [[[94, 615], [672, 615], [672, 628], [692, 628], [692, 827], [80, 827]]],
+  breakRoom: [[[987, 636], [1002, 615], [1581, 615], [1596, 827], [987, 827]]],
 }
 const BUILDING = [[108, 30], [1583, 30], [1640, 902], [36, 902]]
 
 /** The room someone stands in, or null for the lobby and outside. */
 export function roomAt(place) {
   const [x, y] = [place.x * PICTURE, place.y * PICTURE]
-  for (const [name, outline] of Object.entries(LIGHTS)) {
+  for (const [name, outlines] of Object.entries(LIGHTS)) {
     let inside = false
-    outline.forEach(([ax, ay], i) => {
-      const [bx, by] = outline.at(i - 1)
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
-    })
+    for (const outline of outlines) {
+      outline.forEach(([ax, ay], i) => {
+        const [bx, by] = outline.at(i - 1)
+        if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
+      })
+    }
     if (inside) return name
   }
   return null
+}
+
+/** The screens people work at, by the place where they sit: [left, top, width, height]. */
+const SCREENS = new Map([[708, 687, 203, 50, 20], [793, 764, 204, 32, 18], [887, 870, 204, 42, 18], [970, 952, 204, 40, 18], [1201, 1198, 184, 27, 19], [517, 486, 724, 34, 19], [601, 597, 724, 30, 19], [253, 228, 724, 40, 19], [197, 160, 718, 44, 24]].map(([seat, ...where]) => [seat, where.map(px)]))
+
+/** The small picture for what an agent does with a tool. */
+export function doing(activity) {
+  const tool = (activity ?? '').split(':')[0]
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) return 'write'
+  if (/^(Read|Notebook)/.test(tool)) return 'read'
+  if (/^(Web|Grep|Glob|ToolSearch)/.test(tool)) return 'search'
+  if (/message|ask|tell|share/i.test(tool)) return 'chat'
+  return tool ? 'run' : null
 }
 
 /** Rewards for finished work, in the order they arrive. */
@@ -283,26 +305,38 @@ export function createScene(canvas, { onPick }) {
   function lightFloor() {
     const dusk = evening(new Date())
     const levels = [...lights].map(([name, light]) => [name, brightness(light)])
-    const next = [dusk, ...levels.map(([, level]) => level.toFixed(3))].join()
+    const next = [dusk, state.name, ...levels.map(([, level]) => level.toFixed(3))].join()
     if (next === mixed) return
     mixed = next
     if (ground.width !== floor.naturalWidth) Object.assign(ground, { width: floor.naturalWidth, height: floor.naturalHeight })
     mix.globalAlpha = 1
     mix.drawImage(floor, 0, 0)
-    const darken = (amount, outline, outside) => {
+    const darken = (amount, outlines, outside) => {
       if (!amount) return
       mix.save()
       mix.beginPath()
       if (outside) mix.rect(0, 0, ground.width, ground.height)
-      outline.forEach(([x, y], i) => (i ? mix.lineTo(x, y) : mix.moveTo(x, y)))
-      mix.closePath()
+      for (const corners of outlines) {
+        corners.forEach(([x, y], i) => (i ? mix.lineTo(x, y) : mix.moveTo(x, y)))
+        mix.closePath()
+      }
       mix.clip('evenodd')
       mix.globalAlpha = amount
       mix.drawImage(dark, 0, 0)
       mix.restore()
     }
-    darken(dusk, BUILDING, true)
+    darken(dusk, [BUILDING], true)
     for (const [name, level] of levels) darken(1 - level, LIGHTS[name])
+    // The name of the office, woven into the rug at the entrance
+    const words = state.name.toUpperCase()
+    mix.textAlign = 'center'
+    mix.textBaseline = 'middle'
+    mix.font = '56px "Jersey 10"'
+    mix.font = `${Math.min(56, (56 * 176) / mix.measureText(words).width)}px "Jersey 10"`
+    mix.fillStyle = '#6d6c92'
+    mix.fillText(words, 836, 544)
+    mix.fillStyle = '#fff8e8'
+    mix.fillText(words, 836, 541)
   }
 
   /** Cuts pieces out of the picture again, so that people can stand behind them. */
@@ -310,94 +344,120 @@ export function createScene(canvas, { onPick }) {
     for (const [x0, y0, x1, y1] of parts) ctx.drawImage(ground, x0, y0, x1 - x0, y1 - y0, px(x0), px(y0), px(x1 - x0), px(y1 - y0))
   }
 
-  function plate(name, x, y, color) {
-    ctx.font = '6px Silkscreen'
-    ctx.textAlign = 'center'
-    const w = Math.ceil(ctx.measureText(name).width) + 6
-    r(color, x - w / 2, y, w, 7)
-    ctx.fillStyle = INK
-    ctx.fillText(name, x, y + 5.4)
+  /** A name below someone's feet, with a light for how they are doing. */
+  function plate(person, x, y, chosen) {
+    ctx.font = '8.1px "Jersey 10"'
+    ctx.textAlign = 'left'
+    const busy = person.status !== 'idle'
+    const w = ctx.measureText(person.name).width + (busy ? 10 : 6)
+    const left = x - w / 2
+    ctx.fillStyle = chosen ? '#f5c851' : 'rgba(29,24,40,.82)'
+    ctx.beginPath()
+    ctx.roundRect(left, y, w, 8.2, 2)
+    ctx.fill()
+    if (busy) r(person.status === 'working' ? '#7fd17a' : '#b9a2f2', left + 3, y + 3, 2.6, 2.6)
+    ctx.fillStyle = chosen ? INK : '#fff8e8'
+    ctx.fillText(person.name, left + (busy ? 7.2 : 3), y + 6.3)
   }
 
-  /** Rewards and the cat. Each is drawn around its own spot in the picture. */
+  /** Rewards and the cat, each on its own spot in the picture. */
   function rewards(t) {
-    const has = (n) => state.stars >= n
     const layers = []
-    const add = (x, y, paint) => layers.push([px(y), () => {
+    const add = (stars, x, y, paint, line = y) => state.stars >= stars && layers.push([px(line), () => paint(px(x), px(y))])
+    add(1, 684, 588, (x, y) => flowers(ctx, x, y))
+    add(4, 1396, 440, (x, y) => arcade(ctx, x, y, t))
+    add(7, 1283, 590, (x, y) => fishTank(ctx, x, y, t))
+    add(10, 1300, 356, (x, y) => {
+      const on = Math.floor(t / 1700) % 9 > 0
       ctx.save()
-      ctx.translate(Math.round(px(x)), Math.round(px(y)))
-      paint()
-      ctx.restore()
-    }])
-    /** A block with a dark edge, like everything else in the picture. */
-    const block = (color, x, y, w, h) => {
-      r('#12111c', x - 0.7, y - 0.7, w + 1.4, h + 1.4)
-      r(color, x, y, w, h)
-    }
-    if (has(1)) add(700, 560, () => {
-      block('#8a4f33', -5, -8, 10, 8)
-      block('#3d7a45', -7, -19, 14, 11)
-      block('#58994f', -4, -25, 9, 10)
-      r('#d98aa0', -5, -20, 3, 3)
-      r('#e3c27a', 3, -17, 3, 3)
-      r('#d98aa0', 0, -24, 2, 2)
-    })
-    if (has(4)) add(1520, 592, () => {
-      block('#4a3a78', -9, -40, 18, 40)
-      r('#f2c94c', -9, -40, 18, 4)
-      block('#17202e', -7, -33, 14, 11)
-      r(['#e58f86', '#9cc49a', '#8fb8d8'][Math.floor(t / 300) % 3], -5 + (Math.floor(t / 180) % 9), -28, 2, 2)
-      r('#2f2552', -9, -20, 18, 4)
-      r('#c4574f', -5, -21, 2, 2)
-    })
-    if (has(7)) add(1290, 590, () => {
-      block('#643620', -20, -10, 40, 10)
-      block('#7db6e0', -20, -27, 40, 16)
-      r('#e6d8ba', -20, -13, 40, 2)
-      r('#3d7a45', 12, -20, 2, 7)
-      for (const [i, c] of ['#e88b4d', '#f2c94c', '#e58f86'].entries()) r(c, -18 + (Math.sin(t / (1500 + i * 400) + i * 2) + 1) * 15, -25 + i * 4, 4, 2)
-    })
-    if (has(10)) add(1395, 338, () => {
-      ctx.font = 'bold 9px Silkscreen'
+      ctx.font = '13.4px "Jersey 10"'
       ctx.textAlign = 'center'
-      ctx.fillStyle = Math.floor(t / 1700) % 9 ? '#e4577e' : '#8f5468'
-      ctx.fillText('SHIP IT', 0, 0)
+      ctx.shadowColor = '#ff6f9c'
+      ctx.shadowBlur = on ? 14 : 0
+      ctx.fillStyle = on ? '#ff5c8d' : '#b98a98'
+      ctx.fillText('SHIP IT', x, y)
+      ctx.restore()
+    }, 423)
+    add(15, 560, 368, (x, y) => trophy(ctx, x, y, t), 423)
+    if (state.stars < 2) return layers
+    const nap = Math.floor(cat.clock / 9000) % 3 === 0
+    const loved = t - cat.petted < 1600
+    // It walks up and down the hall, and sits down for a moment at each end.
+    const stride = Math.cos(cat.clock / 5000)
+    const pose = nap ? 'nap' : loved || Math.abs(stride) < 0.22 ? 'sit' : 'walk'
+    const [x, y] = nap ? [533, 578] : [800 + Math.sin(cat.clock / 5000) * 90, 634]
+    Object.assign(cat, { here: true, x: px(x), y: px(y) })
+    add(2, x, y, (cx, cy) => {
+      drawCat(ctx, cx, cy, { pose, frame: still.matches ? 0 : Math.floor(t / { nap: 1100, sit: 520, walk: 190 }[pose]) % 2, facing: !nap && stride < 0 ? -1 : 1, happy: loved })
+      if (!nap || loved || still.matches) return
+      ctx.fillStyle = '#5f669a'
+      for (const start of [0, 0.5]) {
+        const rise = (t / 2600 + start) % 1
+        ctx.globalAlpha = 1 - rise
+        ctx.font = `${7 + rise * 3}px "Jersey 10"`
+        ctx.fillText('z', cx + 7 + rise * 5, cy - 8 - rise * 9)
+      }
+      ctx.globalAlpha = 1
     })
-    if (has(15)) add(776, 452, () => {
-      block('#f2c94c', -4, -25, 8, 6)
-      r('#d6a62f', -2, -18, 4, 4)
-      r('#f2c94c', -6, -24, 12, 2)
-    })
-    if (has(2)) {
-      const nap = Math.floor(cat.clock / 9000) % 3 === 0
-      const turn = Math.cos(cat.clock / 5000) < 0 ? -1 : 1
-      const [x, y] = nap ? [533, 578] : [740 + Math.sin(cat.clock / 5000) * 90, 622]
-      Object.assign(cat, { here: true, x: px(x), y: px(y) })
-      add(x, y, () => {
-        ctx.scale(nap ? 1 : turn, 1)
-        block('#c07f3e', -8, Math.floor(t / 600) % 2 ? -9 : -7, 3, 5)
-        block('#e0a05a', -5, -5, 10, 5)
-        block('#e0a05a', nap ? 3 : 4, -9, 6, 6)
-        r('#c07f3e', 4, -11, 2, 2)
-        r('#c07f3e', 8, -11, 2, 2)
-        if (!nap) for (const dx of [-4, 3]) r('#c07f3e', dx, 0, 2, 2)
-      })
-    }
     return layers
+  }
+
+  /** The time on the wall is the real time. */
+  function wallClock(date) {
+    const [x, y] = [px(1449), px(351)]
+    for (const [color, size] of [[INK, 7], ['#c9744a', 6.2], ['#fff8e8', 4.9]]) {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(x, y, size, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    const hand = (turn, length, width) => {
+      ctx.strokeStyle = INK
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + Math.sin(turn * Math.PI * 2) * length, y - Math.cos(turn * Math.PI * 2) * length)
+      ctx.stroke()
+    }
+    hand((date.getHours() % 12) / 12 + date.getMinutes() / 720, 2.6, 1.1)
+    hand(date.getMinutes() / 60, 4, 0.8)
+  }
+
+  /** Lines of work scroll over a screen while someone sits at it. */
+  function screen([x, y, w, h], t, seed) {
+    r('#16263e', x, y, w, h)
+    const first = Math.floor((still.matches ? 0 : t / 420) + seed)
+    for (let i = 0; i < Math.floor(h / 1.9); i++) {
+      const n = first + i
+      r(['#8fd0f0', '#9cdc8c', '#f5c851', '#8fd0f0'][n % 4], x + 1 + (n % 3), y + 0.7 + i * 1.9, Math.min(w - 4, w * (((n * 37 + seed * 13) % 60) / 100 + 0.2)), 0.9)
+    }
+  }
+
+  /** Steam over the coffee machine in the Break Room, while its light is on. */
+  function steam(t) {
+    if (still.matches || lights.get('breakRoom').on < 1) return
+    for (let i = 0; i < 3; i++) {
+      const rise = (t / 2400 + i / 3) % 1
+      ctx.globalAlpha = 0.7 * (1 - rise)
+      r('#ffffff', px(1140) + Math.sin(rise * 7 + i) * 1.6, px(686) - rise * 11, 1.8, 1.8)
+    }
+    ctx.globalAlpha = 1
   }
 
   /** One parcel in the lobby for each finished piece of work waiting for the owner. */
   function parcels(t, dt) {
     const box = (x, y) => {
-      r('#12111c', x - 0.7, y - 0.7, 15.4, 14.4)
-      r('#c98f5a', x, y, 14, 13)
-      r('#e0ad78', x, y, 14, 3)
-      r('#a86f40', x, y + 10, 14, 3)
-      r('#f2dfae', x + 6, y, 2, 13)
+      r(INK, x - 0.8, y - 0.8, 15.6, 14.6)
+      r('#d9a066', x, y, 14, 13)
+      r('#efc08a', x, y, 14, 3.4)
+      r('#b47a46', x, y + 11, 14, 2)
+      r('#b47a46', x + 12.4, y + 3.4, 1.6, 9)
+      r('#fff0c8', x + 5.6, y, 2.6, 13)
+      r('#cc5c50', x + 9.4, y + 6, 2, 2)
     }
     const waiting = state.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length
-    for (let i = 0; i < Math.min(waiting, 6); i++) box(px(135) + (i % 3) * 16, px(490) - Math.floor(i / 3) * 14 - (still.matches ? 0 : Math.abs(Math.sin(t / 420 + i)) * 1.5))
-    if (waiting) tag(`${waiting} for you`, px(198), px(362), '#e6b84c', INK)
+    for (let i = 0; i < Math.min(waiting, 6); i++) box(px(112) + (i % 3) * 17, px(548) - Math.floor(i / 3) * 14 - (still.matches ? 0 : Math.abs(Math.sin(t / 420 + i)) * 1.5))
+    if (waiting) tag(`${waiting} for you`, px(170), px(506) - (waiting > 3 ? 14 : 0), '#f5c851', INK)
     if (sending <= 0) return
     // A parcel on its way out of the front door
     sending = still.matches ? 0 : Math.max(0, sending - dt / 3)
@@ -405,29 +465,56 @@ export function createScene(canvas, { onPick }) {
   }
 
   function tag(text, x, y, back, color) {
-    ctx.font = '6px Silkscreen'
+    ctx.font = '9px "Jersey 10"'
     ctx.textAlign = 'center'
-    const w = Math.ceil(ctx.measureText(text).width) + 8
-    r(back, x - w / 2, y, w, 9)
+    const w = Math.ceil(ctx.measureText(text).width) + 9
+    r(INK, x - w / 2 - 1, y - 1, w + 2, 12)
+    r(back, x - w / 2, y, w, 10)
+    r('rgba(255,255,255,.35)', x - w / 2, y, w, 1.2)
     ctx.fillStyle = color
-    ctx.fillText(text, x, y + 6.6)
+    ctx.fillText(text, x, y + 7.4)
   }
 
-  function bubble(text, x, y, { back = '#fffaf0', edge = INK, color = INK } = {}) {
-    ctx.font = '500 6.2px "IBM Plex Mono", monospace'
+  // Where bubbles already are in this frame, so that none covers another
+  let taken = []
+  function cloud(x, y, w, h, back, shift = 0) {
+    let left = Math.max(2, Math.min(W - w - 2, x - w / 2 + shift))
+    let top = Math.max(2, y - h)
+    for (let tries = 0; tries < 8; tries++) {
+      const hit = taken.find((b) => left < b.x + b.w + 1 && left + w + 1 > b.x && top < b.y + b.h + 1 && top + h + 1 > b.y)
+      if (!hit) break
+      top = hit.y - h - 1.5
+      if (top < 2) [left, top] = [Math.min(W - w - 2, hit.x + hit.w + 1.5), Math.max(2, y - h)]
+    }
+    taken.push({ x: left, y: top, w, h })
+    const tip = Math.max(left + 5, Math.min(left + w - 5, x))
+    for (const [color, grow, drop] of [[INK, 0.9, 4], [back, 0, 2.4]]) {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(left - grow, top - grow, w + grow * 2, h + grow * 2, 2.4)
+      ctx.moveTo(tip - 1.7 - grow, top + h - 0.2)
+      ctx.lineTo(tip, top + h + drop)
+      ctx.lineTo(tip + 1.7 + grow, top + h - 0.2)
+      ctx.fill()
+    }
+    return [left, top]
+  }
+
+  function bubble(text, x, y, back = '#fffaf0') {
+    ctx.font = '600 6.4px "IBM Plex Sans", sans-serif'
     ctx.textAlign = 'left'
-    const w = Math.ceil(ctx.measureText(text).width) + 8
-    const left = Math.max(2, Math.min(W - w - 2, x - w / 2))
-    r(edge, left, y - 11, w, 11)
-    r(back, left + 1, y - 10, w - 2, 9)
-    r(edge, x - 2, y, 4, 1)
-    r(back, x - 1, y - 1, 2, 1)
-    r(edge, x - 1, y + 1, 2, 1)
-    ctx.fillStyle = color
-    ctx.fillText(text, left + 4, y - 3.4)
+    const lines = ['']
+    for (const word of text.split(/\s+/)) {
+      const longer = `${lines.at(-1)} ${word}`.trim()
+      if (longer.length > 28 && lines.at(-1)) lines.push(word.slice(0, 28))
+      else lines[lines.length - 1] = longer.slice(0, 28)
+    }
+    if (lines.length > 2) lines[1] += '…'
+    const shown = lines.slice(0, 2)
+    const [left, top] = cloud(x, y, Math.max(...shown.map((l) => ctx.measureText(l).width)) + 8, shown.length * 8 + 3.4, back)
+    ctx.fillStyle = INK
+    shown.forEach((l, i) => ctx.fillText(l, left + 4, top + 7.6 + i * 8))
   }
-
-  const short = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text)
 
   function pet() {
     const now = performance.now()
@@ -447,7 +534,7 @@ export function createScene(canvas, { onPick }) {
       const left = x - dot * 3.5 + (still.matches ? 0 : Math.sin(age * 7) * 2)
       const top = y - dot * 6 - (still.matches ? 0 : age * 20)
       ctx.globalAlpha = Math.min(1, (1 - age) * 3)
-      for (const [grow, color] of [[0.8, '#12111c'], [0, '#e4577e']]) {
+      for (const [grow, color] of [[0.8, INK], [0, '#e4577e']]) {
         HEART.forEach((row, j) => [...row].forEach((c, i) => c === '#' && r(color, left + i * dot - grow, top + j * dot - grow, dot + grow * 2 + 0.1, dot + grow * 2 + 0.1)))
       }
       r('#ffd3dd', left + dot, top + dot, dot, dot)
@@ -457,13 +544,18 @@ export function createScene(canvas, { onPick }) {
 
   const speaking = ({ person }) => person.say && Date.now() - person.say.at < 9000
 
-  function speech(actor, t) {
+  /** Words when someone speaks or is pointed at. Otherwise a small picture of what they do. */
+  function speech(actor, t, chosen) {
     const { person } = actor
     if (actor.leaving) return
-    const y = actor.y - 31 - (actor.path.length ? 0 : (Math.round(actor.x / 54) % 2) * 10)
-    if (speaking(actor)) return bubble(short(person.say.text, 30), actor.x, y, { back: '#fdf0c4' })
-    if (person.status === 'thinking') return bubble('.'.repeat(1 + (Math.floor(t / 400) % 3)).padEnd(3), actor.x, y)
-    if (person.status !== 'idle' && person.activity) bubble(short(person.activity, 21), actor.x, y)
+    const y = actor.y - TALL - 5
+    if (speaking(actor)) return bubble(person.say.text, actor.x, y, '#fff0bd')
+    if (chosen) return bubble(person.status === 'idle' ? person.role : person.activity || person.task || 'Thinking', actor.x, y)
+    if (person.status === 'idle') return
+    const shows = { meeting: 'chat', scouting: 'idea', working: doing(person.activity) }[person.status]
+    const [left, top] = cloud(actor.x, y, 13, 12, '#fffaf0', actor.path.length ? 0 : actor.place.shift)
+    if (shows) return icon(ctx, shows, left + 6.5, top + 6 + (still.matches ? 0 : Math.round(Math.sin(t / 320 + actor.phase) * 0.6)))
+    for (let i = 0; i < 3; i++) r(Math.floor(t / 320) % 4 > i || still.matches ? '#7d6bc0' : '#d9d3e4', left + 2.4 + i * 3.1, top + 5, 2, 2)
   }
 
   // ---- One frame ----------------------------------------------------------------
@@ -474,7 +566,8 @@ export function createScene(canvas, { onPick }) {
       const goal = actor.path[0]
       const [dx, dy] = [goal.x - actor.x, goal.y - actor.y]
       const far = Math.hypot(dx, dy)
-      if (Math.abs(dx) > 1) actor.facing = Math.sign(dx)
+      actor.heading = Math.abs(dx) >= Math.abs(dy) ? 'side' : dy < 0 ? 'back' : 'front'
+      if (Math.abs(dx) > 0.1) actor.facing = Math.sign(dx)
       if (far <= left) {
         Object.assign(actor, { x: goal.x, y: goal.y })
         actor.path.shift()
@@ -523,33 +616,52 @@ export function createScene(canvas, { onPick }) {
     }
     // The front doors open for whoever walks through
     if (list.some(([, a]) => Math.abs(a.x - px(836)) < 3 && a.y > px(690) && a.y < px(850))) {
-      r('#12111c', px(790), px(711), px(92), px(72))
-      r('#cdbcb0', px(796), px(717), px(80), px(66))
+      r(INK, px(790), px(711), px(92), px(72))
+      r('#f3dfca', px(796), px(717), px(80), px(66))
+    }
+    for (const [, actor] of list) {
+      const working = !actor.path.length && actor.place === actor.seat && actor.place.back && actor.person.status !== 'idle'
+      const at = working && SCREENS.get(Math.round(actor.x * PICTURE))
+      if (at) screen(at, now, Math.floor(actor.phase * 7))
     }
     // Paint from the back of a room to the front.
-    const layers = [...rewards(now), ...FRONT.map(({ line, parts }) => [px(line), () => front(parts)])]
-    for (const [, actor] of list) {
+    const layers = [...rewards(now), [px(423), () => wallClock(new Date())], [px(731), () => steam(now)], ...FRONT.map(({ line, parts }) => [px(line), () => front(parts)])]
+    for (const [id, actor] of list) {
       const sitting = !actor.path.length
       const busy = sitting && actor.place === actor.seat && actor.person.status !== 'idle'
-      layers.push([actor.y, () => drawPerson(ctx, actor.x, actor.y, actor.look, {
-        walking: sitting ? 0 : now / 130,
-        facing: sitting ? 1 : actor.facing,
-        back: busy && actor.place.back && !speaking(actor),
-        blink: (now / 1000 + actor.phase) % 4 < 0.14,
-        bob: !still.matches && sitting && (now / 900 + actor.phase) % 2 < 1 ? 1 : 0,
-        typing: busy && !still.matches ? 1 + (Math.floor(now / 140) % 2) : 0,
-      })])
+      const view = !sitting ? actor.heading ?? 'front' : busy && actor.place.back && !speaking(actor) ? 'back' : 'front'
+      const door = DOORS.find(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top + 4 && actor.y < bottom)
+      layers.push([actor.y, () => {
+        ctx.save()
+        if (door) {
+          ctx.beginPath()
+          ctx.rect(door[0] - 20, door[1], 40, 60)
+          ctx.clip()
+        }
+        drawPerson(ctx, actor.x, actor.y, actor.look, {
+          view,
+          step: sitting ? 0 : Math.floor(now / 115 + actor.phase) % 4,
+          facing: view === 'side' ? actor.facing : 1,
+          eyes: speaking(actor) && Math.floor(now / 170) % 2 ? 'talk' : (now / 1000 + actor.phase) % 4 < 0.14 ? 'shut' : 'open',
+          bob: !still.matches && sitting && (now / 900 + actor.phase) % 2 < 1 ? 0.6 : 0,
+          reach: busy && !still.matches ? (Math.floor(now / 150 + actor.phase) % 2 ? 1 : -1) : 0,
+          lit: id === picked,
+        })
+        ctx.restore()
+      }])
     }
     for (const [, paint] of layers.sort((a, b) => a[0] - b[0])) paint()
     for (const [id, actor] of list) {
-      if (actor.leaving) continue
+      if (actor.leaving || DOORS.some(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top - 18 && actor.y < bottom)) continue
       const seated = !actor.path.length && actor.place.label
-      plate(actor.person.name, actor.x, seated ? px(seated) : actor.y + 1.5, id === picked ? '#f2c94c' : '#fffaf0')
+      plate(actor.person, actor.x, seated ? px(seated) : actor.y + 2.4, id === picked)
     }
-    for (const [, actor] of list) speech(actor, now)
-    love(now)
     const ideas = state.pitches.filter((p) => p.status === 'open').length
-    if (ideas) tag(`${ideas} ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(127), '#c23a43', '#fffaf0')
+    if (ideas) tag(`${ideas} ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(22), '#e4577e', '#ffffff')
+    // From the front of the floor to the back, and whoever is pointed at last, so on top
+    taken = []
+    for (const [id, actor] of list.sort((a, b) => (a[0] === picked) - (b[0] === picked) || b[1].y - a[1].y)) speech(actor, now, id === picked)
+    love(now)
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]
       s.life -= dt
@@ -567,7 +679,7 @@ export function createScene(canvas, { onPick }) {
   }
   const onCat = ({ x, y }) => cat.here && Math.abs(x - cat.x) < 14 && y > cat.y - 15 && y < cat.y + 5
   function personAt({ x, y }) {
-    return [...people.entries()].filter(([, a]) => !a.leaving && Math.abs(a.x - x) < 14 && y < a.y + 8 && y > a.y - 28).sort((a, b) => b[1].y - a[1].y)[0]?.[0] ?? null
+    return [...people.entries()].filter(([, a]) => !a.leaving && Math.abs(a.x - x) < 14 && y < a.y + 8 && y > a.y - TALL).sort((a, b) => b[1].y - a[1].y)[0]?.[0] ?? null
   }
   canvas.addEventListener('pointermove', (e) => {
     const place = pointAt(e)
@@ -583,6 +695,6 @@ export function createScene(canvas, { onPick }) {
     if (id) onPick(id)
   })
 
-  Promise.all([floor.decode(), dark.decode(), ...['7px Silkscreen', 'bold 8px Silkscreen', '500 7px "IBM Plex Mono"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
+  Promise.all([floor.decode(), dark.decode(), ...['7px "Jersey 10"', '600 7px "IBM Plex Sans"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
   return { update }
 }
