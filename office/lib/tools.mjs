@@ -29,7 +29,7 @@ export function toolShapes({ areas, team }) {
         title: { type: 'text', max: 90, about: 'What to do, starting with a verb' },
         why: { type: 'text', max: 240, about: 'What changes for the person using the app, in one or two short sentences. The owner decides from this' },
         plan: { type: 'text', max: 1800, about: 'How it works and how to build it, with the files to start from' },
-        improves: { type: 'text', max: 60, optional: true, about: 'Needed when the office is on Polish: the existing feature this makes better or safer' },
+        improves: { type: 'text', max: 60, optional: true, about: 'Needed when the office is improving what already exists: the existing feature this makes better or safer' },
         area: { type: 'choice', values: areas },
         size: { type: 'choice', values: LANES },
         team: { type: 'choice', values: Object.keys(DEPARTMENTS).filter(builds), about: 'design when it is mostly about how something looks or moves, otherwise coding' },

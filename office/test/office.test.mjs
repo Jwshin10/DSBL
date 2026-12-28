@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { chatOf, emptyTokens, Office, spent } from '../lib/office.mjs'
+import { frontDeskPrompt, groupPrompt, talkPrompt } from '../lib/prompts.mjs'
 
 const config = { name: 'Test HQ', project: 'Test', areas: ['map', 'friends', 'capture', 'other'] }
 const tokens = (n) => ({ ...emptyTokens(), input: n, cacheRead: n * 10 })
@@ -127,13 +128,23 @@ test('the switch decides which ideas are taken, and approved work goes on in eit
   assert.deepEqual(office.queue().map((j) => j.urgent), [true, false], 'urgent work goes first')
 })
 
+test('nothing agents read says they are "on Polish", which they took for the language', () => {
+  const { office } = setup()
+  office.setting({ mode: 'polish' })
+  assert.match(office.situation(), /improving what already exists/)
+  assert.doesNotMatch(office.situation(), /on Polish/)
+  const said = { who: office.person('mina'), areas: [], work: [], colleagues: [], members: [], ideas: [], status: '', project: 'Linger', room: 'Everyone', history: ['Mina: Dzień dobry'], message: 'hi' }
+  for (const prompt of [frontDeskPrompt(said), talkPrompt(said), groupPrompt(said)]) assert.match(prompt, /language of the owner's message above/)
+})
+
 test('switching modes sends Theo to plan for the new one', async () => {
   const { office, calls } = setup()
   office.state.settings.autopilot = true
   office.state.planAfter = Infinity
   office.setting({ mode: 'polish' })
   await until(() => calls.length === 1, 'planned')
-  assert.match(calls[0].prompt, /office is on Polish/)
+  assert.match(calls[0].prompt, /improving what already exists/)
+  assert.doesNotMatch(calls[0].prompt, /on Polish/, 'read as the language')
   assert.ok(calls[0].officeTools.pitch_idea.fields.improves)
 })
 
