@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { createGitHub, githubRepo } from './github.mjs'
 
 const run = promisify(execFile)
 const shell = promisify(execShell)
@@ -14,12 +15,6 @@ const exists = (file) => access(file).then(() => true, () => false)
 
 export const slug = (title) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '') || 'work'
-
-/** The web address of a GitHub repository, from either form of remote. */
-export function githubUrl(remote) {
-  const match = remote.trim().match(/github\.com[:/]([^/]+)\/(.+?)(?:\.git)?\/?$/)
-  return match ? `https://github.com/${match[1]}/${match[2]}` : null
-}
 
 /** Which of these files only the owner may approve changes to. An entry ending in / is a whole folder. */
 export const touched = (files, list) => files.filter((f) => list.some((p) => (p.endsWith('/') ? f.startsWith(p) : f === p)))
@@ -108,7 +103,11 @@ export function createWorkspace({ root, home, base, packages = [], checks = [], 
     return true
   }
 
-  const changedFiles = async (cwd, start) => (await git(cwd, 'diff', '--name-only', `${start}...HEAD`)).split('\n').filter(Boolean)
+  /** Null when the project isn't on GitHub. */
+  async function github() {
+    const repo = githubRepo(await git(store, 'remote', 'get-url', 'origin'))
+    return repo && { ...createGitHub({ cwd: store, repo }), url: repo.url }
+  }
 
   return {
     open,
@@ -130,6 +129,7 @@ export function createWorkspace({ root, home, base, packages = [], checks = [], 
       const place = await inTurn(async () => {
         const cwd = await desk(name)
         if (job.place) {
+          await latest()
           await clear(cwd, job.place.branch)
           return { ...job.place, cwd }
         }
@@ -155,16 +155,21 @@ export function createWorkspace({ root, home, base, packages = [], checks = [], 
 
     /** Commits what is on the desk and says what changed. Returns null when nothing did. */
     async finish(job, unfinished = false) {
-      const { cwd, start } = job.place
+      const { cwd } = job.place
       if (await git(cwd, 'status', '--porcelain')) {
         await git(cwd, 'add', '-A')
         await git(cwd, 'commit', '--no-verify', '-m', unfinished ? 'Unfinished work' : job.title, '-m', `Made by ${job.by} in the agent office.`)
       }
-      const files = await changedFiles(cwd, start)
+      // Only this job's own changes, also after the latest version was merged into its branch.
+      const range = `origin/${base}...HEAD`
+      const files = (await git(cwd, 'diff', '--name-only', range)).split('\n').filter(Boolean)
       if (!files.length) return null
-      const [stat, diff] = await Promise.all([git(cwd, 'diff', '--stat', `${start}...HEAD`), git(cwd, 'diff', `${start}...HEAD`)])
-      return { base: start, stat, files, diff: diff.length > 60_000 ? `${diff.slice(0, 60_000)}\n… the rest is on the branch` : diff }
+      const [stat, diff, head] = await Promise.all([git(cwd, 'diff', '--stat', range), git(cwd, 'diff', range), git(cwd, 'rev-parse', 'HEAD')])
+      return { head, stat, files, diff: diff.length > 60_000 ? `${diff.slice(0, 60_000)}\n… the rest is on the branch` : diff }
     },
+
+    /** What changed on a job's branch after an earlier commit. */
+    since: async (job, commit) => (await git(job.place.cwd, 'diff', `${commit}..HEAD`)).slice(0, 60_000),
 
     /** Runs every check that fits the changed files, all at the same time. */
     async check(job, signal) {
@@ -178,29 +183,41 @@ export function createWorkspace({ root, home, base, packages = [], checks = [], 
       }))
     },
 
-    /** Sends the branch to GitHub and opens a pull request if the GitHub tool is here. Never merges. */
+    /** Sends the branch to GitHub and opens a pull request. Merging is a separate step that only the owner starts. */
     async ship(job) {
       const { branch } = job.place
       await git(store, 'push', '--quiet', 'origin', `refs/heads/${branch}:refs/heads/${branch}`)
-      if (job.pr?.opened) return job.pr
-      const repo = githubUrl(await git(store, 'remote', 'get-url', 'origin'))
+      const sha = await git(store, 'rev-parse', `refs/heads/${branch}`)
+      if (job.pr?.opened) return { ...job.pr, sha }
+      const hub = await github()
       const checked = job.checks?.length ? `Checks passed: ${job.checks.map((c) => c.name.toLowerCase()).join(', ')}.\n\n` : ''
       const review = job.review?.remark ? `${job.review.by} reviewed it: ${job.review.remark}\n\n` : ''
       const body = `${job.summary}\n\n${checked}${review}Made by ${job.by} in the agent office.`
       try {
-        const { stdout } = await run('gh', ['pr', 'create', '--repo', repo, '--base', base, '--head', branch, '--title', job.title, '--body', body], { cwd: store, windowsHide: true })
-        const made = stdout.match(/https:\/\/\S+\/pull\/\d+/)
-        if (made) return { url: made[0], opened: true }
-      } catch {
-        // No GitHub tool, or not signed in to it: the link opens the same page with one more click.
+        if (hub) return { ...(await hub.open({ branch, base, title: job.title, body })), sha }
+      } catch (error) {
+        console.error('Could not open a pull request:', error.message)
       }
-      return { url: repo && `${repo}/compare/${base}...${branch}?expand=1`, opened: false }
+      // The link opens the same page, with one more click.
+      return { url: hub && `${hub.url}/compare/${base}...${branch}?expand=1`, opened: false, sha }
     },
 
-    /** What the owner did with a pull request: OPEN, MERGED or CLOSED. Null when that can't be read. */
+    /** Whether this computer's GitHub sign-in can open and merge pull requests. */
+    async canMerge() {
+      const hub = await github()
+      if (!hub) throw new Error('The project is not on GitHub.')
+      await hub.ready()
+    },
+
+    /** Merges what the owner said yes to: MERGED, or CONFLICT when the main version changed in the same places. */
+    async merge(job) {
+      return (await github()).merge({ number: job.pr.number, sha: job.pr.sha, title: job.title })
+    },
+
+    /** What became of a pull request: OPEN, MERGED or CLOSED. Null when that can't be read. */
     async outcome(job) {
       if (!job.pr?.opened) return null
-      return run('gh', ['pr', 'view', job.pr.url, '--json', 'state', '--jq', '.state'], { cwd: store, windowsHide: true }).then((r) => r.stdout.trim(), () => null)
+      return (await github()).state(job.pr.number).catch(() => null)
     },
 
     /** Leaves the desk clean. The branch stays, so the work can be picked up again. */
@@ -210,7 +227,7 @@ export function createWorkspace({ root, home, base, packages = [], checks = [], 
     },
 
     async discard(job) {
-      if (job.pr?.opened) await run('gh', ['pr', 'close', job.pr.url], { cwd: store, windowsHide: true }).catch(() => {})
+      if (job.pr?.opened) await (await github()).close(job.pr.number).catch(() => {})
       if (job.place) await inTurn(() => git(store, 'branch', '-D', job.place.branch)).catch(() => {})
       job.place = null
     },

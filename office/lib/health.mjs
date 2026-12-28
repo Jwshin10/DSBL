@@ -26,7 +26,10 @@ export async function checkOffice({ home, base, workspace, account }) {
       if (!copy.ok) throw new Error('There is no copy of the project yet.')
       return run('git', ['push', '--dry-run', 'origin', `refs/remotes/origin/${base}:refs/heads/office/opening-check`], { cwd: store, windowsHide: true, timeout: 120_000 }).then(() => '')
     }),
-    attempt('Opening pull requests', false, 'Without the GitHub tool you get a link that needs one more click. To have pull requests open by themselves, install it from https://cli.github.com and run "gh auth login".', () => run('gh', ['auth', 'status'], { windowsHide: true, timeout: 30_000 }).then(() => '')),
+    attempt('Merging from the office', false, 'The office could not use your GitHub sign-in, so you get a link to GitHub instead of a Merge button. In a terminal in your project folder, run "git push" once, sign in when it asks, then check again.', () => {
+      if (!copy.ok) throw new Error('There is no copy of the project yet.')
+      return workspace.canMerge()
+    }),
     attempt('Claude', true, 'Claude is not signed in on this computer. Open a terminal, run "claude", sign in, then check again.', account),
     attempt('Disk space', true, 'The desks need about 5 GB. Free some space, then check again.', async () => {
       const disk = await statfs(home)

@@ -1,12 +1,12 @@
 # Agent office
 
-A pixel office where Claude agents build and improve Linger on their own. They plan the next feature, build it, check it, review it, and hand you a finished pull request. You decide on big ideas and on every merge.
+A pixel office where Claude agents build and improve Linger. They find ideas, and once you approve one they build it, check it, review it, and hand you a finished pull request. You decide on every idea and on every merge.
 
 It is a desktop app for making Linger, not part of Linger. Nothing in here is published to Expo Go.
 
 ## Set it up (Windows)
 
-You need [Node.js](https://nodejs.org) 22 or newer, [Git for Windows](https://git-scm.com), and Claude Code signed in on this computer (run `claude` in a terminal once). With the [GitHub tool](https://cli.github.com) signed in too (`gh auth login`), pull requests open by themselves. Without it you get a link that needs one more click. The window needs Microsoft Edge, which Windows already has, or Google Chrome.
+You need [Node.js](https://nodejs.org) 22 or newer, [Git for Windows](https://git-scm.com), and Claude Code signed in on this computer (run `claude` in a terminal once). The office opens and merges pull requests with the GitHub sign-in git has saved; if there is none, run `git push` once and sign in. The window needs Microsoft Edge, which Windows already has, or Google Chrome.
 
 Double-click `setup-office.bat`. It installs the app, puts **Linger HQ** on your desktop and opens it. From then on, use that icon. To update the office, close it, pull the new version and double-click `setup-office.bat` again.
 
@@ -23,14 +23,14 @@ Closing the window closes the office. It asks first if someone is still working.
 ## How work moves
 
 1. **An opening check** tries what a job needs: git, a copy of the repository, sending to GitHub, the Claude sign-in and disk space. Nothing starts until those work.
-2. **Theo keeps the queue full.** Fixes and small or medium features start by themselves. Big ideas wait for you under Ideas.
+2. **Theo finds ideas, and you say yes or no.** Every idea waits under Ideas, big or small, three at a time. He looks for more once you have answered most of them. The board of directors (Vera, Otis and June) adds a vote and one sentence each, but you decide and nothing waits for them. After your yes, nobody asks you again about code or commands.
 3. **A builder takes it** at their own desk, a copy of the repository with the packages already installed. Two people never work on the same part of the app at once.
 4. **Checks and a review run at the same time.** If something is wrong, the same builder fixes it, up to two more times.
-5. **It goes to GitHub as a pull request.** The office never merges. If a change touches something sensitive (the database, sign-in, the unlock rules, packages), it waits for your yes first.
+5. **It goes to GitHub as a pull request.** Press **Merge** under Work when you like it. The office waits for GitHub's checks, then merges exactly the version you saw. Nothing is merged without that button, and no agent can press it. If the main version changed in the same places meanwhile, a builder sorts it out and you are asked again. If a change touches something sensitive (the database, sign-in, the unlock rules, packages), it waits for your yes first, unless you approved it as a big feature.
 
-The **Build / Polish** switch changes what the office picks for itself. On Build it makes new features. On Polish it improves what exists; something new is fine when it makes an existing feature better or safer. What you ask for yourself is done on either.
+The **Build / Polish** switch changes which ideas you get. On Build they are new features. On Polish they improve what exists; something new is fine when it makes an existing feature better or safer. What you approved or asked for is done on either.
 
-The office rests when five finished pieces are waiting for you, when the daily budget is used up, or when a plan limit passes the stop line.
+No new ideas come while five finished pieces wait for you. All new work waits when the daily budget is used up or a plan limit passes the stop line. **Autopilot off** stops Theo from looking for ideas by himself; work you approved goes on.
 
 ## The rooms
 
@@ -40,7 +40,7 @@ The office rests when five finished pieces are waiting for you, when the daily b
 | Coding Department | Builders at work, and reviewers checking it |
 | Design | Work on how the app looks and moves |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |
-| Conference Room | Planning and talks with you, big ideas on the screen, and the shared notebook |
+| Conference Room | Planning and talks with you, ideas on the screen, and the shared notebook |
 | Break Room | Whoever is free |
 
 Coding and Design help each other when their own people are busy.
@@ -64,7 +64,7 @@ An `ANTHROPIC_API_KEY` on the computer is ignored, so work uses your plan and no
 
 ## What agents can't do
 
-Commands run without asking you, after Claude's automatic safety check. Agents can't push, merge or publish, and the app keeps GitHub and Expo keys away from them. Only the office itself sends a finished branch.
+Commands run without asking you, after Claude's automatic safety check. Agents can't push, merge or publish, and the app keeps GitHub and Expo keys away from them. Only the office itself sends a finished branch, and only your click merges one.
 
 ## Change it
 
@@ -76,7 +76,8 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | What each role is told | `lib/prompts.mjs` |
 | What each role may run | `lib/agents.mjs`, `KINDS` |
 | How work moves | `lib/office.mjs` |
-| Desks, checks, pull requests | `lib/workspace.mjs` |
+| Desks and checks | `lib/workspace.mjs` |
+| Pull requests and merging | `lib/github.mjs` |
 | Starting and closing the app | `app/start.mjs`, `app/main.mjs` |
 | The window | `app/browser.mjs`, and `public/bridge.js` on the page's side |
 | The floor and the people | `public/scene.js`, `public/people.js` |

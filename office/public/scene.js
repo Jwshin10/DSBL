@@ -156,7 +156,7 @@ export function createScene(canvas, { onPick }) {
   /** Planning and talks with the owner happen in the Conference Room. Whoever is free is in the Break Room. */
   function placeFor(person, actor, now) {
     if (HOME[person.id]) return actor.seat
-    const meeting = person.status === 'scouting' || (person.status !== 'idle' && person.task === 'Talking with you')
+    const meeting = ['scouting', 'meeting'].includes(person.status) || (person.status !== 'idle' && person.task === 'Talking with you')
     if (meeting) actor.spot = freeSpot(TABLE, actor)
     else if (person.status !== 'idle') actor.spot = null
     else if (now - actor.quietSince > 5000) actor.spot = freeSpot(BREAK, actor)
@@ -437,7 +437,7 @@ export function createScene(canvas, { onPick }) {
     }
     for (const [, actor] of list) speech(actor, now)
     const ideas = state.pitches.filter((p) => p.status === 'open').length
-    if (ideas) tag(`${ideas} big ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(127), '#c23a43', '#fffaf0')
+    if (ideas) tag(`${ideas} ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(127), '#c23a43', '#fffaf0')
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]
       s.life -= dt

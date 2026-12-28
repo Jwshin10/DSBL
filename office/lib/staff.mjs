@@ -11,9 +11,9 @@ export const DEPARTMENTS = {
 export const STAFF = [
   { id: 'mina', name: 'Mina', role: 'Manager', dept: 'front', trait: 'warm, quick, organised' },
   { id: 'theo', name: 'Theo', role: 'Ideas and planning', dept: 'ideas', trait: 'curious, inventive, a little theatrical' },
-  { id: 'vera', name: 'Vera', role: 'Reviewer', dept: 'board', trait: 'exacting; asks what could break' },
-  { id: 'otis', name: 'Otis', role: 'Reviewer', dept: 'board', trait: 'calm; looks for the simpler way' },
-  { id: 'june', name: 'June', role: 'Reviewer', dept: 'board', trait: 'speaks for the people who use the app' },
+  { id: 'vera', name: 'Vera', role: 'Board and reviews, quality', dept: 'board', trait: 'exacting; asks what could break' },
+  { id: 'otis', name: 'Otis', role: 'Board and reviews, effort', dept: 'board', trait: 'calm; looks for the simpler way and asks if it is worth the time' },
+  { id: 'june', name: 'June', role: 'Board and reviews, people', dept: 'board', trait: 'speaks for the people who use the app' },
   { id: 'ravi', name: 'Ravi', role: 'Builder', dept: 'coding', trait: 'calm, tidy, tests everything' },
   { id: 'elle', name: 'Elle', role: 'Builder', dept: 'coding', trait: 'fast, visual, cares about feel' },
   { id: 'bruno', name: 'Bruno', role: 'Builder', dept: 'coding', trait: 'patient, finds the real cause' },

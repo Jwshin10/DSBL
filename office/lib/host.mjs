@@ -57,6 +57,7 @@ export async function openOffice({ onState }) {
     workspace,
     run: createRunner(place),
     guarded: (files) => touched(files, config.big),
+    publishes: (files) => touched(files, config.publishes).length > 0,
     checkHealth: () => checkOffice({ home, base: config.base, workspace, account: () => readAccount(place) }),
     readPlan: () => {
       // Finished work asks for this often; once every 20 seconds is plenty.

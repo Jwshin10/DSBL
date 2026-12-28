@@ -6,7 +6,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { childEnv, describeTool, finishedWell, planFrom, plainError, translator } from '../lib/agents.mjs'
 import { Inbox } from '../lib/inbox.mjs'
-import { createWorkspace, githubUrl, slug, touched } from '../lib/workspace.mjs'
+import { githubRepo } from '../lib/github.mjs'
+import { createWorkspace, slug, touched } from '../lib/workspace.mjs'
 
 test('an answer that arrives in pieces is counted once', () => {
   const events = []
@@ -54,9 +55,9 @@ test('plan limits are read, and missing ones are said plainly', () => {
 test('branch names and links are safe to use', () => {
   assert.equal(slug('Fix: the "map" & pins!'), 'fix-the-map-pins')
   assert.equal(slug('지도 고치기'), 'work')
-  assert.equal(githubUrl('git@github.com:me/app.git'), 'https://github.com/me/app')
-  assert.equal(githubUrl('https://github.com/me/app\n'), 'https://github.com/me/app')
-  assert.equal(githubUrl('/some/folder'), null)
+  assert.equal(githubRepo('git@github.com:me/app.git')?.url, 'https://github.com/me/app')
+  assert.equal(githubRepo('https://github.com/me/app\n')?.url, 'https://github.com/me/app')
+  assert.equal(githubRepo('/some/folder'), null)
 })
 
 test('agents get no way to reach GitHub', () => {
@@ -135,6 +136,21 @@ test('desks are reused, keep their packages, and only shipping reaches the remot
   await space.warm('ravi')
   second.place = await space.prepare(second, 'elle')
   assert.equal(readFileSync(path.join(second.place.cwd, 'app', 'b.ts'), 'utf8'), 'half done\n')
+
+  // Merging a newer main version into the branch must not make its changes look like this job's.
+  const other = path.join(box, 'other')
+  git(box, 'clone', '-q', remote, other)
+  writeFileSync(path.join(other, 'app', 'a.ts'), 'theirs\n')
+  writeFileSync(path.join(other, 'app', 'new.ts'), 'theirs\n')
+  git(other, 'add', '-A')
+  git(other, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qm', 'second')
+  git(other, 'push', '-q', 'origin', 'main')
+  job.place = await space.prepare(job, 'ravi')
+  assert.throws(() => git(job.place.cwd, 'merge', 'origin/main'))
+  writeFileSync(path.join(job.place.cwd, 'app', 'a.ts'), 'both\n')
+  job.change = await space.finish(job)
+  assert.deepEqual(job.change.files, ['app/a.ts'])
+  assert.equal(git(job.place.cwd, 'rev-list', '--count', 'HEAD..origin/main'), '0')
 
   assert.equal(git(root, 'for-each-ref'), before, "the owner's own copy is untouched")
   assert.equal(git(root, 'status', '--porcelain'), '')

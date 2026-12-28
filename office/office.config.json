@@ -12,6 +12,7 @@
     { "name": "Tests", "in": "mobile", "run": "npm test", "for": ["mobile/"] },
     { "name": "Server rules", "in": "mobile", "run": "npm run test:server", "for": ["mobile/server/", "supabase/"] }
   ],
+  "publishes": ["mobile/", "supabase/"],
   "big": [
     "supabase/", "mobile/server/", "mobile/src/db/migrations.ts", "mobile/src/services/unlockGate.ts", "mobile/src/core/unlock.ts",
     "mobile/package.json", "mobile/package-lock.json", "mobile/app.config.ts", "mobile/eas.json",
