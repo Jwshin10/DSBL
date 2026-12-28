@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Directory, File, Paths } from 'expo-file-system';
 import storage from 'expo-sqlite/kv-store';
 
-import type { Person } from '@/core/friends';
+import type { Find, Person } from '@/core/friends';
 
 import { TooLargeError, type BackedUpMemory, type Backend, type FriendMemory, type Overview, type RequestResult } from '../friends';
 
@@ -127,6 +127,21 @@ export const supabaseBackend: Backend = {
     call<FriendMemory[]>('open_friend_place', { person, place, lat: at.latitude, lon: at.longitude }),
   hideFriendPlace: (person, place) => call('hide_friend_place', { person, place }),
   report: (memoryID) => call('report_memory', { memory: memoryID }),
+  async finds() {
+    const { data, error } = await server().rpc('my_finds');
+    // The function comes with supabase/finds.sql. Until the server has had it, there is nothing to tell.
+    if (error?.code === 'PGRST202') return [];
+    if (error) throw error;
+    const rows = data as {
+      friend: string; username: string; place_id: string; name: string | null; found_at: number;
+    }[];
+    return rows.map((r): Find => ({
+      friend: { id: r.friend, username: r.username },
+      placeID: r.place_id,
+      placeName: r.name,
+      foundAt: r.found_at,
+    }));
+  },
 
   async download(path) {
     const folder = downloads();

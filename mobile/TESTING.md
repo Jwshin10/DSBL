@@ -79,6 +79,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Nearby: with the screen open on both phones, each sees the other within about 10 seconds. Leaving it removes you within 30.
 - [ ] Saving asks who to share with, once per batch. The friend gets a pin with your name and nothing else.
 - [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
+- [ ] With `finds.sql` run: before going, the friend's locked place says they will know you got there. After you've been, reopening Linger on their phone shows one card with your avatar and the place's name; closed, it stays gone after a restart. Their place's sheet says "Found by" with your name.
+- [ ] The found card can be read and closed at the largest text size, the map still moves around it, and VoiceOver reads it when it appears.
 - [ ] Shared in flight mode, a memory arrives after reopening Linger with a connection.
 - [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.
 - [ ] A video over 50 MB saves, and Friends says it couldn't be shared.

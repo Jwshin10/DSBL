@@ -2,6 +2,8 @@ import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { foundBy } from '@/core/friends';
+import { useFriends } from '@/features/hooks';
 import { friends, gate, placesChanged } from '@/services/app';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
@@ -45,6 +47,8 @@ function Content({
   const [name, setName] = useState<string | null>(null);
   const title = place.name ?? strings.common.unnamedPlace;
   const fixable = gate.correctable().some((m) => m.placeID === place.id);
+  const { finds } = useFriends();
+  const found = place.friend ? [] : foundBy(finds, place.id);
 
   function confirmDelete() {
     Alert.alert(strings.place.deleteTitle(title), strings.place.deleteBody(place.memoryCount), [
@@ -114,6 +118,8 @@ function Content({
       </T>
       {place.friend && <T dim>{strings.place.sharedBy(place.friend.username)}</T>}
       <T dim>{place.open ? strings.place.open : place.friend ? strings.place.lockedFriend : strings.place.locked}</T>
+      {place.friend && !place.open && <T dim>{strings.place.willKnow(place.friend.username)}</T>}
+      {found.length > 0 && <T dim>{strings.place.foundBy(found)}</T>}
       {(place.open || place.near) && (
         <Button
           kind="primary"

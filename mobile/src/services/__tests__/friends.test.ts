@@ -1,4 +1,4 @@
-import type { FriendPin } from '@/core/friends';
+import type { Find, Friend, FriendPin } from '@/core/friends';
 import { friendPlaceID } from '@/core/friends';
 import { migrate, migrations } from '@/db/migrations';
 import { getSetting } from '@/db/settings';
@@ -15,6 +15,8 @@ const ANA = { id: 'ana', username: 'ana' };
 const BEN = { id: 'ben', username: 'ben' };
 const PIN: FriendPin = { ...HERE, owner: ANA, placeID: 'p1', name: 'Pier', memoryCount: 1 };
 const PIN_ID = friendPlaceID('ana', 'p1');
+/** As the server says it: no more about the friend than their name. */
+const FOUND: Find = { friend: ANA, placeID: 'mine', placeName: 'Pier', foundAt: START };
 const LEFT: FriendMemory = {
   id: 'm1', kind: 'photo', captured_at: START, time_zone: 'UTC', heading: null, note: 'hello',
   media_path: 'ana/m1/media.jpg', thumbnail_path: null,
@@ -25,6 +27,7 @@ function newServer() {
     online: true, account: 'me' as string | null, pins: [] as FriendPin[], tooLarge: false, opened: 0,
     files: new Set<string>(), shared: new Map<string, { memory: BackedUpMemory; people: string[]; backup: boolean }>(),
     refuse: null as string | null, uploads: 0,
+    friends: [ANA, BEN] as Friend[], finds: [] as Find[], findsFail: false,
     /** Replace to hold an upload open. */
     gate: () => Promise.resolve(),
   };
@@ -46,7 +49,7 @@ function setup(server = newServer()) {
     deleteAccount: nothing,
     overview: async () => {
       reach();
-      return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [], backup: 0 };
+      return { username: 'me', friends: server.friends, incoming: [], outgoing: [], blocked: [], backup: 0 };
     },
     setUsername: async () => 'ok',
     setAvatar: nothing, setAbout: nothing,
@@ -79,6 +82,11 @@ function setup(server = newServer()) {
     openFriendPlace: async () => (reach(), server.opened++, [LEFT]),
     hideFriendPlace: async () => void (server.pins = []),
     report: async () => void (server.pins = []),
+    finds: async () => {
+      reach();
+      if (server.findsFail) throw new Error('no finds');
+      return server.finds;
+    },
     download: async (path) => {
       reach();
       if (server.refuse && path.includes(server.refuse)) throw new Error('refused');
@@ -462,6 +470,61 @@ describe('friends’ places', () => {
     await settle();
     await friends.report(gate.memories(PIN_ID)[0]!);
     expect(gate.getSnapshot().places).toEqual([]);
+  });
+});
+
+describe('finds', () => {
+  test('are asked for on refresh, also the first time, and remembered offline', async () => {
+    const { db, backend, media, friends, server } = setup();
+    server.finds = [FOUND];
+    await friends.refresh();
+    expect(friends.getSnapshot().finds).toEqual([FOUND]);
+    server.online = false;
+    await expect(friends.refresh()).rejects.toThrow('offline');
+    // Also after a restart.
+    const again = createFriends({ db, backend, media, onPlaces: () => undefined, onRestored: () => undefined });
+    expect(again.getSnapshot().finds).toEqual([FOUND]);
+  });
+
+  test('show the friend as they are now', async () => {
+    const { friends, server } = setup();
+    server.finds = [FOUND];
+    await friends.refresh();
+    const renamed = { id: 'ana', username: 'anna', avatar: 'new' };
+    server.friends = [renamed, BEN];
+    await friends.refreshOverview();
+    expect(friends.getSnapshot().finds).toEqual([{ ...FOUND, friend: renamed }]);
+  });
+
+  test('go with a friend who is removed, and on signing out', async () => {
+    const { db, friends, server } = setup();
+    const bens = { ...FOUND, friend: BEN };
+    server.finds = [FOUND, bens];
+    await friends.refresh();
+    server.friends = [BEN];
+    await friends.removeFriend('ana');
+    expect(friends.getSnapshot().finds).toEqual([bens]);
+    await friends.signOut();
+    expect(friends.getSnapshot().finds).toEqual([]);
+    expect(getSetting(db, 'finds')).toBeNull();
+  });
+
+  test('failing to fetch them holds nothing else up', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { friends, gate, save, server } = setup();
+    server.finds = [FOUND];
+    await friends.refresh();
+    const { memoryID } = await save();
+    friends.share(memoryID, ['ben']);
+    server.pins = [PIN];
+    server.findsFail = true;
+    await friends.refresh();
+    expect(server.shared.has(memoryID)).toBe(true);
+    expect(gate.getSnapshot().places.map((p) => p.id)).toContain(PIN_ID);
+    // What was heard before stays.
+    expect(friends.getSnapshot().finds).toEqual([FOUND]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

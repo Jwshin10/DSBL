@@ -72,7 +72,7 @@ jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({
 
 const OFF: BackupState = { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 };
 const signedIn = (over: object = {}): FriendsState => ({
-  configured: true, accountID: 'me', waiting: 0, tooLarge: 0, backup: OFF,
+  configured: true, accountID: 'me', waiting: 0, tooLarge: 0, backup: OFF, finds: [],
   overview: { username: 'me', friends: [], incoming: [], outgoing: [], blocked: [], backup: 0, ...over },
 });
 const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
@@ -261,7 +261,7 @@ describe('saving', () => {
   });
 
   test('doesn’t ask people without friends', async () => {
-    mockFriends.state = { configured: true, accountID: null, overview: null, waiting: 0, tooLarge: 0, backup: OFF };
+    mockFriends.state = { configured: true, accountID: null, overview: null, waiting: 0, tooLarge: 0, backup: OFF, finds: [] };
     await start();
     await act(async () => undefined);
     expect(mockSave).toHaveBeenCalledTimes(1);

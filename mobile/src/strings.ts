@@ -95,6 +95,8 @@ export const strings = {
     friendsWaiting: (n: number) => `Friends, ${plural(n, 'request')} waiting`,
     openHintFriend: (name: string) => `Something from ${name} is here.`,
     returnFriend: (name: string) => `${name} left something here`,
+    found: (name: string, place: string | null) =>
+      place ? `${name} found what you left at ${place}.` : `${name} found what you left for them.`,
     pin: (name: string, count: number, open: boolean, distance: string | null, friend?: string) =>
       [name, friend && `from ${friend}`, open ? 'open' : 'locked', plural(count, 'memory', 'memories'), distance && `${distance} away`]
         .filter(Boolean)
@@ -108,6 +110,8 @@ export const strings = {
     renameLabel: 'Place name',
     sharedBy: (name: string) => `Shared by ${name}`,
     lockedFriend: 'Locked until you’re there',
+    willKnow: (name: string) => `${name} will know you got there.`,
+    foundBy: (names: string[]) => `Found by ${names.join(', ')}`,
     remove: 'Remove from my map',
     removeTitle: (name: string) => `Remove ${name} from your map?`,
     removeBody: (friend: string) => `You won’t be able to open what ${friend} left there.`,
@@ -338,7 +342,7 @@ export const strings = {
     storageUsed: 'Used by Linger',
     privacy: 'Privacy',
     privacyBody:
-      'Your memories stay on this iPhone. They are sent to Linger’s server, with where they happened, only if you share them or turn on backup. Friends can open only what you share with them. Whoever runs the server could see what is on it. There is no tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
+      'Your memories stay on this iPhone. They are sent to Linger’s server, with where they happened, only if you share them or turn on backup. Friends can open only what you share with them. When you get to something a friend left you, they’re told you were there. Whoever runs the server could see what is on it. There is no tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
     deleteAll: 'Delete everything',
     deleteAllTitle: 'Delete everything?',
     deleteAllBody:
@@ -354,7 +358,7 @@ export const strings = {
     unavailableBody: 'This version of Linger isn’t connected to a server. The steps are in the README, under “Friends, sharing and backup”.',
     failed: 'Couldn’t reach Linger’s server. Check your connection and try again.',
     signInTitle: 'Share memories with friends',
-    signInBody: 'Friends can open what you share when they’re where it happened. With an account you can also back up your memories, if you want to. Everything else stays on this iPhone.',
+    signInBody: 'Friends can open what you share when they’re where it happened. When you get to something a friend left you, they’re told you were there. With an account you can also back up your memories, if you want to. Everything else stays on this iPhone.',
     email: 'Email address',
     sendCode: 'Email me a code',
     codeSent: (email: string) => `Enter the code sent to ${email}. It can take a minute, and may be in your junk mail.`,
@@ -444,11 +448,11 @@ export const strings = {
 
   share: {
     title: 'Share with friends?',
-    body: (n: number) => `Whoever you choose sees a pin where ${n === 1 ? 'this' : 'each of these'} happened, and can open it when they’re there.`,
+    body: (n: number) => `Whoever you choose sees a pin where ${n === 1 ? 'this' : 'each of these'} happened, and can open it when they’re there. Linger tells you when they’ve been there.`,
     justMe: 'Keep to myself',
     save: (n: number) => `Save and share with ${n}`,
     edit: 'Share with friends',
-    editBody: 'They see a pin where this happened, and can open it when they’re there.',
+    editBody: 'They see a pin where this happened, and can open it when they’re there. Linger tells you when they’ve been there.',
     report: 'Report',
     reportTitle: 'Report this memory?',
     reportBody: 'It’s sent to Linger for review and removed from your map.',

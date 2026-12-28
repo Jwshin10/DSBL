@@ -26,6 +26,7 @@ import { AreaSheet } from './AreaSheet';
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
+import { FoundCard } from './FoundCard';
 import { MapFilterSheet } from './MapFilterSheet';
 import { LiveMap, MapIcons, MapTint, NO_ZOOM_LIMIT } from './MapIcons';
 import { MemoryHints } from './MemoryHints';
@@ -286,6 +287,8 @@ export function MapScreen() {
         </View>
         <StatusCard />
       </View>
+      {/* Under the round buttons. Drawn after the bottom cards, so it can always be closed. */}
+      <FoundCard top={insets.top + space.s + 46 + space.m} />
 
       <PlaceSheet place={places.find((p) => p.id === selected) ?? null} onClose={() => setSelected(null)} />
       <AreaSheet places={inArea} onClose={() => setAround([])} onPick={select} />

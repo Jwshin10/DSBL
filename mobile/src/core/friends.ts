@@ -39,5 +39,28 @@ export type FriendPin = Coordinate & {
   memoryCount: number;
 };
 
+/** A friend has been where the user left something for them. Never says where the friend is now. */
+export type Find = {
+  friend: Person;
+  /** The user's own place. */
+  placeID: string;
+  placeName: string | null;
+  /** When they last found something there that they hadn't before. */
+  foundAt: number;
+};
+
+/** Changes when they find something new at the same place, so that is told too. */
+export const findKey = (find: Find) => `${find.friend.id}:${find.placeID}:${find.foundAt}`;
+
+/** What the user hasn't been told yet, oldest first. */
+export function unseenFinds(finds: readonly Find[], seen: readonly string[]): Find[] {
+  const told = new Set(seen);
+  return finds.filter((f) => !told.has(findKey(f))).sort((a, b) => a.foundAt - b.foundAt);
+}
+
+/** Who has found what is at one of the user's places. */
+export const foundBy = (finds: readonly Find[], placeID: string): string[] =>
+  finds.filter((f) => f.placeID === placeID).map((f) => f.friend.username).sort();
+
 /** One ID for a friend's place, which can't clash with the user's own places. */
 export const friendPlaceID = (ownerID: string, placeID: string) => `friend:${ownerID}:${placeID}`;

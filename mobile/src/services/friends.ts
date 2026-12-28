@@ -1,4 +1,4 @@
-import { friendPlaceID, type Friend, type FriendPin, type Person } from '@/core/friends';
+import { friendPlaceID, type Find, type Friend, type FriendPin, type Person } from '@/core/friends';
 import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
 import * as friendsDb from '@/db/friends';
 import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
@@ -101,6 +101,8 @@ export interface Backend {
   openFriendPlace(ownerID: string, placeID: string, at: Coordinate): Promise<FriendMemory[]>;
   hideFriendPlace(ownerID: string, placeID: string): Promise<void>;
   report(memoryID: string): Promise<void>;
+  /** Friends who have been to what the user left them. Empty if the server can't say yet. */
+  finds(): Promise<Find[]>;
   /** A local copy of the user's own file, or one at a friend's place that was just opened. */
   download(path: string): Promise<string>;
   /** Removes everything downloaded. */
@@ -116,6 +118,8 @@ export type FriendsState = {
   /** Videos too large to share. */
   tooLarge: number;
   backup: BackupState;
+  /** What friends have found of the user's, as last heard. Only from those who are still friends. */
+  finds: Find[];
 };
 
 export type BackupState = {
@@ -171,10 +175,12 @@ export function createFriends(deps: {
   function build(): FriendsState {
     const known = getSetting(db, 'friends');
     const { on, total, todo, tooLarge } = compare();
+    const overview = known && known.accountID === accountID ? known : null;
     return {
       configured: backend.configured,
       accountID,
-      overview: known && known.accountID === accountID ? known : null,
+      overview,
+      finds: findsFrom(overview?.friends ?? []),
       waiting: todo.filter((t) => t.want && t.people.length > 0).length,
       tooLarge: tooLarge.filter((share) => share.people !== '[]').length,
       backup: {
@@ -187,6 +193,17 @@ export function createFriends(deps: {
       },
     };
   }
+  /** The remembered finds of these friends, under the names and looks they have now. */
+  function findsFrom(friends: Friend[]): Find[] {
+    const known = getSetting(db, 'finds');
+    if (!known || known.accountID !== accountID) return [];
+    const people = new Map(friends.map((f) => [f.id, f]));
+    return known.list.flatMap((find) => {
+      const friend = people.get(find.friend.id);
+      return friend ? [{ ...find, friend }] : [];
+    });
+  }
+
   function publish() {
     snapshot = build();
     changed.emit();
@@ -411,12 +428,29 @@ export function createFriends(deps: {
     if (accountID === me) setPins(pins);
   }
 
+  async function refreshFinds() {
+    const me = accountID;
+    if (!me || !snapshot.overview?.username) return;
+    let list: Find[];
+    try {
+      list = await backend.finds();
+    } catch (error) {
+      // It is only news, so everything else carries on without it.
+      if (__DEV__) console.warn('Could not ask what friends have found', error);
+      return;
+    }
+    if (accountID !== me) return;
+    setSetting(db, 'finds', { accountID: me, list });
+    publish();
+  }
+
   /** Forgets the account on this phone. What was shared stays with friends. */
   function forget() {
     accountID = null;
     content.clear();
     backend.clearDownloads();
     setSetting(db, 'friends', null);
+    setSetting(db, 'finds', null);
     setPins([]);
     publish();
   }
@@ -452,12 +486,12 @@ export function createFriends(deps: {
       // Without a username there are no friends yet. With one, their places needn't wait for the rest.
       const known = Boolean(snapshot.overview?.username);
       await inParallel([
-        ...(known ? [refreshPlaces] : []),
+        ...(known ? [refreshPlaces, refreshFinds] : []),
         async () => {
           await refreshOverview();
-          await Promise.all([known ? null : refreshPlaces(), sync()]);
+          await Promise.all([...(known ? [] : [refreshPlaces(), refreshFinds()]), sync()]);
         },
-      ], 2, (work) => work());
+      ], 3, (work) => work());
       // Sync may just have removed the copies it counted.
       if (!backupOn() && snapshot.overview?.backup) await refreshOverview();
     },
