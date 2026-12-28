@@ -36,11 +36,9 @@ export function lookOf({ id, name }) {
 }
 
 /** x is the middle, y is where the feet touch the floor. */
-export function drawPerson(ctx, x, y, look, { walking = 0, facing = 1, blink = false, bob = 0, typing = 0 } = {}) {
-  const px = (color, dx, dy, w, h) => {
-    ctx.fillStyle = color
-    ctx.fillRect(Math.round(x) + (facing < 0 ? -dx - w : dx), Math.round(y) + dy, w, h)
-  }
+export function drawPerson(ctx, x, y, look, { walking = 0, facing = 1, blink = false, bob = 0, typing = 0, back = false } = {}) {
+  const parts = []
+  const px = (color, dx, dy, w, h) => parts.push([color, Math.round(x) + (facing < 0 ? -dx - w : dx), Math.round(y) + dy, w, h])
   const skin = SKIN[look.skin]
   const hair = HAIR[look.hair]
   const shirt = SHIRT[look.shirt]
@@ -84,6 +82,17 @@ export function drawPerson(ctx, x, y, look, { walking = 0, facing = 1, blink = f
     px('#9c3f3a', -1, -21 + b, 8, 1)
   }
   if (look.style === 'beard') px(hair, -5, -15 + b, 10, 3)
+  // Light from the left, shade on the right
+  px('rgba(20,18,40,.18)', 3, -13 + b, 2, 8)
+  px('rgba(255,255,255,.18)', -5, -13 + b, 2, 1)
+  if (look.style !== 'bald' && look.style !== 'cap') px('rgba(255,255,255,.16)', -4, -24 + b, 5, 1)
+  // From behind we see hair instead of a face
+  if (back) {
+    if (look.style === 'bald') px(hair, -5, -18 + b, 10, 4)
+    else px(look.style === 'cap' ? '#c4574f' : hair, -5, -22 + b, 10, look.style === 'cap' ? 4 : 8)
+    if (look.style === 'cap') px(hair, -5, -18 + b, 10, 3)
+    return paint(ctx, parts)
+  }
   // Face
   if (blink) {
     px('#2b2230', -3, -17 + b, 2, 1)
@@ -99,6 +108,17 @@ export function drawPerson(ctx, x, y, look, { walking = 0, facing = 1, blink = f
   }
   px('#d98a80', -5, -15 + b, 1, 1)
   px('#d98a80', 4, -15 + b, 1, 1)
+  paint(ctx, parts)
+}
+
+/** Every piece first in ink and a little larger, then in colour. That leaves a dark edge around the whole person. */
+function paint(ctx, parts) {
+  ctx.fillStyle = '#14121f'
+  for (const [color, x, y, w, h] of parts) if (color[0] === '#') ctx.fillRect(x - 0.8, y - 0.8, w + 1.6, h + 1.6)
+  for (const [color, x, y, w, h] of parts) {
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, w, h)
+  }
 }
 
 /** A face for the side panel. */

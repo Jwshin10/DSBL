@@ -73,5 +73,6 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | Desks, checks, pull requests | `lib/workspace.mjs` |
 | The window | `app/main.mjs` |
 | The floor and the people | `public/scene.js`, `public/people.js` |
+| The picture of the rooms | `public/floor.webp` (places in `scene.js` are measured in its pixels) |
 
 `npm test` runs the tests, which use no tokens. To remove the office, delete the desktop icon and the `.agent-office` folder.
