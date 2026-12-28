@@ -8,6 +8,8 @@ import { arcade, fishTank, flowers, icon, trophy } from './props.js'
 const W = 640
 const H = 360
 const PICTURE = 1672 / W
+// One side of the city, and the part of it that replaces the edge of the floor picture
+const CITY = { wide: 750, over: 108 }
 
 const px = (n) => n / PICTURE
 const point = ([x, y]) => ({ x: px(x), y: px(y) })
@@ -180,11 +182,15 @@ export function createScene(canvas, { onPick }) {
   // The same picture after dark: rooms with their lamps off, and the city at night. Lobby light falls in through the doors.
   const dark = new Image()
   dark.src = 'floor-dark.webp'
+  // The city left and right of the office, by day and by night, for windows wider than the floor
+  const [city, cityDark] = ['city.webp', 'city-dark.webp'].map((src) => Object.assign(new Image(), { src }))
   // The floor as it is lit right now, mixed from the two pictures whenever a light changes
   const ground = document.createElement('canvas')
   const mix = ground.getContext('2d')
   let mixed = ''
   let scale = 0
+  // How much city shows on each side of the floor
+  let beside = 0
   let sending = 0
   let picked = null
   let last = performance.now()
@@ -337,6 +343,19 @@ export function createScene(canvas, { onPick }) {
     mix.fillText(words, 836, 544)
     mix.fillStyle = '#fff8e8'
     mix.fillText(words, 836, 541)
+  }
+
+  /** The city pictures hold both sides, one after the other. Each reaches in as far as the office's own wall. */
+  function surroundings() {
+    const [wide, high, far] = [CITY.wide, 941, px(CITY.wide - CITY.over)]
+    const dusk = evening(new Date())
+    for (const [picture, alpha] of [[city, 1], [cityDark, dusk]]) {
+      if (!alpha) continue
+      ctx.globalAlpha = alpha
+      ctx.drawImage(picture, 0, 0, wide, high, -far, 0, px(wide), H)
+      ctx.drawImage(picture, wide, 0, wide, high, W - px(CITY.over), 0, px(wide), H)
+    }
+    ctx.globalAlpha = 1
   }
 
   /** Cuts pieces out of the picture again, so that people can stand behind them. */
@@ -583,10 +602,12 @@ export function createScene(canvas, { onPick }) {
   }
 
   function resize() {
-    const next = Math.max(1.5, Math.min(5, (canvas.clientWidth * devicePixelRatio) / W))
-    if (next === scale) return
+    const next = Math.max(1.5, Math.min(5, (canvas.clientHeight * devicePixelRatio) / H))
+    const sides = Math.max(0, ((canvas.clientWidth / canvas.clientHeight) * H - W) / 2)
+    if (next === scale && sides === beside) return
     scale = next
-    canvas.width = Math.round(W * scale)
+    beside = sides
+    canvas.width = Math.round((W + beside * 2) * scale)
     canvas.height = Math.round(H * scale)
     ctx.imageSmoothingQuality = 'high'
   }
@@ -603,10 +624,11 @@ export function createScene(canvas, { onPick }) {
 
   function draw(now, dt) {
     resize()
-    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    ctx.setTransform(scale, 0, 0, scale, beside * scale, 0)
     lamps(now, dt)
     lightFloor()
     ctx.drawImage(ground, 0, 0, W, H)
+    surroundings()
     if (now - cat.petted > 1600) cat.clock += dt * 1000
     parcels(now, dt)
     const list = [...people.entries()]
@@ -675,7 +697,7 @@ export function createScene(canvas, { onPick }) {
 
   function pointAt(event) {
     const box = canvas.getBoundingClientRect()
-    return { x: ((event.clientX - box.left) / box.width) * W, y: ((event.clientY - box.top) / box.height) * H }
+    return { x: ((event.clientX - box.left) / box.width) * (W + beside * 2) - beside, y: ((event.clientY - box.top) / box.height) * H }
   }
   const onCat = ({ x, y }) => cat.here && Math.abs(x - cat.x) < 14 && y > cat.y - 15 && y < cat.y + 5
   function personAt({ x, y }) {
@@ -695,6 +717,6 @@ export function createScene(canvas, { onPick }) {
     if (id) onPick(id)
   })
 
-  Promise.all([floor.decode(), dark.decode(), ...['7px "Jersey 10"', '600 7px "IBM Plex Sans"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
+  Promise.all([...[floor, dark, city, cityDark].map((p) => p.decode()), ...['7px "Jersey 10"', '600 7px "IBM Plex Sans"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
   return { update }
 }

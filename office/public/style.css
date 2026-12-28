@@ -62,8 +62,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .floor { display: flex; flex-direction: column; align-items: center; gap: 13px; overflow: hidden; padding: 5px 5px 0; margin: -5px -5px 0; container-type: size; }
 /* The office and the board beside it hang in the same wooden frame. */
 canvas#scene, aside, dialog { box-shadow: 0 0 0 3px var(--wood), 0 -5px 0 var(--ink), 0 5px 0 var(--ink), -5px 0 0 var(--ink), 5px 0 0 var(--ink); }
-/* The office gets as big as it can while the strip below it keeps its room, whatever the window and its scaling. */
-canvas#scene { display: block; flex: none; width: min(100cqw, calc((100cqh - clamp(113px, 18cqh, 174px)) * 1.7778)); aspect-ratio: 640 / 360; }
+/* The office gets as big as it can while the strip below it keeps its room. In a wide window the city fills the sides, up to 3.14 times the height. */
+canvas#scene { --high: min(56.25cqw, 100cqh - clamp(113px, 18cqh, 174px)); display: block; flex: none; height: var(--high); width: min(100cqw, var(--high) * 3.14); }
 .desk { flex: 1 1 0; align-self: stretch; container-type: size; position: relative; }
 .staffed { inset: 0 38% 0 0; } .heard { inset: 0 0 0 calc(62% + 18px); }
 .staffed, .heard { position: absolute; display: flex; flex-direction: column; gap: 5px; }
@@ -202,7 +202,7 @@ dialog label small { display: block; font-weight: 400; color: var(--soft); font-
   main { grid-template-columns: minmax(0, 1fr); }
   .floor { align-items: flex-start; overflow: auto; container-type: normal; }
   .desk { display: none; }
-  canvas#scene { width: max(100%, 700px); }
+  canvas#scene { width: max(100%, 700px); height: auto; aspect-ratio: 640 / 360; }
   aside { min-height: 60dvh; margin-left: 5px; }
   #panel { max-height: 70dvh; }
   .meters { order: 3; flex-basis: 100%; }
