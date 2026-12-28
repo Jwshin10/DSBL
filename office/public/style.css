@@ -59,10 +59,11 @@ header { display: flex; align-items: center; gap: 10px 26px; padding: 11px 18px 
 .notice.bad { background: #f7a9ae; }
 
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 396px; gap: 18px; padding: 21px 16px 13px; }
-.floor { display: flex; flex-direction: column; align-items: center; gap: 13px; overflow: auto; padding: 5px 5px 0; margin: -5px -5px 0; }
+.floor { display: flex; flex-direction: column; align-items: center; gap: 13px; overflow: hidden; padding: 5px 5px 0; margin: -5px -5px 0; container-type: size; }
 /* The office and the board beside it hang in the same wooden frame. */
 canvas#scene, aside, dialog { box-shadow: 0 0 0 3px var(--wood), 0 -5px 0 var(--ink), 0 5px 0 var(--ink), -5px 0 0 var(--ink), 5px 0 0 var(--ink); }
-canvas#scene { display: block; flex: none; width: min(100%, calc((100dvh - 122px) * 1.7778)); aspect-ratio: 640 / 360; }
+/* The office gets as big as it can while the strip below it keeps its room, whatever the window and its scaling. */
+canvas#scene { display: block; flex: none; width: min(100cqw, calc((100cqh - clamp(113px, 18cqh, 174px)) * 1.7778)); aspect-ratio: 640 / 360; }
 .desk { flex: 1 1 0; align-self: stretch; container-type: size; position: relative; }
 .staffed { inset: 0 38% 0 0; } .heard { inset: 0 0 0 calc(62% + 18px); }
 .staffed, .heard { position: absolute; display: flex; flex-direction: column; gap: 5px; }
@@ -83,8 +84,7 @@ canvas#scene { display: block; flex: none; width: min(100%, calc((100dvh - 122px
 .recent p { display: flex; gap: 8px; align-items: center; width: 100%; height: 31px; }
 .recent span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent b { font: 400 18px var(--sign); color: var(--bark); }
-@container (max-height: 84px) { .staffed, .heard { display: none; } }
-@container (max-width: 760px) { .staffed { inset: 0; } .heard { display: none; } }
+@container (max-width: 760px) { .staffed { right: 50%; } .heard { left: calc(50% + 14px); } .cards { grid-auto-columns: 100%; } .cards .empty { grid-column: auto; } }
 
 aside { background: var(--paper); display: flex; flex-direction: column; min-height: 0; margin: 0 5px 5px 0; }
 nav { display: flex; gap: 2px; background: var(--wood); padding: 6px 6px 0; box-shadow: inset 0 3px 0 #dc9d66, inset 0 -3px 0 var(--bark); }
@@ -200,7 +200,7 @@ dialog label small { display: block; font-weight: 400; color: var(--soft); font-
 @media (max-width: 900px) {
   body { height: auto; min-height: 100dvh; }
   main { grid-template-columns: minmax(0, 1fr); }
-  .floor { align-items: flex-start; }
+  .floor { align-items: flex-start; overflow: auto; container-type: normal; }
   .desk { display: none; }
   canvas#scene { width: max(100%, 700px); }
   aside { min-height: 60dvh; margin-left: 5px; }
