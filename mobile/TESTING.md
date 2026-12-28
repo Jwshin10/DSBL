@@ -103,7 +103,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Buttons move down when pressed. Switches in Settings change with one tap anywhere on their row, and VoiceOver reads them as switches that are on or off.
 - [ ] The map has muted, paper-like colours in light and dark mode, and street names can still be read. Pins, glows and the blue dot keep their own colours.
 - [ ] Sheets slide up with stepped corners at the top, and long ones scroll.
-- [ ] In the camera, photos and videos look like prints and notes like paper.
+- [ ] In the camera, photos and videos look like prints and notes like paper. Orbs are drawn in large pixels, their light in steps, and can be seen against a bright sky as well as in the dark.
 
 **Accessibility**
 - [ ] The whole app at the largest text size, and with VoiceOver.

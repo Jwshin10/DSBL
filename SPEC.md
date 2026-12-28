@@ -423,7 +423,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Buttons, cards and fields have stepped corners and an outline of one pixel, which is 2 points (`PixelFrame`, `PixelDisc`). A button has a darker lower edge and moves down when pressed.
 - Headings and buttons use the pixel font, Jersey 10. Anything longer uses the system font, which is easier to read.
 - Memories in the camera look like printed photos and slips of paper.
-- The map is Apple's muted one under a thin layer of paper colour. Glows, clouds and orbs stay soft, so they stand out as light and weather.
+- The map is Apple's muted one under a thin layer of paper colour. Glows and clouds stay soft, so they stand out as light and weather. Orbs in the camera are pixels too, with pixels of 4 points so they show over a busy picture.
 - Nothing is shown by colour alone: what is chosen also has a tick or a filled mark. Anything to tap is at least 44 points high, or reacts that far around it.
 
 ### Backup

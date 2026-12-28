@@ -96,7 +96,10 @@ export function Button({
               shade={on || pressed ? undefined : look.shade}
             />
           )}
-          {busy ? <ActivityIndicator color={color} /> : icon && <Icon name={icon} size={24} color={color} />}
+          {busy ? <ActivityIndicator color={color} /> : icon && (
+            // The main action is caramel, and so are many icons.
+            <Icon name={icon} size={24} color={color} tone={kind === 'primary' ? 'cream' : undefined} />
+          )}
           <T variant="label" color={color} center style={styles.buttonLabel}>
             {label}
           </T>
