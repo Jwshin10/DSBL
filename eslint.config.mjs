@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // The app has its own configuration.
     "mobile/**",
+    // The agent office is plain JavaScript with its own tests.
+    "office/**",
   ]),
 ]);
 

@@ -1,0 +1,1074 @@
+// The office itself: who is doing what, and what happens next.
+// Nothing here touches the disk, the network or Claude. Those arrive as `run`, `workspace`
+// and the rest, so the tests use this same file with stand-ins.
+
+import { Inbox } from './inbox.mjs'
+import { DEPARTMENTS, STAFF, TEMP_NAMES } from './staff.mjs'
+import * as prompts from './prompts.mjs'
+
+const MINUTE = 60_000
+const KEEP = { chat: 120, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6 }
+const LANES = ['fix', 'feature', 'big']
+/** How much thought, how many steps and how much help each lane gets. */
+const PACE = {
+  fix: { effort: 'low', maxTurns: 60, helpers: false },
+  feature: { effort: 'medium', maxTurns: 150, helpers: true },
+  big: { effort: 'high', maxTurns: 250, helpers: true },
+}
+/** A builder keeps their memory for the next job only while it is recent and still small enough to be quick. */
+const MEMORY = { minutes: 60, tokens: 80_000 }
+/** First try, then up to two rounds of corrections. After that the job is parked. */
+const ROUNDS = 3
+const DONE = ['merged', 'filed', 'binned']
+const ACTIVE = ['working', 'checking', 'shipping']
+
+export const DEFAULT_SETTINGS = {
+  autopilot: false, // turned on by the welcome screen, so nothing is spent before the owner says so
+  mode: 'build',
+  maxJobs: 3,
+  maxWaiting: 5,
+  maxOpenPitches: 4,
+  dailyBudget: 3_000_000,
+  stopAtPlanPercent: 60,
+  models: { builder: 'sonnet', scout: 'sonnet', talk: 'haiku' },
+}
+
+const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxOpenPitches: [1, 20], dailyBudget: [50_000, 100_000_000], stopAtPlanPercent: [10, 100] }
+
+export const emptyTokens = () => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0 })
+/** The tokens that count toward the budget. Re-read cache is far cheaper, so it is shown apart. */
+export const spent = (t) => t.input + t.output + t.cacheWrite
+
+export function dayKey(ms) {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const builds = (dept) => Boolean(DEPARTMENTS[dept]?.builds)
+
+const clip = (text, max) => {
+  const t = String(text ?? '').trim()
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t
+}
+
+export class Office {
+  /** `guarded(files)` returns the files only the owner may approve changes to. */
+  constructor({ config, brief = '', run, workspace, readPlan, checkHealth = async () => [], guarded = () => [], saved, onChange = () => {}, now = Date.now }) {
+    Object.assign(this, { config, brief, run, workspace, readPlan, checkHealth, guarded, onChange, now })
+    this.stops = new Map() // staff id -> AbortController
+    this.live = new Map() // staff id -> tokens so far in the current run
+    this.inboxes = new Map() // staff id -> Inbox of the job they are building
+    this.map = '' // the map of the code, made from the files
+    this.state = this.restore(saved)
+  }
+
+  restore(saved) {
+    const settings = { ...DEFAULT_SETTINGS, ...saved?.settings, models: { ...DEFAULT_SETTINGS.models, ...saved?.settings?.models } }
+    const state = {
+      name: this.config.name,
+      project: this.config.project,
+      settings,
+      nextId: saved?.nextId ?? 1,
+      stars: saved?.stars ?? 0,
+      lens: saved?.lens ?? { build: 0, polish: 0 },
+      planAfter: 0,
+      pitches: saved?.pitches ?? [],
+      jobs: saved?.jobs ?? [],
+      chat: saved?.chat ?? [],
+      notebook: saved?.notebook ?? { lessons: [], handoffs: {} },
+      memories: saved?.memories ?? {},
+      health: null,
+      usage: { days: saved?.usage?.days ?? {}, log: saved?.usage?.log ?? [], plan: null, live: 0 },
+      hold: null,
+      staff: [...STAFF, ...(saved?.hired ?? [])].map((s) => ({ ...s, status: 'idle', task: '', activity: '', since: this.now() })),
+    }
+    // Work under way when the office closed is safe on its branch, so it goes back in the queue.
+    for (const job of state.jobs) {
+      if (!ACTIVE.includes(job.status)) continue
+      this.phase(job, null)
+      job.status = 'queued'
+      job.notes.push('The office closed while this was under way. Look at what is already done, then carry on.')
+    }
+    return state
+  }
+
+  /** What is written to disk. People are rebuilt on start. */
+  toSave() {
+    const { settings, nextId, stars, lens, pitches, jobs, chat, notebook, memories, usage } = this.state
+    const hired = this.state.staff.filter((s) => s.hired).map(({ id, name, role, dept, trait, area, desk, forTask }) => ({ id, name, role, dept, trait, area, desk, forTask, hired: true }))
+    return { settings, nextId, stars, lens, pitches, jobs, chat, notebook, memories, hired, usage: { days: usage.days, log: usage.log } }
+  }
+
+  changed() {
+    this.state.usage.live = [...this.live.values()].reduce((sum, t) => sum + spent(t), 0)
+    this.onChange(this.state)
+  }
+
+  id(prefix) {
+    return `${prefix}${this.state.nextId++}`
+  }
+
+  person(id) {
+    return this.state.staff.find((s) => s.id === id)
+  }
+
+  set(person, patch) {
+    if (patch.status && patch.status !== person.status) person.since = this.now()
+    Object.assign(person, patch)
+    this.changed()
+  }
+
+  say(from, text, to = null) {
+    const line = { id: this.id('c'), at: this.now(), from, to, text: clip(text, 4000) }
+    this.state.chat.push(line)
+    this.state.chat.splice(0, this.state.chat.length - KEEP.chat)
+    const person = this.person(from)
+    if (person) person.say = { text: clip(text, 90), at: line.at }
+    this.changed()
+  }
+
+  // ---- Opening up -------------------------------------------------------------
+
+  /** Tries everything a job needs, gets the desks ready, and then lets work start. */
+  async open() {
+    this.state.health = { checking: true, lines: this.state.health?.lines ?? [] }
+    this.changed()
+    const lines = await this.checkHealth().catch((error) => [{ name: 'Opening check', needed: true, ok: false, note: clip(error?.message ?? error, 400) }])
+    this.state.health = { checking: false, lines }
+    this.changed()
+    await this.refreshPlan()
+    if (!lines.some((l) => l.needed && !l.ok)) this.warmDesks()
+  }
+
+  /** Installs packages on the desks one after another, so the first jobs don't wait for it. */
+  async warmDesks() {
+    if (!this.state.settings.autopilot) return
+    for (const person of this.builders().filter((s) => !s.hired)) {
+      if (person.status !== 'idle' || this.warmed?.has(person.id)) continue
+      ;(this.warmed ??= new Set()).add(person.id)
+      this.set(person, { status: 'thinking', task: 'Getting the desk ready' })
+      await this.workspace.warm(person.desk ?? person.id).catch(() => {}) // the job itself tries again and says what went wrong
+      this.set(person, { status: 'idle', task: '' })
+      this.pump()
+    }
+  }
+
+  // ---- Usage ------------------------------------------------------------------
+
+  today() {
+    const { days } = this.state.usage
+    const key = dayKey(this.now())
+    if (!days[key]) {
+      days[key] = { ...emptyTokens(), runs: 0, byDept: {} }
+      for (const old of Object.keys(days).sort().slice(0, -KEEP.days)) delete days[old]
+    }
+    return days[key]
+  }
+
+  /** Adds one finished piece of work to the meter. */
+  meter(person, title, tokens, ok) {
+    const day = this.today()
+    for (const key of Object.keys(emptyTokens())) day[key] += tokens[key] ?? 0
+    day.runs += 1
+    day.byDept[person.dept] = (day.byDept[person.dept] ?? 0) + spent(tokens)
+    const { log } = this.state.usage
+    log.unshift({ id: this.id('u'), at: this.now(), who: person.name, dept: person.dept, title: clip(title, 90), tokens, ok })
+    log.splice(KEEP.log)
+  }
+
+  async refreshPlan() {
+    try {
+      this.state.usage.plan = await this.readPlan()
+    } catch (error) {
+      this.state.usage.plan = { available: false, windows: [], note: clip(error?.message ?? error, 200), at: this.now() }
+    }
+    this.changed()
+    this.pump()
+  }
+
+  /** Why no new work may start right now, or null when it may. */
+  block() {
+    const { health, usage, settings } = this.state
+    if (health?.checking) return 'The opening check is running.'
+    const broken = health?.lines.find((l) => l.needed && !l.ok)
+    if (broken) return `${broken.name}: ${broken.note}`
+    if (spent(this.today()) + [...this.live.values()].reduce((s, t) => s + spent(t), 0) >= settings.dailyBudget) {
+      return "Today's token budget is used up. Work goes on tomorrow, or when you raise the budget."
+    }
+    const full = (usage.plan?.windows ?? []).find((w) => w.percent >= settings.stopAtPlanPercent && !(w.resetsAt && w.resetsAt <= this.now()))
+    if (full) return `Your ${full.name.toLowerCase()} is ${Math.round(full.percent)}% used, past the ${settings.stopAtPlanPercent}% stop line.`
+    return null
+  }
+
+  /** Why the office may not pick its own work, even when the owner's asks may go on. */
+  ownWorkBlock() {
+    const { jobs, settings } = this.state
+    if (!settings.autopilot) return 'Autopilot is off.'
+    const waiting = jobs.filter((j) => ['ready', 'held'].includes(j.status)).length
+    if (waiting >= settings.maxWaiting) return `${waiting} finished pieces are waiting for you, so the office rests until you have looked at some.`
+    return null
+  }
+
+  // ---- The stopwatch ----------------------------------------------------------
+
+  /** Ends the part of the job that was running and starts the next one. Null stops the clock. */
+  phase(job, name) {
+    const now = this.now()
+    job.times ??= {}
+    if (job.phase) job.times[job.phase] = (job.times[job.phase] ?? 0) + now - job.phaseAt
+    job.phase = name
+    job.phaseAt = now
+  }
+
+  // ---- The notebook -----------------------------------------------------------
+
+  lessons(area) {
+    const { lessons } = this.state.notebook
+    // Those about this part of the app first; all of them stay few enough to read.
+    return [...lessons.filter((l) => l.area === area), ...lessons.filter((l) => l.area !== area)].slice(0, 15).map((l) => `${l.area}: ${l.text}`)
+  }
+
+  colleagues(except) {
+    return this.state.jobs
+      .filter((j) => ACTIVE.includes(j.status) && j !== except)
+      .map((j) => `${j.by}: "${j.title}" (${j.area})${j.files?.length ? `, changing ${j.files.slice(-8).join(', ')}` : ''}`)
+  }
+
+  notebookTools(person, job) {
+    const team = this.builders().filter((s) => s.id !== person.id)
+    let left = 5
+    return {
+      ...this.ownerTool(person),
+      add_lesson: {
+        about: 'Write one line in the office notebook that will save the next person time.',
+        fields: { area: { type: 'choice', values: this.config.areas }, lesson: { type: 'text', max: 200 } },
+        run: ({ area, lesson }) => {
+          const { notebook } = this.state
+          const text = clip(lesson, 200)
+          if (notebook.lessons.some((l) => l.text.toLowerCase() === text.toLowerCase())) return 'That is already in the notebook.'
+          notebook.lessons.unshift({ id: this.id('l'), at: this.now(), by: person.name, area, text })
+          notebook.lessons.splice(KEEP.lessons)
+          this.changed()
+          return 'Written down.'
+        },
+      },
+      message_colleague: {
+        about: `Tell or ask a colleague something. They see it while they work, so carry on without waiting; an answer reaches you the same way. If they are not working, you get their last note instead. ${team.map((s) => s.name).join(', ')}.`,
+        fields: { who: { type: 'choice', values: team.map((s) => s.name) }, message: { type: 'text', max: 600 } },
+        run: ({ who, message }) => {
+          if (left-- <= 0) return 'That is enough messages for one job. Use your own judgment now.'
+          const other = team.find((s) => s.name === who)
+          if (!other) return 'Nobody by that name is around.'
+          this.say(person.id, message, other.id)
+          if (this.inboxes.get(other.id)?.push(`${person.name}, who is working on "${job.title}", says: ${message}\n\nIf it needs an answer, use message_colleague. Then carry on.`)) return `${who} has it. Carry on.`
+          const note = Object.values(this.state.notebook.handoffs).filter((h) => h.staffId === other.id).sort((a, b) => b.at - a.at)[0]
+          return note ? `${who} is not working now. Their last note, on "${note.title}": ${note.text}` : `${who} is not working now and left no notes.`
+        },
+      },
+    }
+  }
+
+  /** For answering when the owner speaks to someone who is in the middle of their work. */
+  ownerTool(person) {
+    return {
+      tell_owner: {
+        about: 'Answer the owner when they have spoken to you. Not for progress: your final note covers that.',
+        fields: { message: { type: 'text', max: 1500 } },
+        run: ({ message }) => {
+          this.say(person.id, message, 'owner')
+          return 'They have it. Carry on.'
+        },
+      },
+    }
+  }
+
+  /** Two builders in one file find out at once, instead of when their work is merged. */
+  noteFile(person, job, file) {
+    const root = job.place?.cwd.replaceAll('\\', '/')
+    const full = String(file).replaceAll('\\', '/')
+    const name = root && full.toLowerCase().startsWith(`${root.toLowerCase()}/`) ? full.slice(root.length + 1) : null
+    job.files ??= []
+    if (!name || job.files.includes(name)) return
+    job.files.push(name)
+    for (const other of this.state.jobs) {
+      if (other === job || !ACTIVE.includes(other.status) || !other.files?.includes(name)) continue
+      this.inboxes.get(person.id)?.push(`From the office: ${other.by} is also changing ${name}, for "${other.title}". Keep your change there small.`)
+      this.inboxes.get(other.staffId)?.push(`From the office: ${person.name} is now also changing ${name}, for "${job.title}". Keep your change there small.`)
+    }
+  }
+
+  // ---- Running one agent ------------------------------------------------------
+
+  system() {
+    return prompts.commonSystem({ config: this.config, brief: this.brief, map: this.map })
+  }
+
+  async runAs(person, { title, activity = '', status = 'thinking', job = null, ...request }) {
+    const stop = new AbortController()
+    this.stops.set(person.id, stop)
+    this.live.set(person.id, emptyTokens())
+    this.set(person, { status, task: title, activity, jobId: job?.id ?? null, model: request.model, tools: 0 })
+    const helpers = new Map()
+    const inbox = new Inbox()
+    if (request.kind !== 'talk') this.inboxes.set(person.id, inbox)
+    let result
+    try {
+      result = await this.run({ system: this.system(), ...request, inbox, signal: stop.signal, onEvent: (event) => this.onAgentEvent(person, helpers, status, job, event) })
+    } catch (error) {
+      result = { ok: false, text: '', error: clip(error?.message ?? error, 400), tokens: this.live.get(person.id) }
+    }
+    if (stop.signal.aborted) result = { ...result, ok: false, stopped: true, error: 'Stopped by you.' }
+    for (const helper of helpers.values()) this.leave(helper)
+    inbox.close()
+    this.inboxes.delete(person.id)
+    this.stops.delete(person.id)
+    this.live.delete(person.id)
+    this.meter(person, title, result.tokens ?? emptyTokens(), result.ok)
+    this.set(person, { status: 'idle', task: '', activity: '', jobId: null, step: null })
+    this.refreshPlan()
+    return result
+  }
+
+  onAgentEvent(person, helpers, busy, job, event) {
+    const actor = event.helper ? helpers.get(event.helper) : person
+    if (event.type === 'tokens') {
+      this.live.set(person.id, event.tokens)
+      if (event.context) person.context = event.context
+      this.changed()
+    } else if (event.type === 'helper-start') {
+      const boss = helpers.get(event.parent) ?? person
+      helpers.set(event.id, this.bringIn({ dept: person.dept, role: event.role || 'Helper', task: event.title, bossId: boss.id, jobId: person.jobId }))
+    } else if (event.type === 'helper-end') {
+      if (actor) {
+        helpers.delete(event.helper)
+        this.leave(actor)
+      }
+    } else if (actor) {
+      if (event.type === 'tool') {
+        this.set(actor, { status: busy === 'scouting' ? busy : 'working', activity: `${event.name}: ${clip(event.detail, 80)}`, tools: (actor.tools ?? 0) + 1 })
+        if (event.file && job) this.noteFile(person, job, event.file)
+      }
+      if (event.type === 'thinking' && busy !== 'scouting') this.set(actor, { status: 'thinking' })
+      if (event.type === 'step') this.set(actor, { step: event.step })
+    }
+  }
+
+  freeName(id) {
+    const taken = new Set(this.state.staff.map((s) => s.name))
+    return TEMP_NAMES.find((n) => !taken.has(n)) ?? `Temp ${id.slice(1)}`
+  }
+
+  /** Extra hands for one moment: an agent's helper, or a stand-in when everyone is busy. */
+  bringIn({ dept, role, task = '', bossId = null, jobId = null }) {
+    const id = this.id('t')
+    const name = this.freeName(id)
+    const person = { id, name, role: clip(role, 30), dept, trait: 'focused', temp: true, bossId, jobId, status: 'thinking', task: clip(task, 120), activity: '', tools: 0, since: this.now() }
+    this.state.staff.push(person)
+    this.changed()
+    return person
+  }
+
+  leave(person) {
+    this.state.staff = this.state.staff.filter((s) => s.id !== person.id)
+    this.changed()
+  }
+
+  // ---- Hiring -------------------------------------------------------------------
+
+  /**
+   * A new employee with a specialty. They take work given to them by name, and work in their own area.
+   * Someone hired for one task leaves when it is done. An employee with nothing to do uses no tokens.
+   */
+  hire({ role, focus, dept, area = null, forTask = false }) {
+    const hired = this.state.staff.filter((s) => s.hired)
+    if (hired.length >= KEEP.hired) throw new Error(`There is room for ${KEEP.hired} extra employees. Let someone go first.`)
+    if (!DEPARTMENTS[dept]) throw new Error('There is no such department.')
+    const id = this.id('e')
+    const person = { id, name: this.freeName(id), role: clip(role, 40), dept, trait: clip(focus, 400), area, forTask, hired: true, status: 'idle', task: '', activity: '', since: this.now() }
+    // Guest desks are reused, so their packages are usually there already.
+    if (builds(dept)) person.desk = Array.from({ length: KEEP.hired }, (_, i) => `guest-${i + 1}`).find((d) => !hired.some((h) => h.desk === d))
+    this.state.staff.push(person)
+    this.say('mina', `Welcome ${person.name}, our new ${person.role.toLowerCase()}!`)
+    return person
+  }
+
+  /** Lets an employee go. Core members always stay. Someone at work finishes first. */
+  fire({ id }) {
+    const person = this.person(id)
+    if (!person) throw new Error('Nobody by that name works here.')
+    if (!person.hired) throw new Error(`${person.name} is a core member and always stays.`)
+    for (const job of this.state.jobs) if (job.forId === id && job.status === 'queued') job.forId = null
+    if (person.status !== 'idle') {
+      person.leaving = true
+      return this.changed()
+    }
+    delete this.state.memories[id]
+    this.leave(person)
+    this.say('mina', `Thank you, ${person.name}. We'll miss you!`)
+    this.pump()
+  }
+
+  /** After work: people hired for one task go home, unless more is waiting for them. */
+  goHome(person) {
+    if (!person.hired || person.status !== 'idle' || !this.person(person.id)) return
+    const { jobs } = this.state
+    // Work the owner may still send back keeps nobody here: someone else can pick it up from the branch.
+    if (person.leaving || (person.forTask && !jobs.some((j) => j.forId === person.id && ['queued', ...ACTIVE].includes(j.status)))) this.fire({ id: person.id })
+  }
+
+  // ---- Ideas ------------------------------------------------------------------
+
+  openPitches() {
+    return this.state.pitches.filter((p) => p.status === 'open')
+  }
+
+  /** What became of earlier ideas, so the next ones fit the owner better. */
+  past() {
+    const { pitches, jobs } = this.state
+    const why = (note) => (note ? `. The owner said: ${note}` : '')
+    return [
+      ...jobs.slice(0, 40).map((j) => `[${{ merged: 'kept', binned: 'turned down', ready: 'finished, waiting for the owner' }[j.status] ?? j.status}] ${j.title}${why(j.verdict)}`),
+      ...pitches.filter((p) => p.status !== 'approved').slice(0, 20).map((p) => `[${p.status === 'dismissed' ? 'turned down' : 'big idea, waiting for the owner'}] ${p.title}${why(p.note)}`),
+    ]
+  }
+
+  planBlock() {
+    return this.planning ? 'Theo is already working on new ideas.' : this.block()
+  }
+
+  /** Theo looks for the next pieces of work. Small and medium ones go straight in the queue; big ones go to the owner. */
+  async plan() {
+    const block = this.planBlock()
+    if (block) throw new Error(block)
+    this.planning = true
+    const { state } = this
+    const theo = this.person('theo')
+    const { mode } = state.settings
+    const lenses = prompts.LENSES[mode]
+    const lens = lenses[state.lens[mode]++ % lenses.length]
+    let found = 0
+    try {
+      this.set(theo, { status: 'scouting', task: `Planning for ${prompts.MODES[mode].name}` })
+      const cwd = await this.workspace.readingRoom()
+      this.map = await this.workspace.describe(cwd)
+      const count = 4
+      const result = await this.runAs(theo, {
+        title: `Planning for ${prompts.MODES[mode].name}: ${lens.split('.')[0]}`,
+        status: 'scouting',
+        kind: 'study',
+        model: state.settings.models.scout,
+        effort: 'medium',
+        prompt: prompts.planPrompt({
+          who: theo, mode, lens, count, past: this.past(), active: this.colleagues(), lessons: this.lessons(),
+          bigAllowed: this.openPitches().length < state.settings.maxOpenPitches,
+        }),
+        cwd,
+        maxTurns: 50,
+        officeTools: {
+          ...this.ownerTool(theo),
+          pitch_idea: {
+            about: 'Put one idea forward.',
+            fields: {
+              title: { type: 'text', max: 90, about: 'What to do, starting with a verb' },
+              why: { type: 'text', max: 400, about: 'What changes for the person using the app' },
+              plan: { type: 'text', max: 1800, about: 'How it works and how to build it, with the files to start from' },
+              ...(mode === 'polish' && { improves: { type: 'text', max: 60, about: 'The existing feature this makes better or safer' } }),
+              area: { type: 'choice', values: this.config.areas },
+              size: { type: 'choice', values: LANES },
+              team: { type: 'choice', values: Object.keys(DEPARTMENTS).filter(builds), about: 'design when it is mostly about how something looks or moves, otherwise coding' },
+              urgent: { type: 'choice', values: ['no', 'yes'], about: 'Yes only for a bug that stops the app from working' },
+              specialist: { type: 'text', max: 200, optional: true, about: 'Leave out unless this needs a skill the builders lack. Then: the role, a colon, and what they should be good at' },
+            },
+            run: (idea) => {
+              if (found >= count) return 'That is enough ideas for one round.'
+              const answer = this.takeIdea(theo, mode, idea)
+              if (answer.taken) found += 1
+              return answer.text
+            },
+          },
+        },
+      })
+      if (!result.ok && !result.stopped) this.say('theo', `I had to stop planning: ${result.error}`)
+    } finally {
+      this.planning = false
+      if (theo.status !== 'idle') this.set(theo, { status: 'idle', task: '' })
+      // After an empty round, look again later instead of asking the same question over and over.
+      state.planAfter = this.now() + (found ? 2 : 45) * MINUTE
+      this.pump()
+    }
+  }
+
+  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, team, specialist }) {
+    const isUrgent = urgent === 'yes'
+    const dept = builds(team) ? team : 'coding'
+    if (mode === 'build' && size === 'fix' && !isUrgent) return { text: 'The office is on Build, so fixes wait. Pitch something new instead.' }
+    if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is on Polish. Name the existing feature this improves.' }
+    const brief = `Why: ${clip(why, 400)}${improves ? `\n\nImproves: ${clip(improves, 60)}` : ''}\n\nPlan: ${clip(plan, 1800)}`
+    if (size === 'big') {
+      if (this.openPitches().length >= this.state.settings.maxOpenPitches) return { text: 'Enough big ideas are waiting for the owner. Pitch a smaller one.' }
+      this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, status: 'open' })
+      this.trim('pitches', (p) => p.status !== 'open')
+      this.say(person.id, `I have a big idea for you: ${clip(title, 90)}`, 'owner')
+      return { taken: true, text: 'The owner will look at it.' }
+    }
+    this.addJob({ title, brief, dept, lane: size, area, mode, urgent: isUrgent, own: true, specialist })
+    this.say(person.id, `Next up: ${clip(title, 90)}`)
+    return { taken: true, text: 'It is in the queue.' }
+  }
+
+  trim(list, done) {
+    const items = this.state[list]
+    for (let i = items.length - 1; i >= 0 && items.length > KEEP[list]; i--) if (done(items[i])) items.splice(i, 1)
+  }
+
+  approve({ id, note }) {
+    const pitch = this.openPitches().find((p) => p.id === id)
+    if (!pitch) throw new Error('That idea is no longer open.')
+    pitch.status = 'approved'
+    this.addJob({ title: pitch.title, brief: pitch.brief, dept: pitch.dept ?? 'coding', lane: 'big', area: pitch.area, mode: pitch.mode, specialist: pitch.specialist, approved: true, notes: note?.trim() ? [`From the owner: ${clip(note, 1000)}`] : [] })
+  }
+
+  dismiss({ id, note }) {
+    const pitch = this.openPitches().find((p) => p.id === id)
+    if (!pitch) throw new Error('That idea is no longer open.')
+    pitch.status = 'dismissed'
+    pitch.note = clip(note, 400)
+    this.changed()
+  }
+
+  // ---- Jobs -------------------------------------------------------------------
+
+  job(id) {
+    const job = this.state.jobs.find((j) => j.id === id)
+    if (!job) throw new Error('That piece of work is gone.')
+    return job
+  }
+
+  builders() {
+    return this.state.staff.filter((s) => builds(s.dept) && !s.temp)
+  }
+
+  /** `own` marks work the office gave itself. It follows the switch; the owner's asks don't. */
+  addJob({ title, brief, dept, lane = 'feature', area = 'other', mode = null, urgent = false, own = false, approved = false, forId = null, specialist = null, notes = [] }) {
+    const job = { id: this.id('j'), at: this.now(), title: clip(title, 120), brief: clip(brief, 8000), dept, lane, area, mode, urgent, own, approved, forId, specialist: clip(specialist, 200) || null, notes, status: 'queued', tokens: emptyTokens(), times: {} }
+    this.phase(job, 'waiting')
+    this.state.jobs.unshift(job)
+    this.trim('jobs', (j) => DONE.includes(j.status))
+    this.changed()
+    this.pump()
+    return job
+  }
+
+  /** Queued work in the order it should start. */
+  queue() {
+    const { jobs, settings } = this.state
+    const rank = (j) => (j.urgent ? 0 : j.own ? 2 : 1)
+    return jobs
+      .filter((j) => j.status === 'queued' && (!j.own || j.urgent || j.place || j.mode === settings.mode))
+      .sort((a, b) => rank(a) - rank(b) || a.at - b.at)
+  }
+
+  /** Starts queued work while there is room for it. */
+  pump() {
+    const { jobs, settings } = this.state
+    const block = this.block()
+    const ownBlock = this.ownWorkBlock()
+    this.state.hold = block ?? (settings.autopilot ? ownBlock : null)
+    if (!block) {
+      for (const job of this.queue()) {
+        const active = jobs.filter((j) => ACTIVE.includes(j.status))
+        if (active.length >= settings.maxJobs) break
+        if (job.own && ownBlock) continue
+        // Two jobs in the same part of the app would trip over each other.
+        if (builds(job.dept) && job.area !== 'other' && active.some((j) => builds(j.dept) && j.area === job.area)) continue
+        const person = this.pick(job)
+        if (person) this.work(job, person).catch((error) => this.park(job, error))
+      }
+    }
+    this.changed()
+    this.planSoon()
+  }
+
+  /** Keeps something ready to start, so no desk stands empty while Theo thinks. */
+  planSoon() {
+    if (this.block() || this.ownWorkBlock() || this.planning || this.now() < this.state.planAfter) return
+    if (this.queue().filter((j) => j.own).length > 1) return
+    this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`))
+  }
+
+  memoryOf(person, area) {
+    const memory = this.state.memories[person.id]
+    const fits = memory && memory.area === area && memory.context < MEMORY.tokens && this.now() - memory.at < MEMORY.minutes * MINUTE
+    return fits ? memory : null
+  }
+
+  /** The person asked for, a specialist, whoever knows this part of the app, or else anyone who is free. */
+  pick(job) {
+    const asked = job.forId && this.person(job.forId)
+    if (asked) return asked.status === 'idle' ? asked : null
+    if (job.specialist && !job.staffId) {
+      const [role, ...focus] = job.specialist.split(':')
+      try {
+        const person = this.hire({ role, focus: focus.join(':') || role, dept: job.dept, forTask: true })
+        job.forId = person.id
+        return person
+      } catch {
+        // No room for another employee: the builders do it themselves.
+      }
+    }
+    const near = (s) => s.dept === job.dept || (builds(job.dept) && builds(s.dept))
+    const free = this.state.staff.filter((s) => near(s) && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
+    const before = free.find((s) => s.id === job.staffId) ?? free.find((s) => s.hired)
+    if (!builds(job.dept)) return before ?? free[0] ?? this.bringIn({ dept: job.dept, role: 'Extra hands' })
+    // Designers and builders help each other out when their own people are busy.
+    const own = free.filter((s) => s.dept === job.dept)
+    const from = own.length ? own : free
+    return before ?? from.find((s) => this.memoryOf(s, job.area)) ?? from.find((s) => !this.state.memories[s.id]) ?? from[0]
+  }
+
+  /** Puts aside work that can't go on, and says why. The next job starts. */
+  park(job, error) {
+    this.phase(job, null)
+    job.status = 'failed'
+    job.problem = clip(error?.message ?? error, 600)
+    this.say('mina', `I put "${job.title}" aside: ${job.problem}`, 'owner')
+    this.pump()
+  }
+
+  stopped(job, why) {
+    this.phase(job, null)
+    job.status = 'stopped'
+    job.problem = why
+  }
+
+  async work(job, person) {
+    // Take the desk now, so work that starts in the same moment goes to someone else.
+    this.set(person, { status: 'thinking', task: job.title, jobId: job.id })
+    const desk = person.desk ?? person.id
+    // A memory only makes sense at the desk where it was made.
+    const known = job.sessionId && job.staffId === person.id && job.desk === desk
+    job.desk = desk
+    Object.assign(job, { status: 'working', problem: null, stopWanted: false, staffId: person.id, by: person.name, files: [] })
+    this.phase(job, 'setup')
+    try {
+      if (builds(job.dept)) await this.build(job, person, known)
+      else await this.study(job, person)
+    } finally {
+      if (builds(job.dept) && job.place) {
+        // Nothing half-done is lost: it stays on the job's branch.
+        if (job.status !== 'ready') await this.workspace.finish(job, true).catch(() => {})
+        await this.workspace.release(job).catch(() => {})
+      }
+      if (person.temp) this.leave(person)
+      else this.set(person, { status: 'idle', task: '', jobId: null })
+      this.goHome(person)
+      this.pump()
+    }
+  }
+
+  async study(job, person) {
+    const cwd = await this.workspace.readingRoom()
+    this.phase(job, 'building')
+    const result = await this.runAs(person, {
+      title: job.title, job, kind: 'study', model: this.state.settings.models.builder, effort: 'medium', cwd, maxTurns: 100,
+      prompt: prompts.jobPrompt({ who: person, job, fresh: true, colleagues: this.colleagues(job), lessons: this.lessons(job.area) }),
+      officeTools: this.notebookTools(person, job),
+    })
+    this.addTokens(job, result.tokens)
+    if (result.stopped) return this.stopped(job, 'You stopped this.')
+    if (!result.ok) throw new Error(result.error || 'The work ended without an answer.')
+    this.phase(job, null)
+    job.report = clip(result.text, 12_000)
+    job.status = 'ready'
+    this.say(person.id, `"${job.title}" is ready to read.`, 'owner')
+  }
+
+  async build(job, person, known) {
+    const begun = Boolean(job.place)
+    job.place = await this.workspace.prepare(job, job.desk)
+    if (job.stopWanted) return this.stopped(job, 'You stopped this before it began.')
+    this.map = await this.workspace.describe(job.place.cwd)
+
+    const memory = known ? { sessionId: job.sessionId } : begun ? null : this.memoryOf(person, job.area)
+    const handoff = this.state.notebook.handoffs[job.area]
+    let prompt = known
+      ? prompts.resumePrompt({ job })
+      : prompts.jobPrompt({
+          who: person, job, fresh: !memory, colleagues: this.colleagues(job), lessons: this.lessons(job.area),
+          handoff: memory || !handoff ? null : `${handoff.by}, on "${handoff.title}": ${handoff.text}`,
+        })
+    if (begun && !known) prompt += '\n\nPart of this is already done on your branch. Look at git log and the changes since the main branch first.'
+    let resume = memory?.sessionId
+
+    for (let round = 1; ; round++) {
+      this.phase(job, 'building')
+      job.status = 'working'
+      const { effort, maxTurns, helpers } = PACE[job.lane]
+      const result = await this.runAs(person, {
+        title: job.title, job, kind: 'build', helpers, effort, maxTurns, model: this.state.settings.models.builder,
+        prompt, resume, cwd: job.place.cwd, officeTools: this.notebookTools(person, job),
+      })
+      this.addTokens(job, result.tokens)
+      job.sessionId = result.sessionId ?? job.sessionId
+      if (result.stopped) return this.stopped(job, 'You stopped this.')
+      if (!result.ok) throw new Error(result.error || 'The work ended without an answer.')
+      job.summary = clip(result.text, 6000)
+      job.change = await this.workspace.finish(job)
+      this.state.memories[person.id] = { sessionId: job.sessionId, area: job.area, context: person.context ?? Infinity, at: this.now() }
+      if (!job.change) {
+        this.phase(job, null)
+        job.report = job.summary
+        job.status = 'ready'
+        this.say(person.id, `"${job.title}" needed no change. My note says why.`, 'owner')
+        return
+      }
+
+      this.phase(job, 'checking')
+      job.status = 'checking'
+      this.set(person, { status: 'thinking', task: `Waiting for checks: ${job.title}`, jobId: job.id })
+      const stopChecks = new AbortController()
+      this.stopChecks ??= new Map()
+      this.stopChecks.set(job.id, stopChecks)
+      const [checks, review] = await Promise.all([this.workspace.check(job, stopChecks.signal), this.review(job)])
+      this.stopChecks.delete(job.id)
+      if (job.stopWanted) return this.stopped(job, 'You stopped this during the checks.')
+      job.checks = checks
+      job.review = review
+      const failed = checks.filter((c) => !c.ok)
+      if (!failed.length && review.decision !== 'send_back') break
+      if (round >= ROUNDS) {
+        // A difference of opinion goes to the owner. Broken checks never do.
+        if (!failed.length) break
+        throw new Error(`These checks still fail after ${ROUNDS} tries: ${failed.map((c) => c.name.toLowerCase()).join(', ')}.`)
+      }
+      if (review.decision === 'send_back') this.say(review.staffId, `${person.name}, one more pass please: ${review.remark}`, person.id)
+      prompt = prompts.againPrompt({ job, failed, review })
+      resume = job.sessionId
+    }
+
+    this.state.notebook.handoffs[job.area] = { staffId: person.id, by: person.name, title: job.title, at: this.now(), text: clip(job.summary, 700) }
+    // An agent can misjudge the size of an idea. The files it changed can't.
+    const sensitive = job.approved ? [] : this.guarded(job.change.files)
+    if (sensitive.length) {
+      this.phase(job, null)
+      job.status = 'held'
+      job.sensitive = sensitive
+      this.say('gus', `"${job.title}" turned out bigger than planned, so I need your yes before it goes to GitHub.`, 'owner')
+      return
+    }
+    await this.send(job)
+  }
+
+  /** Puts finished work on GitHub as a pull request. It is never merged from here. */
+  async send(job) {
+    this.phase(job, 'shipping')
+    job.status = 'shipping'
+    this.changed()
+    job.pr = await this.workspace.ship(job)
+    this.phase(job, null)
+    job.status = 'ready'
+    job.readyAt = this.now()
+    this.state.stars += 1
+    this.say('gus', `"${job.title}" is on GitHub, ready for you.`, 'owner')
+  }
+
+  addTokens(job, tokens) {
+    for (const key of Object.keys(job.tokens)) job.tokens[key] += tokens?.[key] ?? 0
+  }
+
+  async review(job) {
+    const reviewer = this.state.staff.find((s) => s.dept === 'board' && s.status === 'idle') ?? this.bringIn({ dept: 'board', role: 'Reviewer' })
+    let verdict = null
+    const result = await this.runAs(reviewer, {
+      title: `Reviewing: ${job.title}`, job, kind: 'read', model: this.state.settings.models.builder, effort: job.lane === 'fix' ? 'low' : 'medium',
+      prompt: prompts.reviewPrompt({ who: reviewer, job }), cwd: job.place.cwd, maxTurns: 25,
+      officeTools: {
+        ...this.ownerTool(reviewer),
+        sign_off: {
+          about: 'Give your decision on this work.',
+          fields: { decision: { type: 'choice', values: ['pass', 'send_back'] }, remark: { type: 'text', max: 1200 } },
+          run: (v) => {
+            verdict = v
+            return 'Thank you.'
+          },
+        },
+      },
+    })
+    this.addTokens(job, result.tokens)
+    if (reviewer.temp) this.leave(reviewer)
+    const by = { by: reviewer.name, staffId: reviewer.id }
+    return verdict ? { ...by, ...verdict } : { ...by, decision: 'none', remark: 'The review ended without a decision, so please look at this one more closely.' }
+  }
+
+  stop({ id }) {
+    const job = this.job(id)
+    if (job.status === 'queued') {
+      this.stopped(job, 'You stopped this before it began.')
+      return this.changed()
+    }
+    if (!['working', 'checking'].includes(job.status)) throw new Error('That work is not under way.')
+    job.stopWanted = true
+    this.stopChecks?.get(id)?.abort()
+    for (const person of this.state.staff) if (person.jobId === id) this.stops.get(person.id)?.abort()
+  }
+
+  requeue(job, note) {
+    if (note) job.notes.push(note)
+    job.own = false // the owner asked for this now, so it goes first
+    job.status = 'queued'
+    job.problem = null
+    this.phase(job, 'waiting')
+    this.pump()
+  }
+
+  resume({ id }) {
+    const job = this.job(id)
+    if (!['stopped', 'failed'].includes(job.status)) throw new Error('That work is not stopped.')
+    this.requeue(job, job.status === 'failed' ? `It was put aside before: ${job.problem} Try another way.` : null)
+  }
+
+  sendBack({ id, note }) {
+    const job = this.job(id)
+    if (!['ready', 'held'].includes(job.status)) throw new Error('That work is not finished.')
+    if (!note?.trim()) throw new Error('Say what should change.')
+    this.requeue(job, `From the owner: ${clip(note, 2000)}`)
+  }
+
+  /** The owner allows work that turned out bigger than planned to go to GitHub. */
+  async allow({ id }) {
+    const job = this.job(id)
+    if (job.status !== 'held') throw new Error('That work is not waiting for your yes.')
+    job.approved = true
+    try {
+      await this.send(job)
+    } catch (error) {
+      job.status = 'held'
+      job.approved = false
+      this.phase(job, null)
+      throw error
+    } finally {
+      this.pump()
+    }
+  }
+
+  /** The owner merged it on GitHub, or has read the report. */
+  finished({ id }) {
+    const job = this.job(id)
+    if (job.status !== 'ready') throw new Error('That work is not finished.')
+    job.status = job.change ? 'merged' : 'filed'
+    this.pump()
+  }
+
+  async bin({ id, note }) {
+    const job = this.job(id)
+    if (!['ready', 'held', 'stopped', 'failed'].includes(job.status)) throw new Error('Stop the work first.')
+    job.verdict = clip(note, 400)
+    job.status = 'binned'
+    this.pump()
+    await this.workspace.discard(job)
+    this.changed()
+  }
+
+  /** Looks at GitHub for what the owner did with the pull requests. */
+  async readOutcomes() {
+    if (this.reading) return
+    this.reading = true
+    try {
+      for (const job of this.state.jobs.filter((j) => j.status === 'ready' && j.pr?.opened)) {
+        const outcome = await this.workspace.outcome(job)
+        if (job.status !== 'ready') continue
+        if (outcome === 'MERGED') job.status = 'merged'
+        if (outcome === 'CLOSED') job.status = 'binned'
+      }
+    } finally {
+      this.reading = false
+      this.pump()
+    }
+  }
+
+  // ---- The front desk ---------------------------------------------------------
+
+  /** The owner can speak to anyone. Mina hands out work; everyone else answers for themselves. */
+  talk({ text, to = 'mina' }) {
+    const message = clip(text, 4000)
+    if (!message) throw new Error('Say something first.')
+    let person = this.person(to)
+    if (!person) throw new Error('They are not here any more.')
+    // A helper only hears whoever brought them in.
+    while (person.bossId && this.person(person.bossId)) person = this.person(person.bossId)
+    this.say('owner', message, person.id)
+    // One message at a time for each person, in the order they were sent.
+    this.talks ??= new Map()
+    const before = this.talks.get(person.id) ?? Promise.resolve()
+    this.talks.set(person.id, before.then(() => (person.id === 'mina' ? this.receive(message) : this.speakWith(person, message))).catch((error) => this.say(person.id, `Sorry, that did not work: ${clip(error?.message ?? error, 300)}`, 'owner')))
+  }
+
+  /** Someone at work hears it at their next step. Someone who is free answers right away. */
+  async speakWith(person, message) {
+    while (person.status !== 'idle') {
+      const words = `The owner says to you: ${message}\n\nAnswer with tell_owner. If they want this work done differently, do that. If they ask for something separate, say that you will finish this first and that Mina can start it. Then carry on.`
+      if (this.inboxes.get(person.id)?.push(words)) return
+      await new Promise((r) => setTimeout(r, 300))
+    }
+    if (!this.person(person.id)) throw new Error(`${person.name} has gone home.`)
+    this.set(person, { status: 'thinking', task: 'Talking with you' })
+    try {
+      const { state } = this
+      const mine = state.jobs.filter((j) => j.staffId === person.id || j.review?.staffId === person.id).slice(0, 6)
+      const result = await this.runAs(person, {
+        title: 'Talking with you',
+        kind: 'study',
+        model: state.settings.models.builder,
+        effort: 'low',
+        cwd: await this.workspace.readingRoom(),
+        maxTurns: 25,
+        prompt: prompts.talkPrompt({
+          who: person, message, history: this.conversation(person.id), colleagues: this.colleagues(),
+          work: mine.map((j) => `[${j.status}] ${j.title}${j.summary ? `: ${clip(j.summary, 500)}` : ''}`),
+        }),
+        officeTools: DEPARTMENTS[person.dept] ? { take_on_work: this.workTool(message, person) } : {},
+      })
+      if (result.stopped) return
+      this.say(person.id, result.ok ? result.text || 'Done!' : `Sorry, I could not answer: ${result.error}`, 'owner')
+    } finally {
+      if (person.status !== 'idle') this.set(person, { status: 'idle', task: '' })
+      this.goHome(person)
+      this.pump()
+    }
+  }
+
+  /** What the owner and one person said to each other before the newest message. */
+  conversation(id) {
+    return this.state.chat.filter((c) => (c.from === 'owner' && c.to === id) || (c.from === id && c.to === 'owner')).slice(-9, -1).map((c) => `${c.from === 'owner' ? 'Owner' : 'You'}: ${clip(c.text, 400)}`)
+  }
+
+  /** Starts work the owner asked for: from Mina for anyone, or from one person for themselves. */
+  workTool(message, person = null) {
+    return {
+      about: person ? 'Take on a piece of work the owner asked you for. You start as soon as this talk is over.' : 'Give a piece of work to a department, or to one person.',
+      fields: {
+        title: { type: 'text', max: 120 },
+        brief: { type: 'text', max: 6000 },
+        ...(!person && { department: { type: 'choice', values: Object.keys(DEPARTMENTS) }, who: { type: 'text', max: 40, optional: true, about: 'The name of one person, when the owner named them or their specialty fits' } }),
+        area: { type: 'choice', values: this.config.areas },
+        size: { type: 'choice', values: LANES, about: 'fix: a contained correction. feature: one builder in one go. big: several parts, or server, database or new packages' },
+      },
+      run: ({ title, brief, department, who, area, size }) => {
+        const worker = person ?? (who && this.state.staff.find((s) => s.name.toLowerCase() === who.trim().toLowerCase() && DEPARTMENTS[s.dept] && !s.temp))
+        if (who && !worker) return `${who} can't take work. Choose someone from the departments, or leave the name out.`
+        this.addJob({ title, brief: `${brief}\n\nThe owner's own words: ${message}`, dept: worker ? worker.dept : department, area, lane: size, approved: true, forId: worker?.id ?? null })
+        const block = this.block()
+        return block ? `Queued, but on hold. ${block}` : 'It is in the queue.'
+      },
+    }
+  }
+
+  async receive(message) {
+    const mina = this.person('mina')
+    const { state } = this
+    const status = [
+      `The office is on ${prompts.MODES[state.settings.mode].name}.`,
+      `People who can take work: ${state.staff.filter((s) => DEPARTMENTS[s.dept] && !s.temp).map((s) => `${s.name}, ${s.role.toLowerCase()} in ${s.dept}${s.hired ? ` (hired: ${clip(s.trait, 100)})` : ''}`).join('; ')}.`,
+      ...state.staff.filter((s) => s.status !== 'idle').map((s) => `${s.name} (${s.dept}) is ${s.status}: ${s.task}`),
+      ...state.jobs.filter((j) => !DONE.includes(j.status)).map((j) => `Work ${j.id} [${j.status}] ${j.title}`),
+      ...this.openPitches().map((p) => `Big idea waiting for the owner: ${p.title}`),
+      state.hold ? `On hold: ${state.hold}` : '',
+    ].filter(Boolean).join('\n')
+    const result = await this.runAs(mina, {
+      title: 'Talking with you',
+      kind: 'talk',
+      model: state.settings.models.talk,
+      effort: 'low',
+      system: `You work at ${this.config.name}. Write in plain, friendly sentences.`,
+      prompt: prompts.frontDeskPrompt({ who: mina, areas: this.config.areas, status, history: this.conversation('mina'), message }),
+      maxTurns: 12,
+      officeTools: {
+        start_work: this.workTool(message),
+        hire_employee: {
+          about: 'Hire a new employee with a specialty the team lacks. You can give them work by name right after.',
+          fields: {
+            role: { type: 'text', max: 40 },
+            focus: { type: 'text', max: 400, about: 'What they are good at and what to watch for' },
+            department: { type: 'choice', values: Object.keys(DEPARTMENTS) },
+            area: { type: 'choice', values: this.config.areas, optional: true, about: 'The part of the app they look after, if there is one' },
+            stay: { type: 'choice', values: ['for one task', 'until let go'] },
+          },
+          run: ({ role, focus, department, area, stay }) => {
+            try {
+              return `${this.hire({ role, focus, dept: department, area, forTask: stay === 'for one task' }).name} works here now.`
+            } catch (error) {
+              return error.message
+            }
+          },
+        },
+        let_go: {
+          about: 'Let a hired employee go when they are not needed any more. Core members always stay.',
+          fields: { who: { type: 'text', max: 40 } },
+          run: ({ who }) => {
+            const person = state.staff.find((s) => s.name.toLowerCase() === who.trim().toLowerCase())
+            try {
+              this.fire({ id: person?.id })
+              return person.leaving ? `${person.name} finishes their work first, then leaves.` : `${person.name} has left.`
+            } catch (error) {
+              return error.message
+            }
+          },
+        },
+        plan_now: {
+          about: 'Ask Theo for new ideas now.',
+          fields: {},
+          run: () => {
+            const block = this.planBlock()
+            if (block) return block
+            this.plan().catch(() => {})
+            return 'Theo is on it.'
+          },
+        },
+      },
+    })
+    this.say('mina', result.ok ? result.text || 'Done!' : `Sorry, I could not do that: ${result.error}`, 'owner')
+  }
+
+  // ---- Settings ---------------------------------------------------------------
+
+  setting(patch) {
+    const { settings } = this.state
+    if (typeof patch.autopilot === 'boolean') settings.autopilot = patch.autopilot
+    if (Object.hasOwn(prompts.MODES, patch.mode ?? '') && patch.mode !== settings.mode) {
+      settings.mode = patch.mode
+      this.state.planAfter = 0
+      this.say('mina', `Everyone, we're on ${prompts.MODES[patch.mode].name} now: ${prompts.MODES[patch.mode].does}.`)
+    }
+    for (const [key, [low, high]] of Object.entries(LIMITS)) {
+      if (patch[key] === undefined) continue
+      const value = Number(patch[key])
+      if (!Number.isFinite(value)) throw new Error('That needs to be a number.')
+      settings[key] = Math.min(high, Math.max(low, Math.round(value)))
+    }
+    for (const role of Object.keys(settings.models)) {
+      const model = patch.models?.[role]
+      if (model !== undefined && ['haiku', 'sonnet', 'opus'].includes(model)) settings.models[role] = model
+    }
+    this.pump()
+    if (patch.autopilot && this.state.health && !this.block()) this.warmDesks()
+  }
+
+  forget({ id }) {
+    this.state.notebook.lessons = this.state.notebook.lessons.filter((l) => l.id !== id)
+    this.changed()
+  }
+
+  /** Everything the page can ask for. */
+  async act({ type, ...body }) {
+    const quick = ['talk', 'approve', 'dismiss', 'stop', 'resume', 'sendBack', 'allow', 'finished', 'bin', 'setting', 'forget', 'fire']
+    if (quick.includes(type)) return void (await this[type](body))
+    // These take a while. Say at once if they can't start; otherwise don't make the page wait.
+    if (type === 'plan') {
+      const block = this.planBlock()
+      if (block) throw new Error(block)
+      this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`))
+    } else if (type === 'recheck') {
+      this.open()
+    } else throw new Error('Unknown action.')
+  }
+}
