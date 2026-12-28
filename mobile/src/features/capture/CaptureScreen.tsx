@@ -19,6 +19,8 @@ import { strings } from '@/strings';
 import { Button, darkTheme, Input, Message, PixelBox, PixelDisc, PixelFrame, paperTheme, RoundButton, Screen, space, T, useTheme } from '@/ui';
 import { formatDuration } from '@/ui/format';
 
+import { VideoPreview } from './VideoPreview';
+
 type Mode = 'photo' | 'video' | 'note';
 
 const FLIP_SIZE = 56;
@@ -50,7 +52,7 @@ export function CaptureScreen() {
       {mode === 'note' ? (
         <NoteForm onSave={(d) => setSaving([d])} onClose={() => router.back()} />
       ) : taken ? (
-        <Review draft={taken} onRetake={() => setTaken(null)} onSave={(d) => { setTaken(d); setSaving([d]); }} />
+        <Review draft={taken} covered={saving !== null} onRetake={() => setTaken(null)} onSave={(d) => { setTaken(d); setSaving([d]); }} />
       ) : (
         <Camera mode={mode} onTaken={setTaken} onClose={() => router.back()} />
       )}
@@ -261,7 +263,14 @@ function Elapsed({ since }: { since: number }) {
   );
 }
 
-function Review({ draft, onRetake, onSave }: { draft: Draft; onRetake: () => void; onSave: (d: Draft) => void }) {
+function Review({
+  draft, covered, onRetake, onSave,
+}: {
+  draft: Draft;
+  covered: boolean;
+  onRetake: () => void;
+  onSave: (d: Draft) => void;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState(draft.note ?? '');
@@ -279,10 +288,7 @@ function Review({ draft, onRetake, onSave }: { draft: Draft; onRetake: () => voi
         {draft.kind === 'photo' ? (
           <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
         ) : (
-          <View style={[styles.preview, styles.videoPreview, { backgroundColor: theme.raised }]}>
-            <T variant="title">{formatDuration(draft.durationMs ?? 0)}</T>
-            <T dim>{strings.look.video}</T>
-          </View>
+          <VideoPreview uri={draft.fileUri!} durationMs={draft.durationMs ?? 0} covered={covered} />
         )}
       </PixelBox>
       <Input
@@ -340,5 +346,4 @@ const styles = StyleSheet.create({
   recording: { width: 8, height: 8, backgroundColor: RED },
   print: { padding: 12, paddingBottom: 36 },
   preview: { width: '100%', aspectRatio: 3 / 4 },
-  videoPreview: { alignItems: 'center', justifyContent: 'center', gap: space.s },
 });
