@@ -1,6 +1,6 @@
 import { offset } from '../geo';
 import {
-  fitOf, followed, iconScale, measuredFrame, nearestOnScreen, onScreen, pointsPerMetre, project, type MapFrame,
+  fitOf, followed, glowScale, iconScale, measuredFrame, nearestOnScreen, onScreen, pointsPerMetre, project, type MapFrame,
 } from '../mapFrame';
 
 const home = { latitude: 40.8, longitude: -73.97 };
@@ -65,4 +65,16 @@ test('icons only ever get smaller while zooming out', () => {
     before = now;
   }
   expect(before).toBe(0.28);
+});
+
+test('the glow around open pins draws in while zooming out', () => {
+  expect(glowScale(1)).toBe(1);
+  let before = 1;
+  for (let scale = 1; scale >= 0.28; scale -= 0.02) {
+    expect(glowScale(scale)).toBeLessThanOrEqual(before);
+    before = glowScale(scale);
+  }
+  // Still a rim around the largest pin (48 of 84 points), but not much more.
+  expect(before * 84).toBeGreaterThan(50);
+  expect(before * 84).toBeLessThan(56);
 });

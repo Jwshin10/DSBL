@@ -1,12 +1,18 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
+import { glowScale, iconScale, pointsPerMetre } from '@/core/mapFrame';
+import type { Coordinate } from '@/core/types';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Icon, useTheme } from '@/ui';
 import { formatDistance } from '@/ui/format';
 
-import { At } from './MapIcons';
+import { At, useMapState } from './MapIcons';
+
+/** Smallest share of its size a pin shrinks to when the map is zoomed out. */
+const LEAST = 0.28;
 
 type Props = { place: PlaceView; selected: boolean; onPress: (id: string) => void };
 
@@ -20,7 +26,7 @@ export const Pin = memo(
       <At
         coordinate={place.coordinate}
         size={84}
-        least={0.28}
+        least={LEAST}
         onPress={() => onPress(place.id)}
         label={strings.map.pin(
           place.name ?? strings.common.unnamedPlace,
@@ -31,7 +37,7 @@ export const Pin = memo(
         )}
       >
         <View style={styles.area}>
-          {open && <View style={[styles.halo, { backgroundColor: theme.glow }]} />}
+          {open && <Glow coordinate={place.coordinate} color={theme.glow} />}
           <View
             style={[
               styles.pin,
@@ -63,6 +69,15 @@ export const Pin = memo(
     a.place.coordinate.latitude === b.place.coordinate.latitude &&
     a.place.coordinate.longitude === b.place.coordinate.longitude,
 );
+
+function Glow({ coordinate: { latitude }, color }: { coordinate: Coordinate; color: string }) {
+  const { frame } = useMapState();
+  const style = useAnimatedStyle(() => {
+    const now = frame.get();
+    return { transform: [{ scale: now ? glowScale(iconScale(pointsPerMetre(now, latitude), LEAST)) : 1 }] };
+  });
+  return <Animated.View style={[styles.halo, { backgroundColor: color }, style]} />;
+}
 
 const styles = StyleSheet.create({
   area: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
