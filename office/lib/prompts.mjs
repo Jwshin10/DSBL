@@ -185,6 +185,27 @@ Answer them as yourself. Look in the files or on the web when the answer needs i
 This is a chat window: a few sentences, no headings.`
 }
 
+export function groupPrompt({ room, project, members, status, ideas, history, message }) {
+  return `The owner wrote in the group chat "${room}" of the office that builds ${project}, a phone app where your own memories open again at the place they were made. You speak for its members.
+
+In this group:
+${members.map((s) => `- ${s.name}, ${s.role.toLowerCase()}: ${s.trait}. ${s.now}`).join('\n')}
+
+The office right now:
+${status}
+${ideas.length ? `\nIdeas waiting for the owner:\n${list(ideas)}\n` : ''}
+The group so far:
+${list(history, 'nothing yet')}
+
+The owner says:
+${message}
+
+Answer with reply, once for each person who has something to add. Usually one person is enough, and three is the most. When the owner names someone, that person answers. When they ask what everyone thinks, let two or three speak in their own voice, and let them disagree. One or two short sentences each, as in any chat.
+Say only what you see here. When an answer needs a look in the code or on the web, use ask_to_look for the one person it suits best; they answer in this chat by themselves, so say nothing in their place.
+Work the owner asks for starts with start_work, if you have it; their asking is the approval. Hiring, and anything else you have no tool for, goes through Mina in her own chat. Ideas are approved under Ideas and finished work is merged under Work, by the owner only.
+Make all calls in one step.`
+}
+
 export function frontDeskPrompt({ who, areas, status, history, message }) {
   return `${persona(who)}
 

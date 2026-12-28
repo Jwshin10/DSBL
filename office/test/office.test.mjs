@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { emptyTokens, Office, spent } from '../lib/office.mjs'
+import { chatOf, emptyTokens, Office, spent } from '../lib/office.mjs'
 
 const config = { name: 'Test HQ', project: 'Test', areas: ['map', 'friends', 'capture', 'other'] }
 const tokens = (n) => ({ ...emptyTokens(), input: n, cacheRead: n * 10 })
@@ -14,7 +14,7 @@ const until = async (check, what) => {
 const idea = (over = {}) => ({ title: 'Voice memories', why: 'w', plan: 'p', area: 'capture', size: 'feature', urgent: 'no', ...over })
 
 /** An office whose agents follow a script instead of thinking. */
-function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile/a.ts'], build = async () => {}, percent = 10, change = true, health = [], outcome = null, merges = [] } = {}) {
+function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile/a.ts'], build = async () => {}, percent = 10, change = true, health = [], outcome = null, merges = [], group = () => {} } = {}) {
   const log = { calls: [], shipped: [], prepared: [], released: [], finished: [], replies: [] }
   let rounds = 0
   const run = async (request) => {
@@ -22,6 +22,7 @@ function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile
     const { officeTools: t = {}, kind } = request
     if (t.sign_off) t.sign_off.run({ decision: verdicts.shift() ?? 'pass', remark: 'Name the button.' })
     else if (t.share_views) for (const idea of t.share_views.fields.idea.values) t.share_views.run({ idea, vera_vote: 'yes', vera_says: 'Safe.', otis_vote: 'no', otis_says: 'Costly.', june_vote: 'yes', june_says: 'Sweet.' })
+    else if (t.reply) group(t)
     else if (t.pitch_idea) for (const i of rounds++ ? [] : ideas) log.replies.push(t.pitch_idea.run(i))
     else if (kind === 'build') await build(request)
     return { ok: true, text: 'Done.', sessionId: `s${log.calls.length}`, tokens: tokens(100) }
@@ -452,4 +453,65 @@ test('work on the look goes to Design, and the two building departments help eac
   assert.equal(look.staffId, 'iris')
   assert.equal(office.person(code.staffId).dept, 'coding')
   assert.equal(office.person(more.staffId).dept, 'coding')
+})
+
+const chat = (office, id) => office.state.chat.filter((c) => chatOf(c) === id)
+
+test("a chat with one person holds only the two of you, and news goes to the groups", async () => {
+  const { office } = setup({ verdicts: ['send_back', 'pass'] })
+  const job = ask(office)
+  await until(() => job.status === 'ready', 'ready')
+  office.talk({ text: 'Hello Mina' })
+  await until(() => chat(office, 'mina').length === 2, 'Mina answers')
+  assert.deepEqual(chat(office, 'mina').map((c) => c.from), ['owner', 'mina'])
+  assert.equal(chat(office, 'gus').length, 0)
+  assert.ok(chat(office, 'all').some((c) => c.from === 'gus' && /is ready/.test(c.text)))
+  assert.ok(chat(office, 'all').some((c) => c.to === job.staffId), 'the reviewer speaks to the builder in front of everyone')
+  office.say('ravi', 'Pull first.', 'elle')
+  assert.equal(chat(office, 'coding').at(-1).text, 'Pull first.')
+})
+
+test('one quick run answers a group, and only its members speak', async () => {
+  const { office, calls } = setup({ group: (t) => {
+    assert.deepEqual(t.reply.fields.who.values, ['Theo', 'Vera', 'Otis', 'June'])
+    t.reply.run({ who: 'Vera', says: 'Risky.' })
+    t.reply.run({ who: 'June', says: 'People would love it.' })
+  } })
+  office.talk({ to: 'board', text: 'What do you all think?' })
+  await until(() => chat(office, 'board').length === 3, 'two answers')
+  await until(() => office.live.size === 0, 'done')
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].model, 'haiku')
+  assert.match(calls[0].prompt, /What do you all think\?/)
+  assert.ok(!calls[0].officeTools.start_work)
+  assert.equal(chat(office, 'vera').length, 0)
+})
+
+test('a group can start work, or send one person to look, who answers in the group', async () => {
+  const { office, calls } = setup({ group: (t) => {
+    t.start_work.run({ title: 'Blue pins', brief: 'b', department: 'design', area: 'map', size: 'fix' })
+    t.ask_to_look.run({ who: 'Iris', question: 'Which blue?' })
+  } })
+  office.talk({ to: 'design', text: 'Make the pins blue. Which blue is it now?' })
+  await until(() => chat(office, 'design').some((c) => c.from === 'iris'), 'Iris answers in the group')
+  assert.equal(chat(office, 'iris').length, 0)
+  assert.equal(office.state.jobs[0].title, 'Blue pins')
+  assert.ok(calls.some((c) => /Which blue\?/.test(c.prompt) && c.kind === 'study'))
+})
+
+test('chats from before there were groups are sorted into the right ones', () => {
+  const line = (id, from, to, text) => ({ id, at: 1, from, to, text })
+  const { office } = setup({ saved: { chat: [
+    line('c1', 'owner', 'mina', 'Hi'), line('c2', 'mina', 'owner', 'Hello!'), line('c3', 'gus', 'owner', '"A" is ready. Merge it from the Work tab when you like it.'),
+    line('c4', 'theo', 'owner', 'I have 2 ideas for you, under Ideas.'), line('c5', 'ravi', 'elle', 'Pull first.'), line('c6', 'mina', null, 'Welcome Pip!'), line('c7', 'gus', 'owner', 'I like boxes.'),
+  ] } })
+  assert.deepEqual(office.state.chat.map(chatOf), ['mina', 'mina', 'all', 'board', 'coding', 'all', 'gus'])
+})
+
+test('a lively group does not push out what the owner and one person said', () => {
+  const { office } = setup()
+  office.say('mina', 'Remember this.', 'owner')
+  for (let i = 0; i < 200; i++) office.say('gus', `Box ${i}`)
+  assert.equal(chat(office, 'all').length, 60)
+  assert.equal(chat(office, 'mina').length, 1)
 })

@@ -3,11 +3,11 @@
 // and the rest, so the tests use this same file with stand-ins.
 
 import { Inbox } from './inbox.mjs'
-import { DEPARTMENTS, STAFF, TEMP_NAMES } from './staff.mjs'
+import { DEPARTMENTS, ROOMS, STAFF, TEMP_NAMES } from './staff.mjs'
 import * as prompts from './prompts.mjs'
 
 const MINUTE = 60_000
-const KEEP = { chat: 120, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6 }
+const KEEP = { chat: 60, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6 }
 const LANES = ['fix', 'feature', 'big']
 /** How much thought, how many steps and how much help each lane gets. */
 const PACE = {
@@ -50,6 +50,12 @@ const clip = (text, max) => {
   const t = String(text ?? '').trim()
   return t.length > max ? `${t.slice(0, max - 1)}…` : t
 }
+
+/** Which chat a line belongs to: a group, or the owner's chat with one person. */
+export const chatOf = (line) => line.room ?? (line.from === 'owner' ? line.to : line.from)
+
+/** Where people of the office speak to each other: their own group when they share one, or else in front of everyone. */
+const sharedRoom = (...people) => Object.keys(ROOMS).find((id) => id !== 'all' && people.every((p) => p && ROOMS[id].has(p))) ?? 'all'
 
 export class Office {
   /** `guarded(files)` returns the files only the owner may approve changes to. `publishes(files)` says if merging them reaches the owner's phone. */
@@ -101,6 +107,14 @@ export class Office {
       }
     }
     for (const job of state.jobs) delete job.own
+    // Before there were groups, news stood between the answers of whoever brought it.
+    for (const line of state.chat.filter((c) => c.room === undefined)) {
+      const [from, to] = [line.from, line.to].map((id) => state.staff.find((s) => s.id === id))
+      if (line.from === 'owner') line.room = null
+      else if (line.to !== 'owner') line.room = to ? sharedRoom(from, to) : 'all'
+      else if (line.from === 'theo' && line.text.endsWith('under Ideas.')) line.room = 'board'
+      else line.room = /^(I put )?".+" (is|aside|turned|and|was|needed)|^I could not merge/.test(line.text) ? 'all' : null
+    }
     for (const pitch of state.pitches) Object.assign(pitch, { lane: pitch.lane ?? 'big', urgent: pitch.urgent ?? false })
     this.fillTray(state)
     return state
@@ -132,10 +146,18 @@ export class Office {
     this.changed()
   }
 
-  say(from, text, to = null) {
-    const line = { id: this.id('c'), at: this.now(), from, to, text: clip(text, 4000) }
-    this.state.chat.push(line)
-    this.state.chat.splice(0, this.state.chat.length - KEEP.chat)
+  /**
+   * Adds a line to a chat. Between the owner and one person it stays in their own chat, unless `room` names a
+   * group. What people say to each other goes to a group they share.
+   */
+  say(from, text, to = null, room = null) {
+    const { chat } = this.state
+    if (!room && from !== 'owner' && to !== 'owner') room = to ? sharedRoom(this.person(from), this.person(to)) : 'all'
+    const line = { id: this.id('c'), at: this.now(), from, to, room, text: clip(text, 4000) }
+    chat.push(line)
+    // A lively group must not push out what the owner and one person said.
+    const same = chat.filter((c) => chatOf(c) === chatOf(line))
+    if (same.length > KEEP.chat) chat.splice(chat.indexOf(same[0]), 1)
     const person = this.person(from)
     if (person) person.say = { text: clip(text, 90), at: line.at }
     this.changed()
@@ -291,7 +313,7 @@ export class Office {
         about: 'Answer the owner when they have spoken to you. Not for progress: your final note covers that.',
         fields: { message: { type: 'text', max: 1500 } },
         run: ({ message }) => {
-          this.say(person.id, message, 'owner')
+          this.say(person.id, message, 'owner', this.askedIn?.get(person.id))
           return 'They have it. Carry on.'
         },
       },
@@ -512,8 +534,8 @@ export class Office {
           },
         },
       })
-      if (found) this.say('theo', `I have ${found === 1 ? 'an idea' : `${found} ideas`} for you, under Ideas.`, 'owner')
-      if (!result.ok && !result.stopped) this.say('theo', `I had to stop planning: ${result.error}`)
+      if (found) this.say('theo', `I have ${found === 1 ? 'an idea' : `${found} ideas`} for you, under Ideas.`, 'owner', 'board')
+      if (!result.ok && !result.stopped) this.say('theo', `I had to stop planning: ${result.error}`, 'owner', 'board')
     } finally {
       this.planning = false
       if (theo.status !== 'idle') this.set(theo, { status: 'idle', task: '' })
@@ -659,7 +681,7 @@ export class Office {
   planSoon() {
     if (this.block() || this.ideasBlock() || this.planning || this.now() < this.state.planAfter) return
     if (this.openPitches().length * 2 >= this.state.settings.maxIdeas || this.queue().length > 1) return
-    this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`))
+    this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`, 'owner', 'board'))
   }
 
   memoryOf(person, area) {
@@ -697,7 +719,7 @@ export class Office {
     this.phase(job, null)
     job.status = 'failed'
     job.problem = clip(error?.message ?? error, 600)
-    this.say('mina', `I put "${job.title}" aside: ${job.problem}`, 'owner')
+    this.say('mina', `I put "${job.title}" aside: ${job.problem}`, 'owner', 'all')
     this.pump()
   }
 
@@ -746,7 +768,7 @@ export class Office {
     this.phase(job, null)
     job.report = clip(result.text, 12_000)
     job.status = 'ready'
-    this.say(person.id, `"${job.title}" is ready to read.`, 'owner')
+    this.say(person.id, `"${job.title}" is ready to read.`, 'owner', job.dept)
   }
 
   async build(job, person, known) {
@@ -786,7 +808,7 @@ export class Office {
         this.phase(job, null)
         job.report = job.summary
         job.status = 'ready'
-        this.say(person.id, `"${job.title}" needed no change. My note says why.`, 'owner')
+        this.say(person.id, `"${job.title}" needed no change. My note says why.`, 'owner', job.dept)
         return
       }
 
@@ -820,7 +842,7 @@ export class Office {
       this.phase(job, null)
       job.status = 'held'
       job.sensitive = sensitive
-      this.say('gus', `"${job.title}" turned out bigger than planned, so I need your yes before it goes to GitHub.`, 'owner')
+      this.say('gus', `"${job.title}" turned out bigger than planned, so I need your yes before it goes to GitHub.`, 'owner', 'all')
       return
     }
     await this.send(job)
@@ -836,7 +858,7 @@ export class Office {
     job.status = 'ready'
     job.publishes = this.publishes(job.change.files)
     this.state.stars += 1
-    this.say('gus', `"${job.title}" is ready. Merge it from the Work tab when you like it.`, 'owner')
+    this.say('gus', `"${job.title}" is ready. Merge it from the Work tab when you like it.`, 'owner', 'all')
   }
 
   addTokens(job, tokens) {
@@ -934,7 +956,7 @@ export class Office {
     this.finishMerge(job).catch((error) => {
       job.status = 'ready'
       job.problem = clip(error?.message ?? error, 600)
-      this.say('gus', `I could not merge "${job.title}": ${job.problem}`, 'owner')
+      this.say('gus', `I could not merge "${job.title}": ${job.problem}`, 'owner', 'all')
     }).finally(() => this.pump())
   }
 
@@ -943,9 +965,9 @@ export class Office {
     if (!job.pr.opened) throw new Error('The office could not reach GitHub with your sign-in. The opening check under Ideas says what to do.')
     if ((await this.workspace.merge(job)) === 'MERGED') {
       job.status = 'merged'
-      return this.say('gus', `"${job.title}" is merged.`, 'owner')
+      return this.say('gus', `"${job.title}" is merged.`, 'owner', 'all')
     }
-    this.say('gus', `"${job.title}" and something merged earlier changed the same lines. Someone sorts that out now, then I ask you again.`, 'owner')
+    this.say('gus', `"${job.title}" and something merged earlier changed the same lines. Someone sorts that out now, then I ask you again.`, 'owner', 'all')
     this.requeue(job, `The main version changed in the same places. Run "git merge origin/${this.config.base ?? 'main'}", settle every conflict so that both changes keep working, and test what you touched. The office commits the result.`)
   }
 
@@ -988,7 +1010,7 @@ export class Office {
         if (outcome === 'OPEN' && before === 'merged') {
           job.status = 'ready'
           job.publishes = this.publishes(job.change.files)
-          this.say('gus', `"${job.title}" was marked as merged, but GitHub says it isn't. It is back under Work with a Merge button.`, 'owner')
+          this.say('gus', `"${job.title}" was marked as merged, but GitHub says it isn't. It is back under Work with a Merge button.`, 'owner', 'all')
         }
         if (outcome === 'MERGED') job.status = 'merged'
         if (outcome === 'CLOSED') job.status = 'binned'
@@ -1001,26 +1023,35 @@ export class Office {
 
   // ---- The front desk ---------------------------------------------------------
 
-  /** The owner can speak to anyone. Mina hands out work; everyone else answers for themselves. */
+  /** The owner can speak to anyone, or to a group. Mina hands out work; everyone else answers for themselves. */
   talk({ text, to = 'mina' }) {
     const message = clip(text, 4000)
     if (!message) throw new Error('Say something first.')
+    if (Object.hasOwn(ROOMS, to)) {
+      this.say('owner', message, null, to)
+      return this.inLine(to, () => this.speakInRoom(to, message), (words) => this.say('mina', words, 'owner', to))
+    }
     let person = this.person(to)
     if (!person) throw new Error('They are not here any more.')
     // A helper only hears whoever brought them in.
     while (person.bossId && this.person(person.bossId)) person = this.person(person.bossId)
     this.say('owner', message, person.id)
-    // One message at a time for each person, in the order they were sent.
-    this.talks ??= new Map()
-    const before = this.talks.get(person.id) ?? Promise.resolve()
-    this.talks.set(person.id, before.then(() => (person.id === 'mina' ? this.receive(message) : this.speakWith(person, message))).catch((error) => this.say(person.id, `Sorry, that did not work: ${clip(error?.message ?? error, 300)}`, 'owner')))
+    this.inLine(person.id, () => (person.id === 'mina' ? this.receive(message) : this.speakWith(person, message)), (words) => this.say(person.id, words, 'owner'))
   }
 
-  /** Someone at work hears it at their next step. Someone who is free answers right away. */
-  async speakWith(person, message) {
+  /** One message at a time for each person or group, in the order they were sent. */
+  inLine(who, answer, sorry) {
+    this.talks ??= new Map()
+    const before = this.talks.get(who) ?? Promise.resolve()
+    this.talks.set(who, before.then(answer).catch((error) => sorry(`Sorry, that did not work: ${clip(error?.message ?? error, 300)}`)))
+  }
+
+  /** Someone at work hears it at their next step. Someone who is free answers right away. `room` is the group it was asked in. */
+  async speakWith(person, message, room = null) {
+    this.askedIn ??= new Map()
     while (person.status !== 'idle') {
       const words = `The owner says to you: ${message}\n\nAnswer with tell_owner. If they want this work done differently, do that. If they ask for something separate, say that you will finish this first and that Mina can start it. Then carry on.`
-      if (this.inboxes.get(person.id)?.push(words)) return
+      if (this.inboxes.get(person.id)?.push(words)) return void this.askedIn.set(person.id, room)
       await new Promise((r) => setTimeout(r, 300))
     }
     if (!this.person(person.id)) throw new Error(`${person.name} has gone home.`)
@@ -1036,13 +1067,13 @@ export class Office {
         cwd: await this.workspace.readingRoom(),
         maxTurns: 25,
         prompt: prompts.talkPrompt({
-          who: person, message, history: this.conversation(person.id), colleagues: this.colleagues(),
+          who: person, message, history: this.conversation(room ?? person.id), colleagues: this.colleagues(),
           work: mine.map((j) => `[${j.status}] ${j.title}${j.summary ? `: ${clip(j.summary, 500)}` : ''}`),
         }),
         officeTools: DEPARTMENTS[person.dept] ? { take_on_work: this.workTool(message, person) } : {},
       })
       if (result.stopped) return
-      this.say(person.id, result.ok ? result.text || 'Done!' : `Sorry, I could not answer: ${result.error}`, 'owner')
+      this.say(person.id, result.ok ? result.text || 'Done!' : `Sorry, I could not answer: ${result.error}`, 'owner', room)
     } finally {
       if (person.status !== 'idle') this.set(person, { status: 'idle', task: '' })
       this.goHome(person)
@@ -1050,9 +1081,90 @@ export class Office {
     }
   }
 
-  /** What the owner and one person said to each other before the newest message. */
+  /** What was said in one chat before the newest message. */
   conversation(id) {
-    return this.state.chat.filter((c) => (c.from === 'owner' && c.to === id) || (c.from === id && c.to === 'owner')).slice(-9, -1).map((c) => `${c.from === 'owner' ? 'Owner' : 'You'}: ${clip(c.text, 400)}`)
+    const name = (c) => (c.from === 'owner' ? 'Owner' : c.room ? this.person(c.from)?.name ?? 'Someone' : 'You')
+    return this.state.chat.filter((c) => chatOf(c) === id).slice(-9, -1).map((c) => `${name(c)}: ${clip(c.text, 400)}`)
+  }
+
+  /**
+   * The owner wrote in a group. One quick run speaks for whoever has something to say, so a group costs no more
+   * than a word with Mina. Only when the answer is in the code or on the web does one person go and look.
+   */
+  async speakInRoom(room, message) {
+    const { state } = this
+    const members = state.staff.filter((s) => !s.temp && ROOMS[room].has(s))
+    if (!members.length) throw new Error('Nobody is in this group right now.')
+    const byName = (name) => members.find((s) => s.name === name)
+    const names = { type: 'choice', values: members.map((s) => s.name) }
+    const lately = (s) => state.jobs.filter((j) => j.staffId === s.id && !ACTIVE.includes(j.status)).slice(0, 2).map((j) => `"${j.title}" [${j.status}]`)
+    let said = 0
+    // Nobody in particular does the talking, so everyone can go on with their work.
+    const voice = { id: this.id('t'), name: ROOMS[room].name, dept: room === 'all' ? 'front' : room, status: 'idle' }
+    const result = await this.runAs(voice, {
+      title: 'Group chat',
+      kind: 'talk',
+      model: state.settings.models.talk,
+      effort: 'low',
+      system: `You work at ${this.config.name}. Write in plain, friendly sentences.`,
+      prompt: prompts.groupPrompt({
+        room: ROOMS[room].name, project: this.config.project, message, status: this.situation(), history: this.conversation(room),
+        members: members.map((s) => ({ ...s, now: [s.status === 'idle' ? 'Free' : `Busy: ${s.task}`, lately(s).length && `lately ${lately(s).join(', ')}`].filter(Boolean).join('; ') })),
+        ideas: room === 'board' ? this.openPitches().map((p) => `${p.title} (${p.lane}). ${p.why} Plan: ${clip(p.plan, 500)}`) : [],
+      }),
+      maxTurns: 6,
+      officeTools: {
+        reply: {
+          about: 'Say something in the group as one of its members.',
+          fields: { who: names, says: { type: 'text', max: 500 } },
+          run: ({ who, says }) => {
+            if (said >= 3) return 'That is enough for one message.'
+            said += 1
+            this.say(byName(who).id, says, 'owner', room)
+            return 'Said.'
+          },
+        },
+        ask_to_look: {
+          about: 'Have one person look in the code or on the web and answer in this chat.',
+          fields: { who: { type: 'choice', values: members.filter((s) => s.id !== 'mina').map((s) => s.name) }, question: { type: 'text', max: 600 } },
+          run: ({ who, question }) => {
+            const person = byName(who)
+            said += 1
+            this.inLine(person.id, () => this.speakWith(person, `${message}\n\n(Asked in the group "${ROOMS[room].name}". Your part: ${question})`, room), (words) => this.say(person.id, words, 'owner', room))
+            return `${who} is looking.`
+          },
+        },
+        ...(room === 'board' ? { plan_now: this.planTool() } : { start_work: this.workTool(message) }),
+      },
+    })
+    if (said || result.stopped) return
+    if (!result.ok) throw new Error(result.error)
+    this.say((members.find((s) => s.status === 'idle') ?? members[0]).id, result.text || 'Done!', 'owner', room)
+  }
+
+  planTool() {
+    return {
+      about: 'Ask Theo for new ideas now.',
+      fields: {},
+      run: () => {
+        const block = this.planBlock()
+        if (block) return block
+        this.plan().catch(() => {})
+        return 'Theo is on it.'
+      },
+    }
+  }
+
+  /** What goes on in the office, for whoever answers the owner. */
+  situation() {
+    const { state } = this
+    return [
+      `The office is on ${prompts.MODES[state.settings.mode].name}.`,
+      ...state.staff.filter((s) => s.status !== 'idle').map((s) => `${s.name} (${s.dept}) is ${s.status}: ${s.task}`),
+      ...state.jobs.filter((j) => !DONE.includes(j.status)).map((j) => `Work ${j.id} [${j.status}] ${j.title}`),
+      ...this.openPitches().map((p) => `Idea waiting for the owner's yes, under Ideas: ${p.title}`),
+      state.hold ? `On hold: ${state.hold}` : '',
+    ].filter(Boolean).join('\n')
   }
 
   /** Starts work the owner asked for: from Mina for anyone, or from one person for themselves. */
@@ -1080,14 +1192,10 @@ export class Office {
     const mina = this.person('mina')
     const { state } = this
     const status = [
-      `The office is on ${prompts.MODES[state.settings.mode].name}.`,
       `The core team: ${state.staff.filter((s) => !s.hired && !s.temp).map((s) => `${s.name}, ${s.role.toLowerCase()}`).join('; ')}.`,
       `People who can take work: ${state.staff.filter((s) => DEPARTMENTS[s.dept] && !s.temp).map((s) => `${s.name}, ${s.role.toLowerCase()} in ${s.dept}${s.hired ? ` (hired: ${clip(s.trait, 100)})` : ''}`).join('; ')}.`,
-      ...state.staff.filter((s) => s.status !== 'idle').map((s) => `${s.name} (${s.dept}) is ${s.status}: ${s.task}`),
-      ...state.jobs.filter((j) => !DONE.includes(j.status)).map((j) => `Work ${j.id} [${j.status}] ${j.title}`),
-      ...this.openPitches().map((p) => `Idea waiting for the owner's yes, under Ideas: ${p.title}`),
-      state.hold ? `On hold: ${state.hold}` : '',
-    ].filter(Boolean).join('\n')
+      this.situation(),
+    ].join('\n')
     const result = await this.runAs(mina, {
       title: 'Talking with you',
       kind: 'talk',
@@ -1128,16 +1236,7 @@ export class Office {
             }
           },
         },
-        plan_now: {
-          about: 'Ask Theo for new ideas now.',
-          fields: {},
-          run: () => {
-            const block = this.planBlock()
-            if (block) return block
-            this.plan().catch(() => {})
-            return 'Theo is on it.'
-          },
-        },
+        plan_now: this.planTool(),
       },
     })
     this.say('mina', result.ok ? result.text || 'Done!' : `Sorry, I could not do that: ${result.error}`, 'owner')
@@ -1181,7 +1280,7 @@ export class Office {
     if (type === 'plan') {
       const block = this.planBlock()
       if (block) throw new Error(block)
-      this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`))
+      this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`, 'owner', 'board'))
     } else if (type === 'recheck') {
       this.open()
     } else throw new Error('Unknown action.')
