@@ -21,6 +21,20 @@ drop trigger if exists keep_first_open on linger.recipient;
 create trigger keep_first_open before update of opened_at on linger.recipient
 for each row execute function linger.keep_first_open();
 
+-- A memory moved to another place hasn't been found there, so its earlier visits are forgotten.
+-- The next one counts again.
+create or replace function linger.forget_first_open() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  update linger.recipient set first_opened_at = null where memory_id = new.id;
+  return null;
+end $$;
+
+drop trigger if exists forget_first_open on linger.saved_memory;
+create trigger forget_first_open after update of place_id on linger.saved_memory
+for each row when (old.place_id is distinct from new.place_id)
+execute function linger.forget_first_open();
+
 -- Which friends have found something of yours, where and when, newest first: one row for each
 -- friend and place. The time is the last one at which they opened something there for the first
 -- time. Nothing about the content, or about where the friend is now.
@@ -44,6 +58,7 @@ end $$;
 
 -- Supabase lets everyone call new functions, signed in or not. This one needs an account.
 revoke all on function linger.keep_first_open() from public, anon;
+revoke all on function linger.forget_first_open() from public, anon;
 revoke all on function public.my_finds() from public, anon;
 grant execute on function public.my_finds() to authenticated;
 
