@@ -139,7 +139,9 @@ export async function openWindow({ profile, files, onMessage, onClose }) {
       const put = (state) => send('Browser.setWindowBounds', { windowId, bounds: { windowState: state } })
       // Windows won't let a program in the back put itself in front, but opening a minimised window does.
       if (process.platform === 'win32' && windowState !== 'minimized') await put('minimized')
-      if (process.platform === 'win32' || windowState === 'minimized') await put(windowState === 'minimized' ? 'normal' : windowState)
+      if (process.platform === 'win32' || windowState === 'minimized') await put('normal')
+      // Only an open window can fill the screen again.
+      if (windowState === 'maximized' || windowState === 'fullscreen') await put(windowState)
       await page('Page.bringToFront')
     },
     close: () => send('Browser.close').catch(() => {}),

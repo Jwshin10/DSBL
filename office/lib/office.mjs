@@ -950,9 +950,10 @@ export class Office {
   }
 
   /** The owner merged it on GitHub, or has read the report. */
-  finished({ id }) {
+  async finished({ id }) {
     const job = this.job(id)
     if (job.status !== 'ready') throw new Error('That work is not finished.')
+    if (job.change && (await this.look(job)) === 'OPEN') throw new Error('GitHub says this is not merged yet. Press Merge to do it from here.')
     job.status = job.change ? 'merged' : 'filed'
     this.pump()
   }
@@ -967,14 +968,28 @@ export class Office {
     this.changed()
   }
 
+  /** What GitHub says about a job's pull request. It opens the one that could not be opened before. */
+  async look(job) {
+    if (!job.pr?.opened) job.pr = await this.workspace.ship(job)
+    return this.workspace.outcome(job)
+  }
+
   /** Looks at GitHub for what the owner did with the pull requests. */
   async readOutcomes() {
     if (this.reading) return
     this.reading = true
     try {
-      for (const job of this.state.jobs.filter((j) => j.status === 'ready' && j.pr?.opened)) {
-        const outcome = await this.workspace.outcome(job)
-        if (job.status !== 'ready') continue
+      // Work marked as merged without a pull request that the office knows of was only somebody's word, so check that too.
+      const unsure = (j) => (j.status === 'ready' && j.change && j.pr) || (j.status === 'merged' && j.pr && !j.pr.opened)
+      for (const job of this.state.jobs.filter(unsure)) {
+        const before = job.status
+        const outcome = await this.look(job).catch(() => null)
+        if (job.status !== before) continue
+        if (outcome === 'OPEN' && before === 'merged') {
+          job.status = 'ready'
+          job.publishes = this.publishes(job.change.files)
+          this.say('gus', `"${job.title}" was marked as merged, but GitHub says it isn't. It is back under Work with a Merge button.`, 'owner')
+        }
         if (outcome === 'MERGED') job.status = 'merged'
         if (outcome === 'CLOSED') job.status = 'binned'
       }
