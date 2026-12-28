@@ -41,7 +41,7 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 | Design | Work on how the app looks and moves |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |
 | Conference Room | Planning and talks with you, ideas on the screen, and the shared notebook |
-| Break Room | Whoever is free |
+| Break Room and lobby | Whoever is free: on a chair, at the fish tank or the arcade, or on a stroll |
 
 Coding and Design help each other when their own people are busy.
 

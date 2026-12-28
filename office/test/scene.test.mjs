@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BREAK, roomAt, SEATS, TABLE } from '../public/scene.js'
+import { BREAK, LOBBY, roomAt, SEATS, TABLE } from '../public/scene.js'
 
 test('a light comes on for everyone who sits in a room', () => {
   for (const [room, seats] of Object.entries({ ...SEATS, conference: TABLE, breakRoom: BREAK })) {
     for (const seat of seats) assert.equal(roomAt(seat), room, `${room} at ${seat.x}, ${seat.y}`)
+  }
+})
+
+test('there is room for everyone to rest in the lobby, apart from each other and without a switch', () => {
+  assert.ok(LOBBY.length > 14)
+  for (const [i, spot] of LOBBY.entries()) {
+    assert.equal(roomAt(spot), null, `${spot.x}, ${spot.y}`)
+    for (const other of LOBBY.slice(i + 1)) assert.ok(Math.hypot(spot.x - other.x, spot.y - other.y) > 10, `${spot.x}, ${spot.y}`)
   }
 })
 

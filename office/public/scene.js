@@ -18,12 +18,12 @@ const point = ([x, y]) => ({ x: px(x), y: px(y) })
 const WAYS = {
   conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], studio: [1199, 300], studioDoor: [1199, 442],
   west: [413, 442], designDoor: [413, 594], design: [413, 748], designLane: [413, 822],
-  left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], breakDoor: [1366, 597], breakRoom: [1366, 768],
+  left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], cross: [1199, 474], east: [1366, 474], breakDoor: [1366, 597], breakRoom: [1366, 768],
   entrance: [836, 640], outside: [836, 862],
 }
 const LINKS = [
   ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'], ['codingDoor', 'left'],
-  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'studioDoor'], ['studio', 'studioDoor'],
+  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['cross', 'studioDoor'], ['studio', 'studioDoor'], ['cross', 'east'], ['east', 'breakDoor'],
   ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['west', 'designDoor'], ['designDoor', 'design'], ['design', 'designLane'],
   ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'],
 ]
@@ -65,6 +65,26 @@ export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 23
 export const BREAK = [
   [1105, 800], [1212, 798], [1427, 795], [1015, 805], [1300, 800], [1541, 795], [1258, 785], [1160, 822], [1484, 822], [1240, 765], [1060, 822], [1395, 822], [1130, 752], [1366, 815],
 ].map(([x, y]) => at('breakRoom', x, y, [[x, y]]))
+/** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
+const chair = (way, x, y, faces, out, label) => at(way, x, y, out, { sit: true, faces, label, stay: [25, 60] })
+/** Where people without work spend their time in the lobby. `stay` is for how many seconds, and `stars` is the reward it needs. */
+export const LOBBY = [
+  chair('right', 1019, 483, 1, [[996, 508], [980, 508]], 498), chair('cross', 1148, 480, -1, [[1182, 504], [1199, 504]], 496),
+  chair('rightLow', 1035, 544, 1, [[1000, 568], [980, 568]], 566), chair('aisle', 1132, 548, -1, [[1168, 572], [1199, 572]], 570),
+  chair('east', 1411, 519, 1, [[1382, 546], [1366, 546]], 536), chair('breakDoor', 1539, 516, -1, [[1568, 540], [1545, 578], [1366, 597]], 533),
+  chair('left', 466, 549, 1, [[491, 549], [491, 474]], 562), chair('left', 592, 549, -1, [[570, 549], [570, 474]], 562),
+  // A drink of water, something to read, a game, the fish
+  at('cross', 1266, 446, [[1266, 474]], { back: true, stay: [8, 16] }),
+  at('codingDoor', 560, 446, [], { back: true, stay: [12, 25] }),
+  at('east', 1515, 448, [[1366, 458]], { back: true, stay: [12, 25] }),
+  at('east', 1396, 456, [[1366, 458]], { back: true, stay: [20, 45], stars: 4 }),
+  at('aisle', 1208, 590, [], { faces: 1, stay: [10, 25], stars: 7 }),
+  // Two who stop for a chat
+  at('cross', 1262, 508, [[1262, 474]], { faces: 1, stay: [12, 30] }), at('cross', 1310, 508, [[1310, 474]], { faces: -1, stay: [12, 30] }),
+  at('west', 392, 556, [[413, 556]], { faces: 1, stay: [12, 30] }), at('west', 436, 470, [[413, 470]], { stay: [4, 10] }),
+  // A short stop on a stroll
+  ...[[640, 530, 'left'], [720, 478, 'left'], [905, 490, 'middle'], [760, 618, 'entrance'], [912, 616, 'entrance'], [1090, 602, 'aisle']].map(([x, y, way]) => at(way, x, y, [], { stay: [2, 6] })),
+]
 const DOOR = at('outside', 836, 862)
 const OVERFLOW = [[1250, 484], [1298, 484], [1344, 484]].map(([x, y]) => at('aisle', x, y, [[1199, y]]))
 
@@ -78,6 +98,9 @@ const FRONT = [
   { line: 305, parts: [[1402, 279, 1437, 304]] },
   ...[[197, 768], [253, 768], [517, 768], [601, 768]].map(([x, y]) => ({ line: 803, parts: [[x - 16, y, x + 16, y + 28]] })),
   { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411], [798, 389, 838, 409]] },
+  // The round table that hides the knees of whoever sits at it
+  { line: 560, parts: [[1067, 520, 1094, 566], [1055, 527, 1106, 562], [1049, 532, 1112, 556], [1044, 537, 1118, 551]] },
+  { line: 552, parts: [[450, 546, 482, 561], [577, 546, 610, 561]] },
   { line: 532, parts: [[263, 451, 313, 484], [324, 463, 352, 486], [249, 482, 361, 541]] },
   // Walls hide whoever walks through behind them, except where the doors are.
   { line: 422, parts: [[112, 309, 1562, 343], [112, 343, 440, 423], [492, 343, 629, 423], [681, 343, 1173, 423], [1225, 343, 1566, 423]] },
@@ -217,14 +240,31 @@ export function createScene(canvas, { onPick }) {
     return spots.find((s) => !taken.has(s))
   }
 
-  /** Planning and talks with the owner happen in the Conference Room. Whoever is free is in the Break Room. */
+  /** Planning and talks with the owner happen in the Conference Room. Whoever is free picks a place. */
   function placeFor(person, actor, now) {
     if (HOME[person.id]) return actor.seat
     const meeting = ['scouting', 'meeting'].includes(person.status) || (person.status !== 'idle' && person.task === 'Talking with you')
     if (meeting) actor.spot = freeSpot(TABLE, actor)
     else if (person.status !== 'idle') actor.spot = null
-    else if (now - actor.quietSince > 5000) actor.spot = freeSpot(BREAK, actor)
+    else if (now - actor.quietSince > 5000 && !actor.path.length) wander(actor, now)
     return actor.spot ?? actor.seat
+  }
+
+  /** Whoever is free goes where they like: mostly around the lobby, sometimes to the Break Room. After a while they move on. */
+  function wander(actor, now) {
+    const free = LOBBY.includes(actor.spot) || BREAK.includes(actor.spot)
+    if (free && still.matches) return
+    if (free && actor.leaveAt === null) {
+      const [least, most] = actor.spot.stay ?? [25, 70]
+      actor.leaveAt = now + (least + Math.random() * (most - least)) * 1000
+    }
+    if (free && now < actor.leaveAt) return
+    const others = [...people.values()].filter((a) => a !== actor).flatMap((a) => [a.spot ?? a.seat, a.place])
+    const open = (spots) => spots.filter((s) => s !== actor.spot && (s.stars ?? 0) <= state.stars && !others.some((o) => o && Math.hypot(o.x - s.x, o.y - s.y) < 12))
+    const choices = open(Math.random() < 0.75 ? LOBBY : BREAK)
+    const next = choices[Math.floor(Math.random() * choices.length)]
+    if (next) actor.spot = next
+    actor.leaveAt = null
   }
 
   function go(actor, place) {
@@ -245,7 +285,7 @@ export function createScene(canvas, { onPick }) {
     for (const person of next.staff) {
       let actor = people.get(person.id)
       if (!actor) {
-        actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), phase: Math.random() * 9, quietSince: first ? -Infinity : now }
+        actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, phase: Math.random() * 9, quietSince: first ? -Infinity : now }
         actor.seat = seatFor(person)
         actor.person = person
         if (first) {
@@ -597,7 +637,7 @@ export function createScene(canvas, { onPick }) {
         left = 0
       }
     }
-    // After a few quiet moments, whoever is free goes to the Break Room.
+    // After a few quiet moments, whoever is free wanders off.
     if (!actor.path.length && !actor.leaving) go(actor, placeFor(actor.person, actor, now))
   }
 
@@ -651,7 +691,8 @@ export function createScene(canvas, { onPick }) {
     for (const [id, actor] of list) {
       const sitting = !actor.path.length
       const busy = sitting && actor.place === actor.seat && actor.person.status !== 'idle'
-      const view = !sitting ? actor.heading ?? 'front' : busy && actor.place.back && !speaking(actor) ? 'back' : 'front'
+      const resting = sitting && actor.place === actor.spot
+      const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || resting) && actor.place.back && !speaking(actor) ? 'back' : 'front'
       const door = DOORS.find(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top + 4 && actor.y < bottom)
       layers.push([actor.y, () => {
         ctx.save()
@@ -662,8 +703,8 @@ export function createScene(canvas, { onPick }) {
         }
         drawPerson(ctx, actor.x, actor.y, actor.look, {
           view,
-          step: sitting ? 0 : Math.floor(now / 115 + actor.phase) % 4,
-          facing: view === 'side' ? actor.facing : 1,
+          step: sitting ? (actor.place.sit ? 'sit' : 0) : Math.floor(now / 115 + actor.phase) % 4,
+          facing: view !== 'side' ? 1 : sitting ? actor.place.faces : actor.facing,
           eyes: speaking(actor) && Math.floor(now / 170) % 2 ? 'talk' : (now / 1000 + actor.phase) % 4 < 0.14 ? 'shut' : 'open',
           bob: !still.matches && sitting && (now / 900 + actor.phase) % 2 < 1 ? 0.6 : 0,
           reach: busy && !still.matches ? (Math.floor(now / 150 + actor.phase) % 2 ? 1 : -1) : 0,
