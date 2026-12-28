@@ -52,9 +52,9 @@ const clip = (text, max) => {
 }
 
 export class Office {
-  /** `guarded(files)` returns the files only the owner may approve changes to. */
-  constructor({ config, brief = '', run, workspace, readPlan, checkHealth = async () => [], guarded = () => [], saved, onChange = () => {}, now = Date.now }) {
-    Object.assign(this, { config, brief, run, workspace, readPlan, checkHealth, guarded, onChange, now })
+  /** `guarded(files)` returns the files only the owner may approve changes to. `publishes(files)` says if merging them reaches the owner's phone. */
+  constructor({ config, brief = '', run, workspace, readPlan, checkHealth = async () => [], guarded = () => [], publishes = () => false, saved, onChange = () => {}, now = Date.now }) {
+    Object.assign(this, { config, brief, run, workspace, readPlan, checkHealth, guarded, publishes, onChange, now })
     this.stops = new Map() // staff id -> AbortController
     this.live = new Map() // staff id -> tokens so far in the current run
     this.inboxes = new Map() // staff id -> Inbox of the job they are building
@@ -84,6 +84,7 @@ export class Office {
     }
     // Work under way when the office closed is safe on its branch, so it goes back in the queue.
     for (const job of state.jobs) {
+      if (job.status === 'merging') job.status = 'ready'
       if (!ACTIVE.includes(job.status)) continue
       this.phase(job, null)
       job.status = 'queued'
@@ -248,7 +249,8 @@ export class Office {
   }
 
   notebookTools(person, job) {
-    const team = this.builders().filter((s) => s.id !== person.id)
+    // The same words for every builder: Claude then reuses one stored copy of the instructions for all of them.
+    const team = this.builders()
     let left = 5
     return {
       ...this.ownerTool(person),
@@ -269,9 +271,10 @@ export class Office {
         about: `Tell or ask a colleague something. They see it while they work, so carry on without waiting; an answer reaches you the same way. If they are not working, you get their last note instead. ${team.map((s) => s.name).join(', ')}.`,
         fields: { who: { type: 'choice', values: team.map((s) => s.name) }, message: { type: 'text', max: 600 } },
         run: ({ who, message }) => {
-          if (left-- <= 0) return 'That is enough messages for one job. Use your own judgment now.'
           const other = team.find((s) => s.name === who)
           if (!other) return 'Nobody by that name is around.'
+          if (other === person) return 'That is you.'
+          if (left-- <= 0) return 'That is enough messages for one job. Use your own judgment now.'
           this.say(person.id, message, other.id)
           if (this.inboxes.get(other.id)?.push(`${person.name}, who is working on "${job.title}", says: ${message}\n\nIf it needs an answer, use message_colleague. Then carry on.`)) return `${who} has it. Carry on.`
           const note = Object.values(this.state.notebook.handoffs).filter((h) => h.staffId === other.id).sort((a, b) => b.at - a.at)[0]
@@ -326,7 +329,7 @@ export class Office {
     if (request.kind !== 'talk') this.inboxes.set(person.id, inbox)
     let result
     try {
-      result = await this.run({ system: this.system(), ...request, inbox, signal: stop.signal, onEvent: (event) => this.onAgentEvent(person, helpers, status, job, event) })
+      result = await this.run({ system: this.system(), title, ...request, inbox, signal: stop.signal, onEvent: (event) => this.onAgentEvent(person, helpers, status, job, event) })
     } catch (error) {
       result = { ok: false, text: '', error: clip(error?.message ?? error, 400), tokens: this.live.get(person.id) }
     }
@@ -358,10 +361,10 @@ export class Office {
       }
     } else if (actor) {
       if (event.type === 'tool') {
-        this.set(actor, { status: busy === 'scouting' ? busy : 'working', activity: `${event.name}: ${clip(event.detail, 80)}`, tools: (actor.tools ?? 0) + 1 })
+        this.set(actor, { status: ['scouting', 'meeting'].includes(busy) ? busy : 'working', activity: `${event.name}: ${clip(event.detail, 80)}`, tools: (actor.tools ?? 0) + 1 })
         if (event.file && job) this.noteFile(person, job, event.file)
       }
-      if (event.type === 'thinking' && busy !== 'scouting') this.set(actor, { status: 'thinking' })
+      if (event.type === 'thinking' && !['scouting', 'meeting'].includes(busy)) this.set(actor, { status: 'thinking' })
       if (event.type === 'step') this.set(actor, { step: event.step })
     }
   }
@@ -538,6 +541,54 @@ export class Office {
     for (let i = items.length - 1; i >= 0 && items.length > KEEP[list]; i--) if (done(items[i])) items.splice(i, 1)
   }
 
+  /**
+   * The board says what it thinks of the ideas in front of the owner. One quick run speaks for all three
+   * directors, and nothing waits for it: the owner can answer an idea before the board has.
+   */
+  boardSoon() {
+    const ideas = this.openPitches().filter((p) => !p.views)
+    const table = this.state.staff.filter((s) => s.dept === 'board' && !s.temp && s.status === 'idle')
+    if (!ideas.length || !table.length || this.planning || this.meeting || this.block()) return
+    this.meeting = true
+    this.holdMeeting(ideas, table).catch((error) => console.error('The board meeting ended early:', error)).finally(() => {
+      this.meeting = false
+      for (const person of table) if (person.status === 'meeting') this.set(person, { status: 'idle', task: '' })
+      this.pump()
+    })
+  }
+
+  async holdMeeting(ideas, table) {
+    const board = this.state.staff.filter((s) => s.dept === 'board' && !s.temp)
+    for (const pitch of ideas) pitch.views = [] // asked once, also when it goes wrong
+    for (const person of table) this.set(person, { status: 'meeting', task: 'Board meeting' })
+    await this.runAs(table[0], {
+      title: 'Board meeting',
+      status: 'meeting',
+      kind: 'talk',
+      model: this.state.settings.models.talk,
+      effort: 'low',
+      system: `You work at ${this.config.name}. Write in plain, friendly sentences.`,
+      prompt: prompts.boardPrompt({ board, ideas, project: this.config.project }),
+      maxTurns: 6,
+      officeTools: {
+        share_views: {
+          about: 'Write down what each director thinks of one idea.',
+          fields: {
+            idea: { type: 'choice', values: ideas.map((p) => p.id) },
+            ...Object.fromEntries(board.flatMap((s) => [[`${s.id}_vote`, { type: 'choice', values: ['yes', 'no'] }], [`${s.id}_says`, { type: 'text', max: 110 }]])),
+          },
+          run: ({ idea, ...said }) => {
+            const pitch = ideas.find((p) => p.id === idea)
+            if (!pitch) return 'That idea is not on the table.'
+            pitch.views = board.map((s) => ({ id: s.id, who: s.name, vote: said[`${s.id}_vote`], says: clip(said[`${s.id}_says`], 140) }))
+            for (const view of pitch.views) if (table.some((s) => s.id === view.id)) this.set(this.person(view.id), { say: { text: view.says, at: this.now() } })
+            return 'Written down.'
+          },
+        },
+      },
+    })
+  }
+
   approve({ id, note }) {
     const pitch = this.openPitches().find((p) => p.id === id)
     if (!pitch) throw new Error('That idea is no longer open.')
@@ -601,6 +652,7 @@ export class Office {
     }
     this.changed()
     this.planSoon()
+    this.boardSoon()
   }
 
   /** Looks for more once the owner has answered most ideas, and approved work isn't piling up. */
@@ -701,7 +753,8 @@ export class Office {
     const begun = Boolean(job.place)
     job.place = await this.workspace.prepare(job, job.desk)
     if (job.stopWanted) return this.stopped(job, 'You stopped this before it began.')
-    this.map = await this.workspace.describe(job.place.cwd)
+    // From the main version only. A map that differs from desk to desk would be paid for again at each one.
+    if (!begun || !this.map) this.map = await this.workspace.describe(job.place.cwd)
 
     const memory = known ? { sessionId: job.sessionId } : begun ? null : this.memoryOf(person, job.area)
     const handoff = this.state.notebook.handoffs[job.area]
@@ -781,9 +834,9 @@ export class Office {
     job.pr = await this.workspace.ship(job)
     this.phase(job, null)
     job.status = 'ready'
-    job.readyAt = this.now()
+    job.publishes = this.publishes(job.change.files)
     this.state.stars += 1
-    this.say('gus', `"${job.title}" is on GitHub, ready for you.`, 'owner')
+    this.say('gus', `"${job.title}" is ready. Merge it from the Work tab when you like it.`, 'owner')
   }
 
   addTokens(job, tokens) {
@@ -791,11 +844,15 @@ export class Office {
   }
 
   async review(job) {
-    const reviewer = this.state.staff.find((s) => s.dept === 'board' && s.status === 'idle') ?? this.bringIn({ dept: 'board', role: 'Reviewer' })
+    // The second look goes to the same reviewer, who still knows the work and only reads what changed since.
+    const before = job.review?.sessionId && job.review.head && this.person(job.review.staffId)
+    const again = before?.status === 'idle'
+    const reviewer = again ? before : this.state.staff.find((s) => s.dept === 'board' && s.status === 'idle') ?? this.bringIn({ dept: 'board', role: 'Reviewer' })
     let verdict = null
     const result = await this.runAs(reviewer, {
       title: `Reviewing: ${job.title}`, job, kind: 'read', model: this.state.settings.models.builder, effort: job.lane === 'fix' ? 'low' : 'medium',
-      prompt: prompts.reviewPrompt({ who: reviewer, job }), cwd: job.place.cwd, maxTurns: 25,
+      prompt: again ? prompts.reviewAgainPrompt({ job, since: await this.workspace.since(job, job.review.head) }) : prompts.reviewPrompt({ who: reviewer, job }),
+      resume: again ? job.review.sessionId : undefined, cwd: job.place.cwd, maxTurns: 25,
       officeTools: {
         ...this.ownerTool(reviewer),
         sign_off: {
@@ -810,7 +867,7 @@ export class Office {
     })
     this.addTokens(job, result.tokens)
     if (reviewer.temp) this.leave(reviewer)
-    const by = { by: reviewer.name, staffId: reviewer.id }
+    const by = { by: reviewer.name, staffId: reviewer.id, sessionId: result.sessionId, head: job.change.head }
     return verdict ? { ...by, ...verdict } : { ...by, decision: 'none', remark: 'The review ended without a decision, so please look at this one more closely.' }
   }
 
@@ -862,6 +919,34 @@ export class Office {
     } finally {
       this.pump()
     }
+  }
+
+  /**
+   * The owner says yes to merging. It happens once GitHub's own checks have passed, so the page doesn't wait for it.
+   * This is the only way anything is ever merged: no agent can ask for it.
+   */
+  merge({ id }) {
+    const job = this.job(id)
+    if (job.status !== 'ready' || !job.change) throw new Error('That work is not ready to merge.')
+    job.status = 'merging'
+    job.problem = null
+    this.changed()
+    this.finishMerge(job).catch((error) => {
+      job.status = 'ready'
+      job.problem = clip(error?.message ?? error, 600)
+      this.say('gus', `I could not merge "${job.title}": ${job.problem}`, 'owner')
+    }).finally(() => this.pump())
+  }
+
+  async finishMerge(job) {
+    if (!job.pr?.opened || !job.pr.sha) job.pr = await this.workspace.ship(job)
+    if (!job.pr.opened) throw new Error('The office could not reach GitHub with your sign-in. The opening check under Ideas says what to do.')
+    if ((await this.workspace.merge(job)) === 'MERGED') {
+      job.status = 'merged'
+      return this.say('gus', `"${job.title}" is merged.`, 'owner')
+    }
+    this.say('gus', `"${job.title}" and something merged earlier changed the same lines. Someone sorts that out now, then I ask you again.`, 'owner')
+    this.requeue(job, `The main version changed in the same places. Run "git merge origin/${this.config.base ?? 'main'}", settle every conflict so that both changes keep working, and test what you touched. The office commits the result.`)
   }
 
   /** The owner merged it on GitHub, or has read the report. */
@@ -981,6 +1066,7 @@ export class Office {
     const { state } = this
     const status = [
       `The office is on ${prompts.MODES[state.settings.mode].name}.`,
+      `The core team: ${state.staff.filter((s) => !s.hired && !s.temp).map((s) => `${s.name}, ${s.role.toLowerCase()}`).join('; ')}.`,
       `People who can take work: ${state.staff.filter((s) => DEPARTMENTS[s.dept] && !s.temp).map((s) => `${s.name}, ${s.role.toLowerCase()} in ${s.dept}${s.hired ? ` (hired: ${clip(s.trait, 100)})` : ''}`).join('; ')}.`,
       ...state.staff.filter((s) => s.status !== 'idle').map((s) => `${s.name} (${s.dept}) is ${s.status}: ${s.task}`),
       ...state.jobs.filter((j) => !DONE.includes(j.status)).map((j) => `Work ${j.id} [${j.status}] ${j.title}`),
@@ -1074,7 +1160,7 @@ export class Office {
 
   /** Everything the page can ask for. */
   async act({ type, ...body }) {
-    const quick = ['talk', 'approve', 'dismiss', 'stop', 'resume', 'sendBack', 'allow', 'finished', 'bin', 'setting', 'forget', 'fire']
+    const quick = ['talk', 'approve', 'dismiss', 'stop', 'resume', 'sendBack', 'allow', 'merge', 'finished', 'bin', 'setting', 'forget', 'fire']
     if (quick.includes(type)) return void (await this[type](body))
     // These take a while. Say at once if they can't start; otherwise don't make the page wait.
     if (type === 'plan') {

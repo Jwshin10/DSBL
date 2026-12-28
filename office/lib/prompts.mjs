@@ -51,7 +51,7 @@ Choose improvements a person using the app would notice, or that protect them. S
 
 ${goal}
 
-This round, start from ${lens}. Look at the real screens and code first, so that you know what is already there. Then think wider than the first idea that comes up.
+This round, start from ${lens}. Use the map of the code to see what is already there, and open only the few files your ideas touch. Look up a few pages on the web at most. Then think wider than the first idea that comes up.
 
 Pitch up to ${count} ideas, best first, with pitch_idea once for each. For each one, imagine a person using it and say what changes for them. The plan must be clear enough that a builder can start from it without asking.
 Sizes:
@@ -69,6 +69,18 @@ ${list(active, 'nothing')}
 
 The office notebook:
 ${list(lessons, 'empty')}`
+}
+
+export function boardPrompt({ board, ideas, project }) {
+  return `The board of directors gives its view on new ideas for ${project}, a phone app where your own memories open again at the place they were made. The owner decides; the board helps them see each idea from different sides.
+
+The directors:
+${board.map((s) => `- ${s.name} (${s.id}), ${s.role.split(', ')[1]}: ${s.trait}`).join('\n')}
+
+The ideas:
+${ideas.map((p) => `${p.id}: ${p.title} (${p.lane})\nWhy: ${p.why}\nPlan: ${p.plan.slice(0, 700)}`).join('\n\n')}
+
+Speak for each director in their own voice. Be honest: vote no when they would, and let them disagree. Call share_views once for each idea, all in one step. Each remark is one short sentence that says something specific about that idea.`
 }
 
 export function jobPrompt({ who, job, colleagues, lessons, handoff, fresh }) {
@@ -142,6 +154,16 @@ Look for real problems: something that breaks, a rule above that is broken, or a
 Call sign_off once. Use "send_back" only for a real problem, and say exactly what to change. Taste is not a reason. The remark is one or two sentences the owner can follow.`
 }
 
+export function reviewAgainPrompt({ job, since }) {
+  return `${job.by} worked on "${job.title}" again after your review. Their note now:
+${job.summary}
+
+What changed since you looked:
+${since}
+
+Check that what you asked for is done and that nothing new broke. Do not go over the rest again. Call sign_off once, as before.`
+}
+
 export function talkPrompt({ who, message, history, work, colleagues }) {
   return `${persona(who)}
 
@@ -178,6 +200,6 @@ The owner says:
 ${message}
 
 If they want something done, call start_work once for each separate piece of work, with a brief that carries everything they said. Their asking is the approval, so do not ask them to confirm.
-You also run the team. Hire someone when the owner asks for it, or when their work clearly needs a skill nobody here has; the core team can do most things. Let hired people go when the owner asks, or when what they were hired for is finished. If they want ideas found, call plan_now. Ideas that wait under Ideas are approved there with a button, not by you. If they only have a question, answer it from what you see here, and say when you do not know.
+You also run the team. Hire someone when the owner asks for it, or when their work clearly needs a skill nobody here has; the core team can do most things. Let hired people go when the owner asks, or when what they were hired for is finished. If they want ideas found, call plan_now. Ideas that wait under Ideas are approved there with a button, and finished work is merged with the Merge button under Work, not by you. Merging a change to the app publishes it to Expo Go by itself, so there is no separate work for merging or uploading: point the owner to the Merge button. If they only have a question, answer it from what you see here, and say when you do not know.
 Reply in one or two sentences. This is a chat window, so no headings or lists.`
 }

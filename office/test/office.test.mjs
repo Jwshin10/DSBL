@@ -14,13 +14,14 @@ const until = async (check, what) => {
 const idea = (over = {}) => ({ title: 'Voice memories', why: 'w', plan: 'p', area: 'capture', size: 'feature', urgent: 'no', ...over })
 
 /** An office whose agents follow a script instead of thinking. */
-function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile/a.ts'], build = async () => {}, percent = 10, change = true, health = [], outcome = null } = {}) {
+function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile/a.ts'], build = async () => {}, percent = 10, change = true, health = [], outcome = null, merges = [] } = {}) {
   const log = { calls: [], shipped: [], prepared: [], released: [], finished: [], replies: [] }
   let rounds = 0
   const run = async (request) => {
     log.calls.push(request)
     const { officeTools: t = {}, kind } = request
     if (t.sign_off) t.sign_off.run({ decision: verdicts.shift() ?? 'pass', remark: 'Name the button.' })
+    else if (t.share_views) for (const idea of t.share_views.fields.idea.values) t.share_views.run({ idea, vera_vote: 'yes', vera_says: 'Safe.', otis_vote: 'no', otis_says: 'Costly.', june_vote: 'yes', june_says: 'Sweet.' })
     else if (t.pitch_idea) for (const i of rounds++ ? [] : ideas) log.replies.push(t.pitch_idea.run(i))
     else if (kind === 'build') await build(request)
     return { ok: true, text: 'Done.', sessionId: `s${log.calls.length}`, tokens: tokens(100) }
@@ -33,9 +34,11 @@ function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile
     workspace: {
       warm: async () => {}, readingRoom: async () => '/reading', describe: async () => 'map of code',
       prepare: async (job, name) => (log.prepared.push([job.id, name]), { cwd: `/desks/${name}`, branch: `office/${job.id}`, start: 'abc' }),
-      finish: async (job, unfinished) => (log.finished.push([job.id, unfinished]), change ? { base: 'abc', stat: 'a | 1', files, diff: '+a' } : null),
+      since: async (job, head) => `since ${head}`,
+      finish: async (job, unfinished) => (log.finished.push([job.id, unfinished]), change ? { head: 'abc', stat: 'a | 1', files, diff: '+a' } : null),
       check: async () => checks.shift() ?? [{ name: 'Tests', ok: true, ms: 5 }],
-      ship: async (job) => (log.shipped.push(job.id), { url: 'https://github.com/a/b/pull/1', opened: true }),
+      ship: async (job) => (log.shipped.push(job.id), { url: 'https://github.com/a/b/pull/1', opened: true, number: 1, sha: 'abc' }),
+      merge: async () => { const r = merges.shift() ?? 'MERGED'; if (r instanceof Error) throw r; return r },
       release: async (job) => log.released.push(job.id), discard: async () => {}, outcome: async () => outcome,
     },
   })
@@ -61,6 +64,21 @@ test('every idea, big or small, waits for the owner, and nothing is built before
   const big = calls.filter((c) => c.kind === 'build').at(-1)
   assert.equal(big.effort, 'high')
   assert.match(big.prompt, /Keep it small/)
+})
+
+test('the board gives its view on each idea in one run, and the owner need not wait for it', async () => {
+  const { office, calls } = setup()
+  const theo = office.person('theo')
+  office.takeIdea(theo, 'build', idea())
+  office.takeIdea(theo, 'build', idea({ title: 'B' }))
+  office.pump()
+  assert.equal(office.person('june').status, 'meeting')
+  await until(() => !office.meeting, 'meeting over')
+  assert.deepEqual(office.openPitches().map((p) => p.views.map((v) => `${v.who} ${v.vote}`)), Array(2).fill(['Vera yes', 'Otis no', 'June yes']))
+  assert.equal(calls.length, 1)
+  assert.equal(office.person('june').status, 'idle')
+  office.pump()
+  assert.equal(calls.length, 1, 'the same ideas are not discussed again')
 })
 
 test('a yes to a small idea does not cover protected files', async () => {
@@ -290,6 +308,22 @@ test('what the owner did with a pull request, and why, reaches the next plan', a
   assert.ok(office.past().includes('[turned down] Other one. The owner said: Too busy'))
 })
 
+test('the owner merges from the office, and only finished work can be merged', async () => {
+  const { office, calls } = setup({ merges: [new Error('Not merged: these checks failed'), 'CONFLICT'] })
+  const job = ask(office)
+  assert.throws(() => office.merge({ id: job.id }), /not ready/)
+  await until(() => job.status === 'ready', 'ready')
+  assert.ok(!calls.some((c) => Object.keys(c.officeTools ?? {}).some((t) => /merge/.test(t))), 'no agent can merge')
+  await office.act({ type: 'merge', id: job.id })
+  await until(() => job.status === 'ready', 'back after a failed check')
+  assert.match(job.problem, /checks failed/)
+  await office.act({ type: 'merge', id: job.id })
+  await until(() => calls.filter((c) => c.kind === 'build').length === 2 && job.status === 'ready', 'conflict sorted out')
+  assert.match(calls.filter((c) => c.kind === 'build')[1].prompt, /git merge origin\/main/)
+  await office.act({ type: 'merge', id: job.id })
+  await until(() => job.status === 'merged', 'merged')
+})
+
 test('work that needed no change is reported, not shipped', async () => {
   const { office, shipped } = setup({ change: false })
   const job = ask(office)
@@ -369,6 +403,24 @@ test('the manager hires and lets go, but core members always stay', async () => 
   await until(() => office.person(pip.id).status === 'idle', 'free')
   office.fire({ id: pip.id })
   assert.equal(office.person(pip.id), undefined)
+})
+
+test('a second look goes to the same reviewer, who reads only what changed', async () => {
+  const { office, calls } = setup({ verdicts: ['send_back'] })
+  const job = ask(office)
+  await until(() => job.status === 'ready', 'ready')
+  const [first, second] = calls.filter((c) => c.officeTools.sign_off)
+  assert.equal(first.resume, undefined)
+  assert.match(second.resume, /^s\d/)
+  assert.match(second.prompt, /since abc/)
+  assert.doesNotMatch(second.prompt, /The assignment/)
+})
+
+test('every builder gets the same tools, word for word, so Claude reuses one stored copy', () => {
+  const { office } = setup()
+  const words = (id) => JSON.stringify(Object.entries(office.notebookTools(office.person(id), {})).map(([name, t]) => [name, t.about, t.fields]))
+  assert.equal(words('ravi'), words('elle'))
+  assert.equal(words('ravi'), words('iris'))
 })
 
 test('a specialist hired for one task goes home when it is done', async () => {

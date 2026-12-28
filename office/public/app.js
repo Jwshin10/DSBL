@@ -38,9 +38,9 @@ function stopwatch(job) {
   return PHASES.filter(([k]) => times[k] >= 500).map(([k, word]) => `${word} ${span(times[k])}`).join(', ')
 }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
-const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Review', coding: 'Coding', design: 'Design', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
-const STATUS = { idle: 'Free', thinking: 'Thinking', working: 'Working', scouting: 'Planning' }
-const JOB = { queued: 'Waiting to start', working: 'Being built', checking: 'Being checked', shipping: 'Going to GitHub', ready: 'Ready for you', held: 'Needs your yes', merged: 'Merged', filed: 'Read', stopped: 'Stopped', failed: 'Put aside', binned: 'Turned down' }
+const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Board and reviews', coding: 'Coding', design: 'Design', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
+const STATUS = { idle: 'Free', thinking: 'Thinking', working: 'Working', scouting: 'Planning', meeting: 'In a meeting' }
+const JOB = { queued: 'Waiting to start', working: 'Being built', checking: 'Being checked', shipping: 'Going to GitHub', ready: 'Ready for you', merging: "Merging once GitHub's checks pass", held: 'Needs your yes', merged: 'Merged', filed: 'Read', stopped: 'Stopped', failed: 'Put aside', binned: 'Turned down' }
 const LANE = { fix: 'quick fix', feature: 'feature', big: 'big feature' }
 const MODES = { build: ['Build', 'New features'], polish: ['Polish', 'Better versions of what exists'] }
 const PHASES = [['waiting', 'waited'], ['setup', 'set up'], ['building', 'built'], ['checking', 'checked'], ['shipping', 'sent']]
@@ -137,6 +137,7 @@ function ideas() {
     el('div', { class: 'between' }, el('h2', {}, 'Ideas for you'), planning ? el('span', { class: 'status scouting' }, 'Theo is planning') : open.length < settings.maxIdeas && order('Find ideas', 'plan', {})),
     ...open.map((p) => el('article', { class: 'card' },
       el('h3', {}, p.title), el('p', { class: 'meta' }, [LANE[p.lane], p.area, p.urgent && 'urgent'].filter(Boolean).join(', ')), el('p', {}, p.why),
+      p.views?.length > 0 && el('ul', { class: 'views' }, p.views.map((v) => el('li', {}, portrait({ id: v.id, name: v.who }, 24), el('span', {}, el('b', { class: v.vote }, `${v.who}: ${v.vote}. `), v.says)))),
       el('details', {}, el('summary', {}, 'The plan'), el('p', {}, p.plan)),
       el('div', { class: 'row' }, order('Approve', 'approve', { id: p.id }, 'main'), order('No thanks', 'dismiss', { id: p.id }), el('button', { type: 'button', class: 'quiet', onclick: () => answerWithNote(p) }, 'Answer with a note')))),
     later > 0 && el('p', { class: 'meta' }, `${later} more ${later === 1 ? 'comes' : 'come'} after these.`),
@@ -168,7 +169,7 @@ function team() {
 }
 
 function dock() {
-  const rank = ['held', 'ready', 'working', 'checking', 'shipping', 'failed', 'stopped', 'merged', 'filed', 'binned']
+  const rank = ['held', 'ready', 'merging', 'working', 'checking', 'shipping', 'failed', 'stopped', 'merged', 'filed', 'binned']
   const jobs = state.jobs.filter((j) => j.status !== 'queued').sort((a, b) => rank.indexOf(a.status) - rank.indexOf(b.status) || b.at - a.at)
   return [
     el('h2', {}, 'Work'),
@@ -178,9 +179,11 @@ function dock() {
       stopwatch(j) && el('p', { class: 'meta time' }, el('time', { 'data-job': j.id }, stopwatch(j))),
       j.problem && el('p', {}, j.problem),
       j.status === 'held' && el('p', {}, `It changes ${j.sensitive.slice(0, 4).join(', ')}, which only you may approve.`),
+      j.status === 'ready' && j.change && el('details', {}, el('summary', {}, 'What it does'), markdown(j.summary ?? ''), j.publishes && el('p', { class: 'meta' }, 'Merging also publishes it to Expo Go.')),
       j.verdict && el('p', { class: 'meta' }, `You said: ${j.verdict}`),
       el('div', { class: 'row' },
-        ['ready', 'held'].includes(j.status) && el('button', { type: 'button', class: 'main', onclick: () => inspect(j.id) }, j.change ? 'Look at it' : 'Read it'),
+        j.status === 'ready' && j.change && order('Merge', 'merge', { id: j.id }, 'main'),
+        ['ready', 'held'].includes(j.status) && el('button', { type: 'button', class: j.status === 'ready' && j.change ? '' : 'main', onclick: () => inspect(j.id) }, j.change ? 'Look at it' : 'Read it'),
         ['merged', 'filed'].includes(j.status) && el('button', { type: 'button', class: 'quiet', onclick: () => inspect(j.id) }, 'Look again'),
         ['working', 'checking'].includes(j.status) && order('Stop', 'stop', { id: j.id }),
         ['stopped', 'failed'].includes(j.status) && [order('Carry on', 'resume', { id: j.id }, 'main'), el('button', { type: 'button', onclick: () => throwAway(j) }, 'Throw away')]))),
@@ -394,15 +397,16 @@ function inspect(id) {
     el('h2', {}, j.title),
     el('p', { class: 'meta' }, `${j.by}, ${LANE[j.lane]}, ${count(spent(j.tokens))} tokens. ${stopwatch(j)}`),
     markdown(j.report ?? j.summary ?? ''),
-    j.pr?.url && el('p', {}, el('a', { href: j.pr.url, target: '_blank', rel: 'noopener' }, j.pr.opened ? 'Open the pull request on GitHub' : 'Create the pull request on GitHub (one more click there)')),
+    j.pr?.url && el('p', {}, el('a', { href: j.pr.url, target: '_blank', rel: 'noopener' }, j.pr.opened ? 'See it on GitHub' : 'Create the pull request on GitHub yourself')),
     j.checks?.length > 0 && el('p', { class: 'meta' }, `Checks passed: ${j.checks.map((c) => `${c.name.toLowerCase()} ${span(c.ms)}`).join(', ')}.`),
     j.review && el('p', {}, el('b', {}, `${j.review.by} reviewed it: `), j.review.remark),
     j.change && el('details', {}, el('summary', {}, `What changed: ${plural(j.change.files.length, 'file')}`), el('pre', {}, j.change.diff.split('\n').map((line) => el('span', { class: line.startsWith('@@') ? 'hunk' : /^\+(?!\+\+)/.test(line) ? 'add' : /^-(?!--)/.test(line) ? 'del' : '' }, `${line}\n`)))),
     open && [
       j.status === 'held' && el('p', {}, `This changes ${j.sensitive.join(', ')}. Your yes sends it to GitHub as a pull request. It is not merged.`),
       el('div', { class: 'row' },
-        j.status === 'held' ? button('Yes, send it to GitHub', 'main', () => done('allow')) : button(j.change ? 'I merged it' : 'Done reading', 'main', () => done('finished')),
+        j.status === 'held' ? button('Yes, send it to GitHub', 'main', () => done('allow')) : j.change ? [button('Merge', 'main', () => done('merge')), j.pr?.url && !j.pr.opened && button('I merged it on GitHub', '', () => done('finished'))] : button('Done reading', 'main', () => done('finished')),
         el('button', { type: 'button', onclick: () => throwAway(j) }, 'Not for me'), closer('Later')),
+      j.status === 'ready' && j.publishes && el('p', { class: 'meta' }, 'Merging also publishes it to Expo Go.'),
       el('label', { htmlFor: 'note' }, 'Or say what should change'), note,
       el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => note.value.trim() ? done('sendBack', { note: note.value }) : note.focus() }, 'Send back')),
     ],
@@ -429,7 +433,7 @@ function settings() {
     number('maxIdeas', 'Ideas at a time, up to 10', 'Theo finds more once you have answered most of them.'),
     model('builder', 'Who does the work', 'Used by the departments and the reviewers.'),
     model('scout', 'Who finds ideas', 'Used by Theo.'),
-    model('talk', 'Who talks', 'Used by Mina at the front desk.')),
+    model('talk', 'Who talks', 'Used by Mina and for board meetings.')),
   el('div', { class: 'row' }, el('button', { class: 'main' }, 'Save'), closer('Cancel')))
   show(el('h2', {}, 'Settings'), form)
 }
@@ -439,7 +443,7 @@ function welcome() {
   if (welcomed || state.settings.autopilot || state.chat.length || state.jobs.length || dialog.open) return
   welcomed = true
   show(el('h2', {}, `Welcome to ${state.name}`),
-    el('p', {}, `The people here build ${state.project} on their own: they find ideas, and once you approve one they build it, check each other's work and put it on GitHub. Nothing is built without your yes, and nothing is ever merged from here.`),
+    el('p', {}, `The people here build ${state.project} on their own: they find ideas, and once you approve one they build it, check each other's work and put it on GitHub. Nothing is built or merged without your yes.`),
     el('p', {}, 'The switch at the top sets what kind of ideas you get. Build is for new features. Polish makes what already exists better.'),
     el('p', {}, `They are real Claude agents, so their work counts toward your Claude plan. New work stops for the day at ${count(state.settings.dailyBudget)} tokens, or when a plan limit reaches ${state.settings.stopAtPlanPercent}%. You can change both in Settings.`),
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => {

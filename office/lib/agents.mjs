@@ -128,6 +128,8 @@ export function childEnv(noKeys, from = process.env) {
     CLAUDE_AGENT_SDK_CLIENT_APP: 'agent-office',
     // Helpers report back before their boss finishes, so no work is cut off at the end.
     CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    // The office keeps its own notebook. Claude's would also give each desk different instructions, paid for each time.
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
     GIT_TERMINAL_PROMPT: '0',
     GCM_INTERACTIVE: 'never',
     GIT_CONFIG_COUNT: '1',
@@ -146,7 +148,7 @@ export function createRunner({ root, home }) {
   const totals = new Map() // session id -> tokens already counted, for work that is picked up again
   const noKeys = path.join(home, 'no-keys')
 
-  return async function run({ kind, helpers = false, model, effort, system, prompt, cwd = root, resume, maxTurns, officeTools = {}, inbox = new Inbox(), signal, onEvent }) {
+  return async function run({ kind, title, helpers = false, model, effort, system, prompt, cwd = root, resume, maxTurns, officeTools = {}, inbox = new Inbox(), signal, onEvent }) {
     const rules = KINDS[kind]
     const abortController = new AbortController()
     const stop = () => {
@@ -170,10 +172,11 @@ export function createRunner({ root, home }) {
         model,
         effort,
         resume,
+        title, // without one, Claude reads the whole assignment a second time just to name it
         maxTurns,
         abortController,
         env: childEnv(noKeys),
-        systemPrompt: kind === 'talk' ? system : { type: 'preset', preset: 'claude_code', append: system },
+        systemPrompt: kind === 'talk' ? system : { type: 'preset', preset: 'claude_code', append: system, snapshot: true, excludeDynamicSections: true },
         // Personal plugins, hooks and servers stay out. The brief carries the repository's own rules.
         settingSources: [],
         strictMcpConfig: true,
