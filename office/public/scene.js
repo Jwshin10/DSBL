@@ -63,7 +63,7 @@ const HOME = {
 }
 export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
 export const BREAK = [
-  [1105, 800], [1212, 798], [1427, 795], [1015, 805], [1300, 800], [1541, 795], [1258, 785], [1160, 822], [1484, 822], [1240, 765], [1060, 822], [1395, 822], [1130, 752], [1366, 815],
+  [1105, 800], [1212, 798], [1427, 795], [1015, 805], [1300, 800], [1541, 795], [1258, 785], [1180, 826], [1484, 822], [1240, 765], [1060, 822], [1395, 822], [1130, 752], [1366, 815],
 ].map(([x, y]) => at('breakRoom', x, y, [[x, y]]))
 /** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
 const chair = (way, x, y, faces, out, label) => at(way, x, y, out, { sit: true, faces, label, stay: [25, 60] })
@@ -80,10 +80,10 @@ export const LOBBY = [
   at('east', 1396, 456, [[1366, 458]], { back: true, stay: [20, 45], stars: 4 }),
   at('aisle', 1208, 590, [], { faces: 1, stay: [10, 25], stars: 7 }),
   // Two who stop for a chat
-  at('cross', 1262, 508, [[1262, 474]], { faces: 1, stay: [12, 30] }), at('cross', 1310, 508, [[1310, 474]], { faces: -1, stay: [12, 30] }),
+  at('left', 700, 512, [[700, 474]], { faces: -1, stay: [12, 30] }), at('left', 652, 512, [[652, 474]], { faces: 1, stay: [12, 30] }),
   at('west', 392, 556, [[413, 556]], { faces: 1, stay: [12, 30] }), at('west', 436, 470, [[413, 470]], { stay: [4, 10] }),
   // A short stop on a stroll
-  ...[[640, 530, 'left'], [720, 478, 'left'], [905, 490, 'middle'], [760, 618, 'entrance'], [912, 616, 'entrance'], [1090, 602, 'aisle']].map(([x, y, way]) => at(way, x, y, [], { stay: [2, 6] })),
+  ...[[720, 478, 'left'], [905, 490, 'middle'], [760, 618, 'entrance'], [912, 616, 'entrance'], [1090, 602, 'aisle']].map(([x, y, way]) => at(way, x, y, [], { stay: [2, 6] })),
 ]
 const DOOR = at('outside', 836, 862)
 const OVERFLOW = [[1250, 484], [1298, 484], [1344, 484]].map(([x, y]) => at('aisle', x, y, [[1199, y]]))
@@ -119,7 +119,8 @@ const LIGHTS = {
   design: [[[94, 615], [672, 615], [672, 628], [692, 628], [692, 827], [80, 827]]],
   breakRoom: [[[987, 636], [1002, 615], [1581, 615], [1596, 827], [987, 827]]],
 }
-const BUILDING = [[108, 30], [1583, 30], [1640, 902], [36, 902]]
+// The office's walls, a little wide at the sides, where the city covers the rest
+const BUILDING = [[105, 28], [1583, 28], [1590, 60], [1646, 903], [28, 903], [38, 690], [70, 201], [103, 200], [105, 86]]
 
 /** The room someone stands in, or null for the lobby and outside. */
 export function roomAt(place) {
@@ -389,7 +390,8 @@ export function createScene(canvas, { onPick }) {
   function surroundings() {
     const [wide, high, far] = [CITY.wide, 941, px(CITY.wide - CITY.over)]
     const dusk = evening(new Date())
-    for (const [picture, alpha] of [[city, 1], [cityDark, dusk]]) {
+    // By night only the night picture: the day would shine through along the walls, where both edges are soft.
+    for (const [picture, alpha] of [[city, dusk < 1 ? 1 : 0], [cityDark, dusk]]) {
       if (!alpha) continue
       ctx.globalAlpha = alpha
       ctx.drawImage(picture, 0, 0, wide, high, -far, 0, px(wide), H)
@@ -714,10 +716,18 @@ export function createScene(canvas, { onPick }) {
       }])
     }
     for (const [, paint] of layers.sort((a, b) => a[0] - b[0])) paint()
-    for (const [id, actor] of list) {
+    // Names, from the front of the floor to the back. One that would lie over someone's body or another name waits.
+    const bodies = list.map(([, a]) => ({ a, x: a.x - 7, y: a.y - TALL, w: 14, h: TALL - 3 }))
+    const names = []
+    const hits = (p, q) => p.x < q.x + q.w && p.x + p.w > q.x && p.y < q.y + q.h && p.y + p.h > q.y
+    for (const [id, actor] of [...list].sort((a, b) => (b[0] === picked) - (a[0] === picked) || b[1].y - a[1].y)) {
       if (actor.leaving || DOORS.some(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top - 18 && actor.y < bottom)) continue
       const seated = !actor.path.length && actor.place.label
-      plate(actor.person, actor.x, seated ? px(seated) : actor.y + 2.4, id === picked)
+      const top = seated ? px(seated) : actor.y + 2.4
+      const spot = { x: actor.x - 10, y: top, w: 20, h: 8.2 }
+      if (id !== picked && (names.some((n) => hits(n, spot)) || bodies.some((b) => b.a !== actor && b.a.y > actor.y && hits(b, spot)))) continue
+      names.push(spot)
+      plate(actor.person, actor.x, top, id === picked)
     }
     const ideas = state.pitches.filter((p) => p.status === 'open').length
     if (ideas) tag(`${ideas} ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(22), '#e4577e', '#ffffff')
