@@ -20,6 +20,8 @@ import { strings } from '@/strings';
 import { Button, Card, Icon, Screen, Sheet, space, T, useTheme } from '@/ui';
 import { formatBytes, formatDate, formatDistance } from '@/ui/format';
 
+import { AppearanceChoice } from './AppearanceChoice';
+
 const s = strings.settings;
 
 export function SettingsScreen() {
@@ -69,6 +71,10 @@ export function SettingsScreen() {
 
   return (
     <Screen>
+      <Section title={s.appearance}>
+        <AppearanceChoice />
+      </Section>
+
       <Section title={s.permissions}>
         <Permissions />
       </Section>

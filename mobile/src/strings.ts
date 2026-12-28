@@ -289,6 +289,9 @@ export const strings = {
 
   settings: {
     title: 'Settings',
+    appearance: 'Appearance',
+    appearances: { auto: 'Automatic', light: 'Light', dark: 'Dark' },
+    appearanceBody: 'Automatic follows your iPhone. The camera view is always dark.',
     permissions: 'Permissions',
     photos: 'Photos',
     location: 'Location',

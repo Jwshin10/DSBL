@@ -101,6 +101,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] The whole app at the largest text size, and with VoiceOver.
 - [ ] Reduce Motion: no expanding rings, orbs don't pulse, clouds hang still, the rest still works.
 - [ ] Light and dark mode.
+- [ ] **Appearance** in Settings: Light and Dark change every screen at once, with the map, status bar, top bar, keyboard and alerts, whatever the iPhone is set to. The choice is still there after closing and reopening Linger, with no flash of the other mode after the launch screen, which always follows the iPhone.
+- [ ] Automatic goes back to the iPhone's mode at once, and follows when that changes with Linger open.
 
 ## In a full build
 
