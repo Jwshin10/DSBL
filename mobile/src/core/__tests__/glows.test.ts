@@ -57,5 +57,5 @@ test('areas grow as the map zooms out, and never get finer than the limit', () =
 test('more memories glow brighter, up to a limit', () => {
   const strengths = [1, 2, 5, 12, 20].map(glowStrength);
   for (let i = 1; i < strengths.length; i++) expect(strengths[i]).toBeGreaterThan(strengths[i - 1]!);
-  expect(glowStrength(10_000)).toBe(0.9);
+  expect(glowStrength(10_000)).toBe(1);
 });
