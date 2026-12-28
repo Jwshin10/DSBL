@@ -14,7 +14,12 @@ function stand(ctx, name, w, h, recipe, x, y) {
     made.set(name, g.picture())
   }
   ctx.fillStyle = 'rgba(38,26,60,.2)'
-  ctx.fillRect(x - (w * DOT) / 2 + 1, y - 1, w * DOT, 2.6)
+  if (w > 24) ctx.fillRect(x - (w * DOT) / 2 + 1, y - 1, w * DOT, 2.6)
+  else {
+    ctx.beginPath()
+    ctx.ellipse(x + 0.6, y - 0.2, w * DOT * 0.42, 1.9, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.drawImage(made.get(name), x - ((w + 2) * DOT) / 2, y - (h + 2) * DOT + 0.8, (w + 2) * DOT, (h + 2) * DOT)
 }
 
