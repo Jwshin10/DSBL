@@ -68,3 +68,8 @@ export function howLongAgo(then: number, now: number): Ago {
   if (days < 365) return { unit: 'month', count: Math.floor(days / 30) };
   return { unit: 'year', count: Math.floor(days / 365.25) || 1 };
 }
+
+/** A copy in the order things were captured, oldest first. */
+export function oldestFirst<T extends { capturedAt: number }>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => a.capturedAt - b.capturedAt);
+}

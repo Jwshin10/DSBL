@@ -1,7 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FlatList, useWindowDimensions, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { oldestFirst } from '@/core/dates';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { space, T } from '@/ui';
@@ -11,11 +12,12 @@ import { MemoryPage } from './MemoryPage';
 
 const MOSTLY_VISIBLE = { itemVisiblePercentThreshold: 60 };
 
-/** Open memories as full-screen pages, for when the camera isn't available or wanted. */
+/** Open memories as full-screen pages, for when the camera isn't available or wanted, oldest first. */
 export function Gallery({ memories }: { memories: OpenMemory[] }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(0);
+  const pages = useMemo(() => oldestFirst(memories), [memories]);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const index = viewableItems[0]?.index;
     if (typeof index === 'number') setCurrent(index);
@@ -24,7 +26,7 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <FlatList
-        data={memories}
+        data={pages}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
