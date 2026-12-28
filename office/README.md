@@ -85,5 +85,6 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | The floor and the people | `public/scene.js`, `public/people.js`, and `public/props.js` for rewards and small pictures |
 | The lights: which rooms have a switch, and when | `public/scene.js`, `LIGHTS` and `lamps` |
 | The picture of the rooms | `public/floor.webp` with the lights on, `public/floor-dark.webp` with them off (places in `scene.js` are measured in its pixels) |
+| The city beside the building, shown in wide windows | `public/city.webp` by day, `public/city-dark.webp` by night: the left side, then the right side |
 
 `npm test` runs the tests, which use no tokens. To remove the office, delete the desktop icon and the `.agent-office` folder.
