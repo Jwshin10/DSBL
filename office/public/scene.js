@@ -79,21 +79,20 @@ const FRONT = [
   { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411]] },
 ]
 
-/** The rooms with a light switch: their outline, and the sign that stays readable in the dark. The lobby is always lit. */
+/** The outline of each room with a light switch. The lobby is always lit. */
 const LIGHTS = {
-  conference: { outline: [[122, 50], [560, 50], [560, 312], [122, 312]], sign: [234, 56, 449, 97] },
-  coding: { outline: [[575, 50], [1104, 50], [1104, 306], [575, 306]], sign: [719, 56, 946, 101] },
-  studio: { outline: [[1115, 50], [1553, 50], [1562, 312], [1115, 312]], sign: [1204, 56, 1456, 97] },
-  design: { outline: [[98, 570], [345, 570], [345, 602], [390, 602], [390, 722], [436, 722], [436, 634], [692, 634], [694, 827], [84, 827]], sign: [512, 647, 592, 678] },
-  breakRoom: { outline: [[984, 634], [1343, 634], [1343, 738], [1390, 738], [1390, 634], [1582, 634], [1594, 827], [980, 827]], sign: [1085, 628, 1208, 660] },
+  conference: [[125, 48], [558, 48], [556, 313], [112, 313]],
+  coding: [[577, 48], [1103, 48], [1103, 307], [577, 307]],
+  studio: [[1115, 48], [1550, 48], [1559, 313], [1115, 313]],
+  design: [[99, 567], [345, 567], [345, 603], [391, 603], [391, 722], [435, 722], [435, 612], [672, 612], [672, 628], [692, 628], [692, 827], [80, 827], [99, 590]],
+  breakRoom: [[982, 630], [1002, 630], [1002, 613], [1342, 613], [1342, 738], [1391, 738], [1391, 613], [1582, 613], [1597, 827], [984, 827]],
 }
-for (const room of Object.values(LIGHTS)) room.outline = room.outline.map(([x, y]) => [px(x), px(y)])
-/** Everything but the building, which has its own lights. */
-const BUILDING = [[108, 30], [1583, 30], [1640, 902], [36, 902]].map(([x, y]) => [px(x), px(y)])
+const BUILDING = [[108, 30], [1583, 30], [1640, 902], [36, 902]]
 
 /** The room someone stands in, or null for the lobby and outside. */
-export function roomAt({ x, y }) {
-  for (const [name, { outline }] of Object.entries(LIGHTS)) {
+export function roomAt(place) {
+  const [x, y] = [place.x * PICTURE, place.y * PICTURE]
+  for (const [name, outline] of Object.entries(LIGHTS)) {
     let inside = false
     outline.forEach(([ax, ay], i) => {
       const [bx, by] = outline.at(i - 1)
@@ -156,12 +155,19 @@ export function createScene(canvas, { onPick }) {
   let state = null
   const floor = new Image()
   floor.src = 'floor.webp'
+  // The same picture after dark: rooms with their lamps off, and the city at night. Lobby light falls in through the doors.
+  const dark = new Image()
+  dark.src = 'floor-dark.webp'
+  // The floor as it is lit right now, mixed from the two pictures whenever a light changes
+  const ground = document.createElement('canvas')
+  const mix = ground.getContext('2d')
+  let mixed = ''
   let scale = 0
   let sending = 0
   let picked = null
   let last = performance.now()
-  // For each room: how bright it is, from 0 to 1, and when someone was last in it
-  const lights = new Map(Object.keys(LIGHTS).map((name) => [name, { level: null, seen: -Infinity }]))
+  // For each room: how far its lamps are on, from 0 to 1, and when someone was last in it
+  const lights = new Map(Object.keys(LIGHTS).map((name) => [name, { on: null, seen: -Infinity, starting: false }]))
 
   // ---- Who should be where ----------------------------------------------------
 
@@ -244,21 +250,10 @@ export function createScene(canvas, { onPick }) {
     ctx.fillRect(x, y, w, h)
   }
 
-  function outlined(outline) {
-    outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
-    ctx.closePath()
-  }
-
-  /** Evening comes to the city at the real time of day. Inside, the lamps decide. */
+  /** How dark the city is at the real time of day. Inside, the lamps decide. */
   function evening(date) {
     const hour = date.getHours() + date.getMinutes() / 60
-    const dark = hour < 6 || hour >= 20 ? 0.4 : hour < 8 || hour >= 18 ? 0.18 : 0
-    if (!dark) return
-    ctx.beginPath()
-    ctx.rect(0, 0, W, H)
-    outlined(BUILDING)
-    ctx.fillStyle = `rgba(18,20,58,${dark})`
-    ctx.fill('evenodd')
+    return hour < 6 || hour >= 20 ? 1 : hour < 8 || hour >= 18 ? 0.5 : 0
   }
 
   /** A room's light is on while someone is in it, and goes off a moment after the last one leaves. */
@@ -267,22 +262,49 @@ export function createScene(canvas, { onPick }) {
       const room = roomAt(actor)
       if (room) lights.get(room).seen = now
     }
-    for (const [name, light] of lights) {
+    for (const light of lights.values()) {
       const goal = now - light.seen < 1500 ? 1 : 0
-      const step = still.matches || light.level === null ? 1 : dt * 4
-      light.level = goal ? Math.min(1, (light.level ?? 0) + step) : Math.max(0, (light.level ?? 0) - step)
-      if (light.level === 1) continue
-      ctx.beginPath()
-      outlined(LIGHTS[name].outline)
-      ctx.fillStyle = `rgba(22,26,62,${0.58 * (1 - light.level)})`
-      ctx.fill()
-      front([LIGHTS[name].sign])
+      if (still.matches || light.on === null) light.on = goal
+      if (goal && !light.on) light.starting = true
+      light.on = goal ? Math.min(1, light.on + dt / 0.6) : Math.max(0, light.on - dt / 0.9)
+      if (light.on === 1 || !goal) light.starting = false
     }
+  }
+
+  /** Ceiling lamps catch, dip once, then come up. They fade out evenly. */
+  function brightness({ on, starting }) {
+    if (!starting) return on * on * (3 - 2 * on)
+    return on < 0.15 ? on * 4 : on < 0.35 ? 0.6 - (on - 0.15) * 1.5 : 0.3 + ((on - 0.35) / 0.65) * 0.7
+  }
+
+  function lightFloor() {
+    const dusk = evening(new Date())
+    const levels = [...lights].map(([name, light]) => [name, brightness(light)])
+    const next = [dusk, ...levels.map(([, level]) => level.toFixed(3))].join()
+    if (next === mixed) return
+    mixed = next
+    if (ground.width !== floor.naturalWidth) Object.assign(ground, { width: floor.naturalWidth, height: floor.naturalHeight })
+    mix.globalAlpha = 1
+    mix.drawImage(floor, 0, 0)
+    const darken = (amount, outline, outside) => {
+      if (!amount) return
+      mix.save()
+      mix.beginPath()
+      if (outside) mix.rect(0, 0, ground.width, ground.height)
+      outline.forEach(([x, y], i) => (i ? mix.lineTo(x, y) : mix.moveTo(x, y)))
+      mix.closePath()
+      mix.clip('evenodd')
+      mix.globalAlpha = amount
+      mix.drawImage(dark, 0, 0)
+      mix.restore()
+    }
+    darken(dusk, BUILDING, true)
+    for (const [name, level] of levels) darken(1 - level, LIGHTS[name])
   }
 
   /** Cuts pieces out of the picture again, so that people can stand behind them. */
   function front(parts) {
-    for (const [x0, y0, x1, y1] of parts) ctx.drawImage(floor, x0, y0, x1 - x0, y1 - y0, px(x0), px(y0), px(x1 - x0), px(y1 - y0))
+    for (const [x0, y0, x1, y1] of parts) ctx.drawImage(ground, x0, y0, x1 - x0, y1 - y0, px(x0), px(y0), px(x1 - x0), px(y1 - y0))
   }
 
   function plate(name, x, y, color) {
@@ -458,7 +480,9 @@ export function createScene(canvas, { onPick }) {
   function draw(now, dt) {
     resize()
     ctx.setTransform(scale, 0, 0, scale, 0, 0)
-    ctx.drawImage(floor, 0, 0, W, H)
+    lamps(now, dt)
+    lightFloor()
+    ctx.drawImage(ground, 0, 0, W, H)
     parcels(now, dt)
     const list = [...people.entries()]
     for (const [id, actor] of list) {
@@ -485,8 +509,6 @@ export function createScene(canvas, { onPick }) {
       })])
     }
     for (const [, paint] of layers.sort((a, b) => a[0] - b[0])) paint()
-    evening(new Date())
-    lamps(now, dt)
     for (const [id, actor] of list) {
       if (actor.leaving) continue
       const seated = !actor.path.length && actor.place.label
@@ -522,6 +544,6 @@ export function createScene(canvas, { onPick }) {
     if (id) onPick(id)
   })
 
-  Promise.all([floor.decode(), ...['7px Silkscreen', 'bold 8px Silkscreen', '500 7px "IBM Plex Mono"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
+  Promise.all([floor.decode(), dark.decode(), ...['7px Silkscreen', 'bold 8px Silkscreen', '500 7px "IBM Plex Mono"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
   return { update }
 }
