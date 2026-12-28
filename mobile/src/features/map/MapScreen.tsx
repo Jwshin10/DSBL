@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isShown } from '@/core/friends';
 import { approximate, areaGlows, GLOW_LEAST } from '@/core/glows';
-import { iconScale, nearestOnScreen, pointsPerMetre } from '@/core/mapFrame';
+import { iconScale, nearestOnScreen, pointsPerMetre, regionAround } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
 import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
@@ -37,11 +37,8 @@ import { useLiveMap } from './useLiveMap';
 import { usePhoneMarker, YouAreHere } from './YouAreHere';
 
 const CLOSE_UP = { latitudeDelta: 0.008, longitudeDelta: 0.008 };
-/** The user in the middle, with the outer ring just inside the sides of the screen. */
-const onFoot = ({ latitude, longitude }: Coordinate): Region => ({
-  latitude, longitude, latitudeDelta: 0.0001,
-  longitudeDelta: (2.3 * tuning.viewRadius) / (111_195 * Math.cos((latitude * Math.PI) / 180)),
-});
+/** A place in the middle, or all of several in view. With the user there, the outer ring is just inside the sides of the screen. */
+const onFoot = (...places: [Coordinate, ...Coordinate[]]): Region => regionAround(places, 2.3 * tuning.viewRadius);
 /** Within this, the card counts down the last stretch. */
 const NEARLY = 300;
 /** Within this, the map starts out zoomed in for walking. */
@@ -153,15 +150,28 @@ export function MapScreen() {
     [],
   );
 
-  const select = useCallback((id: string) => setSelected(id), []);
+  /** Moves in on places out of sight, no closer than the map may say where they are. */
+  const visit = useCallback((ids: readonly string[]) => {
+    const [first, ...others] = gate.getSnapshot().places
+      .filter((p) => ids.includes(p.id) && !inSight(p))
+      .map((p) => shownAt(p, settings.get('glowFar')));
+    if (!first) return;
+    centred.current = true;
+    moveTo(onFoot(first, ...others));
+  }, [moveTo]);
+  const select = useCallback((id: string) => {
+    setSelected(id);
+    visit([id]);
+  }, [visit]);
   const selectArea = useCallback((ids: string[]) => {
-    if (ids.length === 1) setSelected(ids[0]!);
-    else setAround(ids);
-  }, []);
+    if (ids.length === 1) return select(ids[0]!);
+    setAround(ids);
+    visit(ids);
+  }, [select, visit]);
   // The user's dot can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
   const selectHere = () => {
     const here = places.find((p) => p.open || isShown(filter, p.friend !== null));
-    if (here && here.distance !== null && here.distance <= tuning.unlockRadius) select(here.id);
+    if (here && here.distance !== null && here.distance <= tuning.unlockRadius) setSelected(here.id);
   };
   const press = (event: MapPressEvent) => {
     const frame = state.frame.get();
