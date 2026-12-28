@@ -1,6 +1,6 @@
 import { offset } from '../geo';
 import {
-  fitOf, followed, measuredFrame, nearestOnScreen, onScreen, pointsPerMetre, project, type MapFrame,
+  fitOf, followed, iconScale, measuredFrame, nearestOnScreen, onScreen, pointsPerMetre, project, type MapFrame,
 } from '../mapFrame';
 
 const home = { latitude: 40.8, longitude: -73.97 };
@@ -53,4 +53,16 @@ test('a tap finds the closest item within reach', () => {
   const tap = at(56, 90);
   expect(nearestOnScreen(frame, tap, items, 30)?.metres).toBe(60);
   expect(nearestOnScreen(frame, { x: tap.x, y: tap.y + 200 }, items, 30)).toBeNull();
+});
+
+test('icons only ever get smaller while zooming out', () => {
+  let before = 1;
+  for (let perMetre = 4; perMetre > 0.0001; perMetre *= 0.9) {
+    const now = iconScale(perMetre, 0.28);
+    expect(now).toBeLessThanOrEqual(before);
+    // No sudden jumps either.
+    expect(before - now).toBeLessThan(0.11);
+    before = now;
+  }
+  expect(before).toBe(0.28);
 });

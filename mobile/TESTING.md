@@ -41,11 +41,11 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot. The map doesn't turn or tilt.
 - [ ] Pinching and dragging that starts on a pin or a ring still moves the map.
 - [ ] Memories further than 100 m away also show a pin, exactly where they are.
-- [ ] Zooming slowly and quickly, in and out, never changes the size of pins or the blue dot. Only the rings follow the map.
+- [ ] Zoomed in, pins and the blue dot have their full size. Zooming out from about where the 100 m ring is half as wide as the screen, they shrink with the map, the glow around open pins included. On a map of the whole city they are small dots that can still be seen and tapped.
 - [ ] Pins and the dot stay on their spot while dragging, pinching, letting go with a flick and double-tapping to zoom. They don't trail behind or slide.
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
 - [ ] Tapping a pin opens it, also with other pins close by. With VoiceOver, pins and the dot are read out, and pins can be opened.
-- [ ] When dropping a pin for a memory, the blue dot also keeps its size and stays on its spot.
+- [ ] When dropping a pin for a memory, the blue dot shrinks in the same way and stays on its spot.
 
 **Look around**
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.

@@ -42,6 +42,21 @@ export function pointsPerMetre(frame: MapFrame, latitude: number): number {
   return frame.scale / (AROUND * Math.cos((latitude * Math.PI) / 180));
 }
 
+/** Down to this share of their size, icons shrink exactly as much as the map does. */
+const WITH_MAP = 0.45;
+
+/**
+ * How large icons are drawn, up to 1. Close up they have their full size. Zooming out they shrink
+ * with the map, as if they were part of it, and further out more slowly, so they can still be
+ * found on a map of a whole city. Never below `least`.
+ */
+export function iconScale(perMetre: number, least: number): number {
+  'worklet';
+  if (perMetre >= 1) return 1;
+  const share = perMetre > WITH_MAP ? perMetre : WITH_MAP * Math.pow(perMetre / WITH_MAP, 0.12);
+  return Math.max(least, share);
+}
+
 /** From where the map says two coordinates are: `at`, and another `degrees` east of it. */
 export function measuredFrame(at: Coordinate, point: Point, degrees: number, east: Point): MapFrame | null {
   const scale = ((east.x - point.x) * 360) / degrees;

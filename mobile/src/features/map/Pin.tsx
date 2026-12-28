@@ -20,6 +20,7 @@ export const Pin = memo(
       <At
         coordinate={place.coordinate}
         size={84}
+        least={0.28}
         onPress={() => onPress(place.id)}
         label={strings.map.pin(
           place.name ?? strings.common.unnamedPlace,
