@@ -13,6 +13,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Saving twenty photos and a few videos in one go works, and all of them show their picture.
 - [ ] Every suggestion shows its pictures, videos included, also for items that are only in iCloud. Scrolling a long list stays smooth.
 - [ ] Videos chosen with "Add from Photos" show a picture.
+- [ ] Holding a picture in Suggestions and in "Add from Photos" shows it large without choosing it. Try a photo, a video, and one of each that is only in iCloud; close while one is still loading. Close must not cover the video controls. With VoiceOver, "View larger" is offered and Close works.
 - [ ] Hidden photos, screenshots, screen recordings, extra burst shots and **shared albums** are not suggested.
 - [ ] With "Limited" access, only shared photos appear and "Share more" works.
 - [ ] A photo that is only in iCloud saves. In flight mode, "Carry on without it" appears and works.

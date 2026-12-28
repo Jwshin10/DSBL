@@ -128,6 +128,7 @@ export function AddFromPhotosScreen() {
       }
     >
       <T dim>{first === null ? strings.suggestions.unknownDate : formatDateTime(first)}</T>
+      <T dim variant="small">{strings.suggestions.holdHint}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {tiles.map(({ asset, uri, missing }, i) => (
           <Tile

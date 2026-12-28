@@ -271,6 +271,7 @@ Sort photos by time. Start a new moment when the gap is over 2 hours or the dist
 One card per moment, newest first: place name, date and time, and a grid of its photos and videos.
 
 - Nothing is preselected. Tap to choose, or "Select all".
+- Press and hold a picture, here or in "Add from Photos", to see it large or play the video before choosing. VoiceOver has a "View larger" action. A video's original is fetched only when held. Never used for saved memories.
 - **Save** stores the chosen items and marks the rest of that moment as skipped.
 - **Skip** marks the whole moment as skipped, with an undo for a few seconds.
 - **Not now** leaves the moment for later.

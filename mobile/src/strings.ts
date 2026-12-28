@@ -163,6 +163,10 @@ export const strings = {
     ignoreHere: 'Don’t suggest from here',
     ignoreOffer: (name: string) => `Stop suggesting photos from ${name}?`,
     showAll: (n: number) => `Show all ${n}`,
+    holdHint: 'Hold a picture to see it larger',
+    viewLarger: 'View larger',
+    largeLoading: 'Loading',
+    largeFailed: 'This couldn’t be loaded.',
     item: (kind: 'photo' | 'video', index: number, total: number, missing: boolean) =>
       `${kind === 'photo' ? 'Photo' : 'Video'} ${index} of ${total}${missing ? ', no location' : ''}`,
   },
