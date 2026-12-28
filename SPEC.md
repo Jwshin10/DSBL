@@ -220,6 +220,8 @@ This lock is part of the experience, not security. The originals are still in th
 
 A pin on the map with the place name, how many memories are there and how far away it is. Within 100 m, also an orb in the camera. No date, thumbnail, type or note.
 
+**Show far memories as a glow** in Settings, off by default, replaces the pins of locked places more than 100 m away. A soft light with a spark in the middle marks an area of about 70 m that the place is somewhere in, brighter the more memories the area holds. It is placed from the area, never from the place, and shrinks as the map is zoomed out, as pins do. Nearby glows join when zoomed out. Tapping one opens its place, or a list if there are several, so they can still be renamed or deleted. The pin appears within 100 m.
+
 ### Edits and deletion
 
 - A memory can be edited, moved or deleted while its place is open.
@@ -374,11 +376,11 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
-| **Map** (home) | Pins for all places, open ones glowing. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge, never reaching far into the map, and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dashed, see-through rings around the user show how near a place must be to open and to be seen. A beam on the user's dot shows which way the phone points, wider when the compass is less sure and absent when it doesn't know. Pins and the user's dot have one size close up and shrink with the map when it is zoomed out, down to small dots, with the glow around open pins drawn in to a narrow rim. The app draws them on top of the map, because the map's own markers can't do that. The map can't be turned or tilted. A Friends button shows waiting requests |
+| **Map** (home) | Pins for all places, open ones glowing, or glows for far ones if chosen in Settings. A bottom card shows the nearest place and its distance, or **Look around** when one is open. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge, never reaching far into the map, and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dashed, see-through rings around the user show how near a place must be to open and to be seen. A beam on the user's dot shows which way the phone points, wider when the compass is less sure and absent when it doesn't know. Pins and the user's dot have one size close up and shrink with the map when it is zoomed out, down to small dots, with the glow around open pins drawn in to a narrow rim. The app draws them on top of the map, because the map's own markers can't do that. The map can't be turned or tilted. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Permissions and their status, notifications, which memories the map shows, backup, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
 | **Friends** | Sign in, username, adding by username, requests, friends, blocked people, account |
 | **Nearby** | People within about 150 m who have this screen open |
 | **Developer** | Fake location and live distances. Development only |

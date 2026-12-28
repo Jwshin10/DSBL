@@ -18,7 +18,7 @@ import { location } from '@/services/native/location';
 import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, Card, Icon, Screen, Sheet, space, T, useTheme } from '@/ui';
-import { formatBytes, formatDate } from '@/ui/format';
+import { formatBytes, formatDate, formatDistance } from '@/ui/format';
 
 const s = strings.settings;
 
@@ -29,6 +29,7 @@ export function SettingsScreen() {
   const alerts = useData(() => settings.get('arrivalAlerts'));
   const saveCaptures = useData(() => settings.get('saveCapturesToPhotos'));
   const mapFilter = useData(() => settings.get('mapFilter'));
+  const glowFar = useData(() => settings.get('glowFar'));
   const [filtering, setFiltering] = useState(false);
   const preferGallery = useData(() => settings.get('preferGallery'));
   const lookBackFrom = useData(() => settings.get('lookBackFrom'));
@@ -88,6 +89,12 @@ export function SettingsScreen() {
 
       <Section title={s.memories}>
         <Row label={strings.map.filter} value={strings.map.filters[mapFilter]} onPress={() => setFiltering(true)} />
+        <Toggle
+          label={s.glowFar}
+          body={s.glowFarBody(formatDistance(tuning.viewRadius))}
+          value={glowFar}
+          onChange={(v) => settings.set('glowFar', v)}
+        />
         <Toggle label={s.saveCaptures} value={saveCaptures} onChange={(v) => settings.set('saveCapturesToPhotos', v)} />
         <Toggle label={s.preferGallery} body={s.preferGalleryBody} value={preferGallery} onChange={(v) => settings.set('preferGallery', v)} />
         <Row

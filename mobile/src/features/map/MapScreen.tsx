@@ -6,7 +6,8 @@ import type { MapPressEvent, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isShown } from '@/core/friends';
-import { nearestOnScreen } from '@/core/mapFrame';
+import { approximate, areaGlows, GLOW_LEAST } from '@/core/glows';
+import { iconScale, nearestOnScreen, pointsPerMetre } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
 import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
@@ -20,6 +21,8 @@ import { strings } from '@/strings';
 import { Button, Card, RoundButton, Sheet, space, T, useTheme } from '@/ui';
 import { formatDistance, formatToGo } from '@/ui/format';
 
+import { AreaGlows } from './AreaGlows';
+import { AreaSheet } from './AreaSheet';
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
@@ -46,6 +49,14 @@ const WALKING = 150;
 
 /** How close to the middle of a pin a tap must be (points). */
 const TAP = 32;
+/** The same for a glow at its full size. */
+const TAP_GLOW = 55;
+
+/** Out of sight, a place may be shown only roughly. */
+const inSight = (place: PlaceView) => place.open || place.near;
+/** Where the map may say a place is. */
+const shownAt = (place: PlaceView, glowFar: boolean): Coordinate =>
+  glowFar && !inSight(place) ? approximate(place.coordinate) : place.coordinate;
 
 export function MapScreen() {
   const theme = useTheme();
@@ -55,9 +66,10 @@ export function MapScreen() {
   const phoneMarker = usePhoneMarker();
   const moments = useMoments();
   const filter = useData(() => settings.get('mapFilter'));
+  const glowFar = useData(() => settings.get('glowFar'));
   const { configured, overview } = useFriends();
   const requests = overview?.incoming.length ?? 0;
-  const { map, state, moveTo, events } = useLiveMap();
+  const { map, state, area, moveTo, events } = useLiveMap();
   const centred = useRef(false);
   const [moved] = useState(() => createSignal());
   const pins = useMemo(() => places.filter((p) => isShown(filter, p.friend !== null)), [filter, places]);
@@ -65,8 +77,13 @@ export function MapScreen() {
   // Later ones are drawn on top.
   const drawn = useMemo(() => {
     const height = (p: PlaceView) => (p.open ? 2 : p.id === selected ? 1 : 0);
-    return [...pins].sort((a, b) => height(a) - height(b));
-  }, [pins, selected]);
+    return pins.filter((p) => !glowFar || inSight(p)).sort((a, b) => height(a) - height(b));
+  }, [glowFar, pins, selected]);
+  const beyond = useMemo(() => (glowFar ? pins.filter((p) => !inSight(p)) : []), [glowFar, pins]);
+  const glows = useMemo(() => areaGlows(beyond, area), [area, beyond]);
+  const hinted = useMemo(() => pins.map((p) => ({ ...p, coordinate: shownAt(p, glowFar) })), [glowFar, pins]);
+  const [around, setAround] = useState<readonly string[]>([]);
+  const inArea = useMemo(() => beyond.filter((p) => around.includes(p.id)), [around, beyond]);
   const [adding, setAdding] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [returnedTo, setReturnedTo] = useState<{ title: string; name: string } | null>(null);
@@ -75,7 +92,7 @@ export function MapScreen() {
   const [initialRegion] = useState<Region | undefined>(() => {
     const shown = settings.get('mapFilter');
     const first = gate.getSnapshot().places.find((p) => isShown(shown, p.friend !== null));
-    return first && { ...first.coordinate, ...CLOSE_UP };
+    return first && { ...shownAt(first, settings.get('glowFar')), ...CLOSE_UP };
   });
   useEffect(() => {
     if (!fix || centred.current) return;
@@ -98,7 +115,7 @@ export function MapScreen() {
     const place = gate.getSnapshot().places.find((p) => p.id === id);
     if (!place) return;
     centred.current = true;
-    moveTo({ ...place.coordinate, ...CLOSE_UP });
+    moveTo({ ...shownAt(place, settings.get('glowFar')), ...CLOSE_UP });
   }, [moveTo]);
   useEffect(() => {
     const waiting = mapFocus.take();
@@ -123,6 +140,10 @@ export function MapScreen() {
   );
 
   const select = useCallback((id: string) => setSelected(id), []);
+  const selectArea = useCallback((ids: string[]) => {
+    if (ids.length === 1) setSelected(ids[0]!);
+    else setAround(ids);
+  }, []);
   // The user's dot can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
   const selectHere = () => {
     const here = places.find((p) => p.open || isShown(filter, p.friend !== null));
@@ -132,9 +153,12 @@ export function MapScreen() {
     const frame = state.frame.get();
     const point = event.nativeEvent.position;
     if (!frame || !point) return;
-    const pin = nearestOnScreen(frame, point, pins, TAP);
+    const pin = nearestOnScreen(frame, point, drawn, TAP);
     if (pin) return select(pin.id);
-    if (fix && !phoneMarker && nearestOnScreen(frame, point, [{ coordinate: fix }], TAP)) selectHere();
+    if (fix && !phoneMarker && nearestOnScreen(frame, point, [{ coordinate: fix }], TAP)) return selectHere();
+    const reach = Math.max(TAP, TAP_GLOW * iconScale(pointsPerMetre(frame, event.nativeEvent.coordinate.latitude), GLOW_LEAST));
+    const glow = nearestOnScreen(frame, point, glows, reach);
+    if (glow) selectArea(glow.placeIDs);
   };
   const next = useRef<Href | null>(null);
   const go = (to: Href) => {
@@ -164,6 +188,7 @@ export function MapScreen() {
         accessibilityLabel={strings.map.title}
       />
       <MapIcons state={state}>
+        <AreaGlows glows={glows} onPress={selectArea} />
         <Reach />
         {drawn.map((place) => (
           <Pin key={place.id} place={place} selected={selected === place.id} onPress={select} />
@@ -171,7 +196,7 @@ export function MapScreen() {
         <YouAreHere onPress={selectHere} />
       </MapIcons>
       <Fog />
-      <MemoryHints map={map} places={pins} moved={moved} />
+      <MemoryHints map={map} places={hinted} moved={moved} />
 
       <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">
         <RoundButton
@@ -227,6 +252,7 @@ export function MapScreen() {
       </View>
 
       <PlaceSheet place={places.find((p) => p.id === selected) ?? null} onClose={() => setSelected(null)} />
+      <AreaSheet places={inArea} onClose={() => setAround([])} onPick={select} />
       <Sheet
         visible={adding}
         onClose={() => setAdding(false)}
