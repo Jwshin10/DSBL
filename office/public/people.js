@@ -127,6 +127,13 @@ function legs(g, look, view, step) {
   const dark = tone(color, -0.3)
   const shoe = '#2c2636'
   const y = 32
+  if (step === 'sit') {
+    g.box(color, 10, y - 1, 9, 4)
+    g.box(dark, 10, y + 2, 6, 1)
+    g.box(color, 15, y + 3, 4, 3)
+    g.box(shoe, 15, y + 5, 6, 2)
+    return
+  }
   if (view === 'side') {
     const [a, b] = [[0, 0], [3, -3], [1, -1], [-3, 3]][step]
     for (const [move, paint] of [[b, dark], [a, color]]) {
@@ -292,7 +299,7 @@ function head(g, look, view, top, eyes) {
 }
 
 const sprites = new Map()
-/** One picture of someone. `step` is 0 for standing still, or a part of the walk from 0 to 3. */
+/** One picture of someone. `step` is 0 for standing still, a part of the walk from 0 to 3, or 'sit' for on a chair, seen from the side. */
 function sprite(look, view, step, eyes, reach) {
   const key = `${look.skin}${look.hair}${look.style}${look.shirt}${look.wear}${look.legs}${look.glasses ? 'g' : ''}|${view}${step}${eyes}${reach}`
   if (sprites.has(key)) return sprites.get(key)
@@ -300,7 +307,7 @@ function sprite(look, view, step, eyes, reach) {
   const lift = step % 2 ? 1 : 0
   hairBehind(g, look, view, 6 - lift)
   legs(g, look, view, step)
-  clothes(g, look, view, 22 - lift, view === 'side' ? [0, -3, 0, 3][step] : reach || [0, 1, 0, -1][step])
+  clothes(g, look, view, 22 - lift, step === 'sit' ? 1 : view === 'side' ? [0, -3, 0, 3][step] : reach || [0, 1, 0, -1][step])
   g.box(tone(SKIN[look.skin], -0.2), 11, 20 - lift, 4, 3)
   head(g, look, view, 6 - lift, eyes)
   g.outline()
@@ -311,10 +318,12 @@ function sprite(look, view, step, eyes, reach) {
 
 /** x is the middle, y is where the feet touch the floor. */
 export function drawPerson(ctx, x, y, look, { step = 0, view = 'front', facing = 1, eyes = 'open', bob = 0, reach = 0, lit = false } = {}) {
-  ctx.fillStyle = 'rgba(38,26,60,.22)'
-  ctx.beginPath()
-  ctx.ellipse(x, y - 0.4, 7.4, 2.4, 0, 0, Math.PI * 2)
-  ctx.fill()
+  if (step !== 'sit') {
+    ctx.fillStyle = 'rgba(38,26,60,.22)'
+    ctx.beginPath()
+    ctx.ellipse(x, y - 0.4, 7.4, 2.4, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.save()
   ctx.translate(x, y + 1.4 - bob)
   if (facing < 0) ctx.scale(-1, 1)
