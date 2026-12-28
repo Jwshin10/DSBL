@@ -1,5 +1,5 @@
 /**
- * Runs supabase/schema.sql in a real Postgres and checks who can see what, calling it the way
+ * Runs supabase/schema.sql, then profiles.sql, in a real Postgres and checks who can see what, calling it the way
  * the app does: as the `authenticated` role with one person's ID.
  *
  * `npm run test:server`. Uses Node's test runner, because Jest can't load the embedded Postgres.
@@ -65,7 +65,11 @@ const open = (who: string, lat: number) =>
 before(async () => {
   db = new PGlite();
   await db.exec(SUPABASE);
-  await db.exec(readFileSync(new URL('../../supabase/schema.sql', import.meta.url), 'utf8'));
+  const run = (file: string) => db.exec(readFileSync(new URL(`../../supabase/${file}`, import.meta.url), 'utf8'));
+  await run('schema.sql');
+  await run('profiles.sql');
+  // Somebody will run it twice.
+  await run('profiles.sql');
 });
 after(() => db.close());
 
@@ -131,12 +135,42 @@ describe('friends', () => {
   });
 });
 
+describe('profiles', () => {
+  test('friends see each other’s, and others only what someone looks like', async () => {
+    await call(ANA, 'set_avatar($1)', ['12ab00000']);
+    await call(ANA, 'set_about($1)', ['  Likes piers ']);
+    expect(await call(ANA, 'friends_overview()')).toMatchObject({ avatar: '12ab00000', about: 'Likes piers' });
+    await call(ANA, 'request_friend($1)', ['ben']);
+    const seen = { id: ANA, username: 'ana', avatar: '12ab00000' };
+    expect((await call(BEN, 'friends_overview()') as { incoming: unknown }).incoming).toEqual([seen]);
+    expect(await as(CAT, 'select * from nearby_people(51, 0)')).toEqual([]);
+    await as(ANA, 'select * from nearby_people(51, 0)');
+    expect(await as(CAT, 'select * from nearby_people(51, 0)')).toEqual([seen]);
+    await call(BEN, 'answer_friend($1, true)', [ANA]);
+    expect((await call(BEN, 'friends_overview()') as { friends: unknown }).friends).toEqual([
+      { ...seen, about: 'Likes piers', since: expect.any(Number) },
+    ]);
+  });
+
+  test('nobody has chosen one at first, and only sensible ones are kept', async () => {
+    expect(await call(ANA, 'friends_overview()')).toMatchObject({ avatar: null, about: null });
+    for (const bad of ['', '<b>', 'a'.repeat(33), null]) {
+      await expect(call(ANA, 'set_avatar($1)', [bad])).rejects.toThrow();
+    }
+    await expect(call(ANA, 'set_about($1)', ['a'.repeat(161)])).rejects.toThrow();
+    await call(ANA, 'set_about($1)', ['hello']);
+    await call(ANA, 'set_about($1)', ['  ']);
+    expect(await call(ANA, 'friends_overview()')).toMatchObject({ about: null });
+    await expect(call(null, "set_avatar('0')")).rejects.toThrow('permission denied');
+  });
+});
+
 describe('nearby', () => {
   const look = (who: string, lat: number) => as(who, 'select * from nearby_people($1, 0)', [lat]);
 
   test('finds only people close by who are looking too, and says nothing about where', async () => {
     expect(await look(ANA, 51)).toEqual([]);
-    expect(await look(BEN, 51 + STEP)).toEqual([{ id: ANA, username: 'ana' }]);
+    expect(await look(BEN, 51 + STEP)).toEqual([{ id: ANA, username: 'ana', avatar: null }]);
     expect(await look(CAT, 51 + 10 * STEP)).toEqual([]);
     await call(ANA, 'stop_nearby()');
     expect(await look(BEN, 51 + STEP)).toEqual([]);

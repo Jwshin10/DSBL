@@ -11,6 +11,7 @@ import { Icon, type IconName } from './pixel/Icon';
 import { PIXEL, PixelBox, PixelDisc, PixelFrame } from './pixel/PixelBox';
 import { PIXEL_FONT, space, useTheme, type Theme } from './theme';
 
+export * from './pixel/Avatar';
 export * from './pixel/Icon';
 export * from './pixel/PixelBox';
 export * from './theme';

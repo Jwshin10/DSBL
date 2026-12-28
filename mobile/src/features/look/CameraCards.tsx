@@ -13,6 +13,7 @@ import {
 } from '@/core/aim';
 import { edgePoint } from '@/core/hints';
 import { tuning } from '@/core/tuning';
+import { looksOf } from '@/features/friends/looks';
 import { useFriends } from '@/features/hooks';
 import { cardSpots } from '@/services/app';
 import type { OpenMemory } from '@/services/unlockGate';
@@ -58,7 +59,8 @@ export function CameraCards({
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const me = useFriends().overview?.username ?? strings.look.you;
+  const people = useFriends();
+  const me = people.overview?.username ?? strings.look.you;
   const target = useSharedValue<Matrix | null>(null);
   const current = useSharedValue<Matrix | null>(null);
   const onMatrix = useCallback((matrix: Matrix) => target.set(matrix), [target]);
@@ -140,6 +142,7 @@ export function CameraCards({
           <CardFace
             memory={memory}
             owner={memory.from?.username ?? me}
+            avatar={looksOf(people, memory.from?.id ?? null)}
             revealed={revealed.has(memory.id)}
             onReveal={() => onReveal(memory.id)}
             onOpen={() => onOpen(memory)}

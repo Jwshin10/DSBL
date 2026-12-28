@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 
+import { avatarOf } from '@/core/avatar';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 
@@ -36,7 +37,7 @@ test('an orb says only whose it is, the first tap shows the card, the second ope
   const onOpen = jest.fn();
   function Host() {
     const [revealed, setRevealed] = useState(false);
-    return <CardFace memory={memory} owner="sam" revealed={revealed} onReveal={() => setRevealed(true)} onOpen={onOpen} />;
+    return <CardFace memory={memory} owner="sam" avatar={avatarOf({ id: 'f' })} revealed={revealed} onReveal={() => setRevealed(true)} onOpen={onOpen} />;
   }
   await render(<Host />);
   expect(screen.getByText('sam')).toBeTruthy();

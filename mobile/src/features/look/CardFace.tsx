@@ -6,10 +6,11 @@ import Animated, {
   Easing, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn,
 } from 'react-native-reanimated';
 
+import type { Avatar } from '@/core/avatar';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Icon, paperTheme, PixelFrame, T } from '@/ui';
-import { ORB, ORB_LIGHT, PixelLight, PixelOrb } from '@/ui/pixel/PixelOrb';
+import { AVATAR_ORB, AvatarOrb, ORB, ORB_LIGHT, PixelLight, PixelOrb } from '@/ui/pixel/PixelOrb';
 
 export const CARD = { width: 156, height: 208 };
 const SHADOW = {
@@ -18,10 +19,12 @@ const SHADOW = {
 
 /** What floats where a memory is: an orb that only says whose it is, then the memory's card. */
 export function CardFace({
-  memory, owner, revealed, onReveal, onOpen,
+  memory, owner, avatar, revealed, onReveal, onOpen,
 }: {
   memory: OpenMemory;
   owner: string;
+  /** What they look like. Null for someone without an account. */
+  avatar: Avatar | null;
   revealed: boolean;
   onReveal: () => void;
   onOpen: () => void;
@@ -30,6 +33,7 @@ export function CardFace({
     return (
       <Orb
         owner={owner}
+        avatar={avatar}
         label={strings.look.orb(owner)}
         hint={strings.look.orbHint}
         onPress={() => {
@@ -83,8 +87,8 @@ export function LockedOrb({ owner, togo, light }: { owner: string; togo: string 
 }
 
 function Orb({
-  owner, line, light = 1, label, hint, onPress,
-}: { owner: string; line?: string; light?: number; label: string; hint?: string; onPress: () => void }) {
+  owner, avatar, line, light = 1, label, hint, onPress,
+}: { owner: string; avatar?: Avatar | null; line?: string; light?: number; label: string; hint?: string; onPress: () => void }) {
   const breath = useSharedValue(0);
   useEffect(() => {
     // Stays still with Reduce Motion on.
@@ -106,9 +110,9 @@ function Orb({
           <Animated.View style={[styles.halo, halo]}>
             <PixelLight />
           </Animated.View>
-          <PixelOrb />
+          {avatar ? <AvatarOrb avatar={avatar} /> : <PixelOrb />}
         </Animated.View>
-        <View style={styles.labels}>
+        <View style={[styles.labels, { top: (ORB_LIGHT + (avatar ? AVATAR_ORB : ORB)) / 2 + 8 }]}>
           <T variant="label" center color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.owner}>
             {owner}
           </T>
@@ -134,7 +138,7 @@ const styles = StyleSheet.create({
   orbBox: { ...CARD, alignItems: 'center', justifyContent: 'center' },
   orbTarget: { width: ORB_LIGHT, height: ORB_LIGHT, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', left: 0, top: 0 },
-  labels: { position: 'absolute', top: ORB_LIGHT / 2 + ORB / 2 + 8, left: -10, right: -10 },
+  labels: { position: 'absolute', left: -10, right: -10 },
   owner: SHADOW,
   line: SHADOW,
 });

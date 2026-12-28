@@ -10,7 +10,7 @@ It fills itself from your photo library: the app finds photos you've taken, read
 
 ### Rules that must always hold
 
-1. **Private unless you share it.** A memory stays on the phone unless its owner picks friends to share it with or turns on backup. An account is needed only for those. There are no feeds, followers or public profiles.
+1. **Private unless you share it.** A memory stays on the phone unless its owner picks friends to share it with or turns on backup. An account is needed only for those. There are no feeds or followers, and a profile can be opened only by friends.
 2. **Location is the only lock.** Time and weather never affect whether a memory opens. The date is shown once it's open.
 3. **No way around the lock.** No preview, search, scrolling or payment reveals a locked memory.
 4. **Nothing is saved without asking.** The app suggests; the user chooses.
@@ -37,7 +37,7 @@ The app is built by two people, one on Windows and one on a Mac. Everything here
 | Media | `expo-image`, `expo-video`, `expo-image-manipulator` |
 | Notifications | `expo-notifications`, local only |
 | Background work | `expo-task-manager`, `expo-background-task` |
-| Friends' server | Supabase: `supabase/schema.sql`, called with `@supabase/supabase-js` |
+| Friends' server | Supabase: `supabase/schema.sql`, then `profiles.sql`, called with `@supabase/supabase-js` |
 | Animation | `react-native-reanimated`, `expo-haptics` |
 | Tests | Jest with `jest-expo` |
 
@@ -307,7 +307,7 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 This is the heart of the app. When a place is open or within 100 m, the main button becomes **Look around**.
 
 1. The camera opens full screen.
-2. Memories float over the view, roughly at eye level, each as a glowing yellow orb with its owner's name. Tapping an orb turns it into the memory's card for the rest of the visit.
+2. Memories float over the view, roughly at eye level, each as a glowing yellow orb with its owner's avatar in it and their name underneath. Without an account there is no avatar, and the orb is plain. Tapping an orb turns it into the memory's card for the rest of the visit.
 3. A memory with a saved direction appears that way, so you face the same view as when you took it. Others are spread in an arc in front of you the first time, and stay there from then on.
 4. Small arrows and a faint glow at the screen edge point toward memories out of view.
 5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
@@ -381,7 +381,8 @@ Without these limits, a memory saved at home would notify every evening.
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
 | **Settings** | Light, dark or automatic appearance, permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
-| **Friends** | Sign in, username, adding by username, requests, friends, blocked people, account |
+| **Friends** | Sign in, username, the first avatar, adding by username, requests, friends with their avatars, blocked people, account |
+| **Profile** | The user's own: avatar, username, a short bio, and how many memories and friends they have. A friend's: avatar, username, bio, since when they are friends, the places they shared, removing and blocking |
 | **Nearby** | People within about 150 m who have this screen open |
 | **Developer** | Fake location and live distances. Development only |
 
@@ -424,6 +425,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Headings and buttons use the pixel font, Jersey 10. Anything longer uses the system font, which is easier to read.
 - Memories in the camera look like printed photos and slips of paper.
 - The map is Apple's muted one under a thin layer of paper colour. Glows and clouds stay soft, so they stand out as light and weather. Orbs in the camera are pixels too, with pixels of 4 points so they show over a busy picture.
+- Avatars are 16 by 16 pixels in the same faded colours, in a round frame, with an outline the app adds. They look the same in light and dark mode.
 - Nothing is shown by colour alone: what is chosen also has a tick or a filled mark. Anything to tap is at least 44 points high, or reacts that far around it.
 
 ### Backup
@@ -438,7 +440,9 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 ### Friends and sharing
 
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
-- **Nearby** works only while both people have it open. It shows usernames, never distances or positions, and the server forgets a position after 30 seconds.
+- Everyone with an account has a pixel avatar. After choosing a username they get one made for them, to keep, shuffle or change part by part, and they can change it later. Until they choose, it is worked out from their account's ID, so it is the same on every phone. The choice is saved as a short code (`core/avatar.ts`) and drawn by the app (`ui/pixel/avatarParts.ts`); no pictures are uploaded.
+- Friends also see each other's bio (160 characters) and since when they are friends. People with an open request, or in Nearby, see only the avatar and username. How many memories someone has is shown to nobody else.
+- **Nearby** works only while both people have it open. It shows usernames and avatars, never distances or positions, and the server forgets a position after 30 seconds.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
 - A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
@@ -447,7 +451,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 
 ## 12. Privacy
 
-- Memories stay on the phone, except those the user shares, or all of them if they turn on backup: these go to the app's Supabase project with their place. Only the chosen friends can open a shared memory, and only its owner can restore a backup, but whoever runs the project can see both. The server also holds email addresses, usernames and friendships. The location is sent only while Nearby is open and when a friend's place opens. There are no analytics or crash reporting services. Expo is used to build the app and never receives memories.
+- Memories stay on the phone, except those the user shares, or all of them if they turn on backup: these go to the app's Supabase project with their place. Only the chosen friends can open a shared memory, and only its owner can restore a backup, but whoever runs the project can see both. The server also holds email addresses, usernames, avatars, profile bios and friendships. The location is sent only while Nearby is open and when a friend's place opens. There are no analytics or crash reporting services. Expo is used to build the app and never receives memories.
 - The exception to disclose: Apple Maps receives coordinates and search text to draw maps and look up names. iOS device backups may also include the app's files.
 - Set plain-language permission reasons through the package plugins in `app.config.ts`: photo library access, saving to the library, location while in use, location always, camera, microphone and motion.
 - Declare the "required reason" APIs the app and its packages use under `ios.privacyManifests` in `app.config.ts`.

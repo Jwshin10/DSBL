@@ -49,6 +49,7 @@ function setup(server = newServer()) {
       return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [], backup: 0 };
     },
     setUsername: async () => 'ok',
+    setAvatar: nothing, setAbout: nothing,
     requestFriend: async () => 'sent',
     answerFriend: nothing, removeFriend: nothing, block: nothing, unblock: nothing,
     nearby: async () => [],

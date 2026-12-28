@@ -1,6 +1,21 @@
 import type { Coordinate } from './types';
 
-export type Person = { id: string; username: string };
+export type Person = {
+  id: string;
+  username: string;
+  /** What they look like, see `avatar.ts`. Null until they choose; missing if the server doesn't say. */
+  avatar?: string | null;
+};
+
+/** Only friends see each other's words. */
+export type Friend = Person & {
+  about?: string | null;
+  /** When they became friends. */
+  since?: number;
+};
+
+/** The longest text on a profile. The server checks the same limit: see supabase/profiles.sql. */
+export const ABOUT_LIMIT = 160;
 
 /** What the map shows. */
 export type MapFilter = 'all' | 'mine' | 'friends' | 'none';

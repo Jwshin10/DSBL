@@ -1,4 +1,4 @@
-import type { MapFilter, Person } from '@/core/friends';
+import type { Friend, MapFilter, Person } from '@/core/friends';
 import type { Presence } from '@/core/geofences';
 import type { Coordinate } from '@/core/types';
 
@@ -22,7 +22,7 @@ export type Settings = {
   /** Show locked places out of sight as glows over rough areas, not as pins on their exact spots. */
   glowFar: boolean;
   /** The account and its friends as last heard from the server, for when it can't be reached. */
-  friends: { accountID: string; username: string | null; friends: Person[]; incoming: Person[]; outgoing: Person[]; blocked: Person[]; backup: number } | null;
+  friends: { accountID: string; username: string | null; avatar?: string | null; about?: string | null; friends: Friend[]; incoming: Person[]; outgoing: Person[]; blocked: Person[]; backup: number } | null;
   /** The account every memory is copied to; null while backup is off. */
   backup: { accountID: string; /** Until everything already on the server is on the phone. */ restoring: boolean } | null;
   arrivalAlerts: boolean;

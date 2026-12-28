@@ -57,6 +57,8 @@ function Screens() {
         <Stack.Screen name="look" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="settings" options={{ title: strings.settings.title }} />
         <Stack.Screen name="friends" options={{ title: strings.friends.title }} />
+        <Stack.Screen name="profile" options={{ title: strings.profile.title }} />
+        <Stack.Screen name="avatar" options={{ title: strings.avatar.title }} />
         <Stack.Screen name="nearby" options={{ title: strings.friends.nearby }} />
         <Stack.Screen name="correct" options={{ title: strings.correct.title }} />
         <Stack.Screen name="developer" options={{ title: strings.developer.title }} />

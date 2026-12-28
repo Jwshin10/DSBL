@@ -2,12 +2,13 @@ import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
+import { avatarOf } from '@/core/avatar';
 import type { Person } from '@/core/friends';
 import { useAppActive, useAskForLocation, useFriends } from '@/features/hooks';
 import { friends } from '@/services/app';
 import { location } from '@/services/native/location';
 import { strings } from '@/strings';
-import { Button, Card, Screen, space, T } from '@/ui';
+import { Avatar, Button, Card, Screen, space, T } from '@/ui';
 
 import { useTask } from './useTask';
 
@@ -67,6 +68,7 @@ export function NearbyScreen() {
       {shown.map((p) => (
         <Card key={p.id}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+            <Avatar avatar={avatarOf(p)} />
             <T variant="heading" style={{ flex: 1 }}>{p.username}</T>
             {asked.has(p.id) ? (
               <T dim>{s.asked}</T>

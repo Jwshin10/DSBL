@@ -1,6 +1,9 @@
-import Svg, { Path } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
+
+import type { Avatar } from '@/core/avatar';
 
 import { GLOW } from '../Glow';
+import { AVATAR_GRID, avatarPaths } from './avatarParts';
 import { discPath } from './shapes';
 
 /** One pixel of an orb, in points. Larger than elsewhere, so it still shows over a busy camera picture. */
@@ -36,6 +39,24 @@ export function PixelOrb() {
   return (
     <Svg width={ORB} height={ORB} viewBox={`0 0 ${BALL_CELLS} ${BALL_CELLS}`}>
       {ball.map(({ color, path }) => <Path key={color} d={path} fill={color} />)}
+    </Svg>
+  );
+}
+
+/** The ring around someone's avatar, from the outside in: size in cells and colour. */
+const RING = [[AVATAR_GRID + 4, '#A8662B'], [AVATAR_GRID + 2, '#F4C45C']] as const;
+const RING_CELLS = RING[0][0];
+export const AVATAR_ORB = RING_CELLS * CELL;
+const ring = RING.map(([size, color]) => ({ color, path: discPath(size, (RING_CELLS - size) / 2, (RING_CELLS - size) / 2) }));
+
+/** An orb with its owner in it. */
+export function AvatarOrb({ avatar }: { avatar: Avatar }) {
+  return (
+    <Svg width={AVATAR_ORB} height={AVATAR_ORB} viewBox={`0 0 ${RING_CELLS} ${RING_CELLS}`}>
+      {ring.map(({ color, path }) => <Path key={color} d={path} fill={color} />)}
+      <G x={2} y={2}>
+        {avatarPaths(avatar).map(({ color, path }) => <Path key={color} d={path} fill={color} />)}
+      </G>
     </Svg>
   );
 }
