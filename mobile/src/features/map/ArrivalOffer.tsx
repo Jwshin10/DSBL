@@ -38,7 +38,7 @@ export function ArrivalOffer() {
       <T dim>{strings.arrival.offerBody}</T>
       <Button
         kind="primary"
-        icon="bell.fill"
+        icon="bell"
         label={strings.arrival.offerYes}
         busy={busy}
         onPress={() => {

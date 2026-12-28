@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { partsToTime, plausibleDate, timeToParts, type DateParts } from '@/core/dates';
 import { clock } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, inputStyle, Screen, space, T, TopBar, useTheme } from '@/ui';
+import { Button, Input, Screen, space, T, TopBar, useTheme } from '@/ui';
 
 const FIELDS: { key: keyof DateParts; digits: number }[] = [
   { key: 'year', digits: 4 },
@@ -49,8 +49,7 @@ export function WhenStep({
   const field = ({ key, digits }: (typeof FIELDS)[number]) => (
     <View key={key} style={{ flexGrow: 1, minWidth: 84, gap: space.xs }}>
       <T variant="small" dim>{strings.when[key as 'year']}</T>
-      <TextInput
-        style={inputStyle(theme)}
+      <Input
         value={fields[key]}
         onChangeText={(text) =>
           setFields((f) => ({ ...f, [key]: text.replace(/\D/g, '').slice(0, digits) }))

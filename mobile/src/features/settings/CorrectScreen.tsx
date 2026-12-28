@@ -21,7 +21,7 @@ export function CorrectScreen() {
       {items.map((item) => (
         <Button
           key={item.ids[0]}
-          icon="mappin.and.ellipse"
+          icon="place"
           style={{ justifyContent: 'flex-start' }}
           label={[
             item.placeName ?? strings.common.unnamedPlace,

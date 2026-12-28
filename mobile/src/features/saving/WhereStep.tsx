@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, StyleSheet, View } from 'react-native';
 import type { Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -7,13 +7,13 @@ import { locationHint } from '@/core/moments';
 import { time } from '@/core/tuning';
 import type { Coordinate, LocationSource } from '@/core/types';
 import { useAreaName, useLocationState } from '@/features/hooks';
-import { LiveMap, MapIcons } from '@/features/map/MapIcons';
+import { LiveMap, MapIcons, MapTint } from '@/features/map/MapIcons';
 import { useLiveMap } from '@/features/map/useLiveMap';
 import { usePhoneMarker, YouAreHere } from '@/features/map/YouAreHere';
 import { geocoder, suggestions } from '@/services/app';
 import { location } from '@/services/native/location';
 import { strings } from '@/strings';
-import { Button, Icon, inputStyle, Screen, space, T, TopBar, useTheme } from '@/ui';
+import { Button, Icon, Input, Screen, space, T, TopBar, useTheme } from '@/ui';
 
 export type Spot = {
   at: Coordinate;
@@ -114,7 +114,7 @@ export function WhereStep({
             </T>
             <Button
               kind="primary"
-              icon="checkmark"
+              icon="check"
               label={strings.where.hintYes}
               onPress={() =>
                 onPick({ at: hint.coordinate, source: 'userPicked', accuracy: null, name: hintName })
@@ -122,15 +122,13 @@ export function WhereStep({
             />
           </View>
         )}
-        <Button icon="location.fill" label={strings.where.hereNow} onPress={() => void hereNow()} />
+        <Button icon="here" label={strings.where.hereNow} onPress={() => void hereNow()} />
         {noFix && <T dim variant="small">{strings.where.hereUnavailable}</T>}
-        <Button icon="mappin.and.ellipse" label={strings.where.dropPin} onPress={() => setPinning(true)} />
-        <TextInput
-          style={inputStyle(theme)}
+        <Button icon="place" label={strings.where.dropPin} onPress={() => setPinning(true)} />
+        <Input
           value={text}
           onChangeText={setText}
           placeholder={strings.where.search}
-          placeholderTextColor={theme.secondary}
           accessibilityLabel={strings.where.search}
           returnKeyType="search"
           onSubmitEditing={() => void runSearch()}
@@ -143,7 +141,7 @@ export function WhereStep({
           search.results.map((r, i) => (
             <Button
               key={i}
-              icon="mappin"
+              icon="pin"
               label={r.label}
               onPress={() =>
                 onPick({
@@ -160,6 +158,8 @@ export function WhereStep({
     </View>
   );
 }
+
+const PIN = 48;
 
 function PinMap({
   start, onPick, onClose,
@@ -185,6 +185,7 @@ function PinMap({
           ref={map}
           style={StyleSheet.absoluteFill}
           initialRegion={initial}
+          mapType="mutedStandard"
           showsUserLocation={phoneMarker}
           pitchEnabled={false}
           rotateEnabled={false}
@@ -196,13 +197,14 @@ function PinMap({
             if (details?.isGesture || region.latitudeDelta < 0.1) setReady(true);
           }}
         />
+        <MapTint />
         <MapIcons state={state}>
           <YouAreHere />
         </MapIcons>
         <View pointerEvents="none" style={styles.pin}>
-          <Icon name="mappin" size={40} color={theme.danger} />
-          {/* The tip of the pin, not its middle, marks the spot. */}
-          <View style={{ height: 40 }} />
+          <Icon name="pin" size={PIN} />
+          {/* The tip of the pin, not its middle, marks the spot. The drawing ends a pixel above its edge. */}
+          <View style={{ height: PIN * (14 / 16) }} />
         </View>
       </View>
       <View style={{ padding: space.m, paddingBottom: insets.bottom + space.m, gap: space.m }}>

@@ -17,7 +17,7 @@ import { useFriends } from '@/features/hooks';
 import { cardSpots } from '@/services/app';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Icon, radius, space, T } from '@/ui';
+import { darkTheme, Icon, PixelDisc, PixelFrame, space, T } from '@/ui';
 import { Glow } from '@/ui/Glow';
 
 import { CARD, CardFace, LockedOrb } from './CardFace';
@@ -150,7 +150,8 @@ export function CameraCards({
           accessibilityLiveRegion="polite"
           style={[styles.compass, { bottom: insets.bottom + 90 }]}
         >
-          <T center variant="small" color="#fff">{message}</T>
+          <PixelFrame fill={darkTheme.surface} line={darkTheme.line} />
+          <T center variant="small" color={darkTheme.text}>{message}</T>
         </View>
       )}
     </View>
@@ -236,7 +237,8 @@ function EdgeArrow({
       pointerEvents="none"
       style={[styles.arrow, side === 'left' ? { left: space.s } : { right: space.s }, style]}
     >
-      <Icon name={side === 'left' ? 'chevron.left' : 'chevron.right'} size={24} color="#fff" />
+      <PixelDisc size={44} fill={darkTheme.surface} line={darkTheme.line} />
+      <Icon name={side === 'left' ? 'left' : 'right'} size={24} color={darkTheme.text} />
     </Animated.View>
   );
 }
@@ -244,13 +246,12 @@ function EdgeArrow({
 const styles = StyleSheet.create({
   compass: {
     position: 'absolute', left: space.l, right: space.l, padding: space.m,
-    borderRadius: radius.m, backgroundColor: 'rgba(0,0,0,0.6)',
   },
   fill: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   card: { position: 'absolute', left: 0, top: 0, ...CARD },
   glow: { position: 'absolute', left: 0, top: 0 },
   arrow: {
-    position: 'absolute', top: '46%', width: 44, height: 44, borderRadius: 22,
-    backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center',
+    position: 'absolute', top: '46%', width: 44, height: 44,
+    alignItems: 'center', justifyContent: 'center',
   },
 });

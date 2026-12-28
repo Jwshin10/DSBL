@@ -13,7 +13,7 @@ import { isScanning, photos, scan, settings, suggestions } from '@/services/app'
 import { openPhoneSettings } from '@/services/native/system';
 import type { PhotoAccess } from '@/services/ports';
 import { strings } from '@/strings';
-import { Button, Card, Message, radius, space, T, useTheme } from '@/ui';
+import { Button, Card, Message, PixelFrame, space, T, useTheme } from '@/ui';
 
 import { MomentCard } from './MomentCard';
 import { ignoreAround, putOff, skipMoment, skippedOftenAt, useMoments } from './moments';
@@ -219,8 +219,9 @@ function Undo({
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[styles.undo, { bottom: insets.bottom + space.m, backgroundColor: theme.raised }]}
+      style={[styles.undo, { bottom: insets.bottom + space.m, }]}
     >
+      <PixelFrame corner="large" fill={theme.surface} line={theme.line} />
       <T style={{ flexGrow: 1 }}>{strings.suggestions.skipped}</T>
       {offerIgnore && (
         <Button kind="plain" label={strings.suggestions.ignoreHere} onPress={() => onIgnore(name)} />
@@ -233,8 +234,7 @@ function Undo({
 const styles = StyleSheet.create({
   scanning: { flexDirection: 'row', gap: space.s, alignItems: 'center', justifyContent: 'center' },
   undo: {
-    position: 'absolute', left: space.m, right: space.m, borderRadius: radius.m,
-    paddingLeft: space.m, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
-    shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
+    position: 'absolute', left: space.m, right: space.m,
+    paddingLeft: space.m, paddingVertical: space.xs, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
   },
 });

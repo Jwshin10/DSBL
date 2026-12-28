@@ -1,15 +1,21 @@
 import { createContext, use, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import MapView from 'react-native-maps';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { iconScale, onScreen, pointsPerMetre, project } from '@/core/mapFrame';
 import type { Coordinate } from '@/core/types';
+import { useTheme } from '@/ui';
 
 import type { LiveMapState } from './useLiveMap';
 
 /** A map that tells the UI thread where it is. */
 export const LiveMap = Animated.createAnimatedComponent(MapView);
+
+/** Gives the map the colour of old paper. Goes between the map and its icons, so those stay clear. */
+export function MapTint() {
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: useTheme().mapTint }]} />;
+}
 
 /** Icons further than this outside the map aren't drawn (points). */
 const OUTSIDE = 2000;
