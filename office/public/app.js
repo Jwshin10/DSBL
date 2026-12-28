@@ -2,6 +2,7 @@
 // sends back what the owner decides. Everything written by an agent is put in as text, never as HTML.
 
 import { portrait } from './people.js'
+import { badge } from './props.js'
 import { createScene, REWARDS } from './scene.js'
 
 const $ = (id) => document.getElementById(id)
@@ -126,6 +127,9 @@ function health() {
     ...bad.map((l) => el('div', {}, el('h3', {}, `${l.name}${l.needed ? '' : ' (optional)'}`), el('p', {}, l.note), l.detail && el('details', {}, el('summary', {}, 'Detail'), el('pre', {}, l.detail)))))
 }
 
+/** What kind of work it is, at a glance. */
+const chips = (item) => el('p', { class: 'chips' }, item.urgent && el('span', { class: 'chip urgent' }, 'urgent'), el('span', { class: `chip ${item.lane}` }, LANE[item.lane]), item.area && el('span', { class: 'chip' }, item.area))
+
 function ideas() {
   const { settings, pitches, jobs } = state
   const open = pitches.filter((p) => p.status === 'open').reverse().sort((a, b) => b.urgent - a.urgent || a.at - b.at)
@@ -136,14 +140,14 @@ function ideas() {
     health(),
     el('div', { class: 'between' }, el('h2', {}, 'Ideas for you'), planning ? el('span', { class: 'status scouting' }, 'Theo is planning') : open.length < settings.maxIdeas && order('Find ideas', 'plan', {})),
     ...open.map((p) => el('article', { class: 'card' },
-      el('h3', {}, p.title), el('p', { class: 'meta' }, [LANE[p.lane], p.area, p.urgent && 'urgent'].filter(Boolean).join(', ')), el('p', {}, p.why),
+      chips(p), el('h3', {}, p.title), el('p', {}, p.why),
       p.views?.length > 0 && el('ul', { class: 'views' }, p.views.map((v) => el('li', {}, portrait({ id: v.id, name: v.who }, 24), el('span', {}, el('b', { class: v.vote }, `${v.who}: ${v.vote}. `), v.says)))),
       el('details', {}, el('summary', {}, 'The plan'), el('p', {}, p.plan)),
       el('div', { class: 'row' }, order('Approve', 'approve', { id: p.id }, 'main'), order('No thanks', 'dismiss', { id: p.id }), el('button', { type: 'button', class: 'quiet', onclick: () => answerWithNote(p) }, 'Answer with a note')))),
     later > 0 && el('p', { class: 'meta' }, `${later} more ${later === 1 ? 'comes' : 'come'} after these.`),
     !open.length && el('p', { class: 'empty' }, settings.autopilot ? 'None waiting. Nothing is built until you approve it here.' : 'None waiting. Autopilot is off, so Theo only looks for ideas when you ask.'),
     el('h2', {}, 'Approved, starting soon'),
-    ...next.map((j) => el('article', { class: 'card' }, el('h3', {}, j.title), el('p', { class: 'meta' }, [LANE[j.lane], j.area, j.urgent && 'urgent'].filter(Boolean).join(', ')),
+    ...next.map((j) => el('article', { class: 'card' }, chips(j), el('h3', {}, j.title),
       el('details', {}, el('summary', {}, 'The plan'), el('p', {}, j.brief)), el('div', { class: 'row' }, order('Stop', 'stop', { id: j.id })))),
     !next.length && el('p', { class: 'empty' }, 'Nothing is waiting for a free desk.'),
   ]
@@ -174,8 +178,9 @@ function dock() {
   return [
     el('h2', {}, 'Work'),
     ...jobs.map((j) => el('article', { class: 'card' },
+      el('p', { class: 'chips' }, el('span', { class: `chip ${j.status}` }, JOB[j.status])),
       el('h3', {}, j.title),
-      el('p', { class: 'meta' }, [JOB[j.status], j.by, LANE[j.lane], j.area, spent(j.tokens) ? `${count(spent(j.tokens))} tokens` : ''].filter(Boolean).join(', ')),
+      el('p', { class: 'meta' }, [j.by, LANE[j.lane], j.area, spent(j.tokens) ? `${count(spent(j.tokens))} tokens` : ''].filter(Boolean).join(', ')),
       stopwatch(j) && el('p', { class: 'meta time' }, el('time', { 'data-job': j.id }, stopwatch(j))),
       j.problem && el('p', {}, j.problem),
       j.status === 'held' && el('p', {}, `It changes ${j.sensitive.slice(0, 4).join(', ')}, which only you may approve.`),
@@ -210,8 +215,21 @@ const nameOf = (id) => state.staff.find((s) => s.id === id)?.name ?? { owner: 'y
 let recentKey = ''
 function recent() {
   const lines = state.chat.filter((c) => c.from !== 'owner').slice(-6).reverse()
-  if (recentKey === (recentKey = lines[0]?.id ?? '')) return
+  if (recentKey === (recentKey = lines[0]?.id ?? 'none')) return
+  if (!lines.length) return $('recent').replaceChildren(el('p', {}, 'Quiet so far.'))
   $('recent').replaceChildren(...lines.map((c) => el('p', {}, portrait({ id: c.from, name: nameOf(c.from) }, 24), el('span', {}, el('b', {}, `${nameOf(c.from)}${c.to ? ` to ${nameOf(c.to)}` : ''}: `), c.text))))
+}
+
+/** Everyone at work, under the floor where there is room. */
+let nowKey = ''
+function now() {
+  const busy = state.staff.filter((s) => s.status !== 'idle').sort((a, b) => (b.status === 'working') - (a.status === 'working'))
+  if (nowKey === (nowKey = JSON.stringify(busy.map((s) => [s.id, s.status, s.task, s.step])) || 'none')) return
+  $('now').replaceChildren(...busy.map((s) => el('button', { type: 'button', class: 'worker', onclick: () => about(s.id) }, portrait(s, 40),
+    el('span', {}, el('span', { class: 'between' }, el('b', {}, s.name), el('span', { class: `status ${s.status}` }, STATUS[s.status])),
+      el('span', { class: 'what' }, s.step?.text ?? s.task ?? s.role),
+      s.step && el('span', { class: 'steps', title: `Step ${s.step.at} of ${s.step.of}` }, Array.from({ length: Math.min(s.step.of, 12) }, (_, i) => el('i', { class: i < s.step.at ? 'on' : '' })))))))
+  if (!busy.length) $('now').append(el('p', { class: 'empty' }, state.settings.autopilot ? 'Everyone is free. Approve an idea and they start on it.' : 'Everyone is on a break. Turn on autopilot to open the office.'))
 }
 
 function chat() {
@@ -258,7 +276,7 @@ function usage() {
   const most = Math.max(1, ...Object.values(day.byDept))
   return [
     el('h2', {}, 'Usage'),
-    el('div', {}, el('p', { class: 'big' }, `${count(b.left)} left`), el('p', {}, `${count(b.used)} of today's ${count(b.total)} tokens used${live ? `, ${count(live)} of it by work under way` : ''}.`), el('p', { class: 'meta' }, `Another ${count(day.cacheRead)} were re-reads from cache, which weigh far less and aren't in the budget.`)),
+    el('div', {}, el('p', { class: 'total' }, `${count(b.left)} left`), el('p', {}, `${count(b.used)} of today's ${count(b.total)} tokens used${live ? `, ${count(live)} of it by work under way` : ''}.`), el('p', { class: 'meta' }, `Another ${count(day.cacheRead)} were re-reads from cache, which weigh far less and aren't in the budget.`)),
     el('div', {}, el('h3', {}, 'Your Claude plan'),
       ...(plan?.windows ?? []).map((w) => el('p', {}, `${w.name}: ${Math.round(100 - w.percent)}% left${w.resetsAt ? `, resets ${when(w.resetsAt)}` : ''}`)),
       plan && !plan.available && el('p', {}, plan.note),
@@ -280,20 +298,24 @@ function usage() {
 }
 
 const PANELS = {
-  ideas: ['Ideas', ideas, () => state.pitches.filter((p) => p.status === 'open').length + (state.health?.lines.some((l) => l.needed && !l.ok) ? 1 : 0)],
-  dock: ['Work', dock, () => state.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length],
-  team: ['Team', team],
-  notes: ['Notes', notes],
-  chat: ['Talk', chat],
-  usage: ['Usage', usage],
+  ideas: ['Ideas', ideas, 'idea', () => state.pitches.filter((p) => p.status === 'open').length + (state.health?.lines.some((l) => l.needed && !l.ok) ? 1 : 0)],
+  dock: ['Work', dock, 'box', () => state.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length],
+  team: ['Team', team, 'team'],
+  notes: ['Notes', notes, 'read'],
+  chat: ['Talk', chat, 'chat'],
+  usage: ['Usage', usage, 'chart'],
 }
 
 let drawn = ''
+let tabsKey = ''
 function panel() {
-  $('tabs').replaceChildren(...Object.entries(PANELS).map(([id, [label, , number]]) => {
-    const n = number?.()
-    return el('button', { type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(id === tab), onclick: () => open(id) }, label, n ? el('b', {}, String(n)) : null)
-  }))
+  const tabs = Object.entries(PANELS).map(([id, [label, , picture, number]]) => [id, label, picture, number?.()])
+  if (tabsKey !== (tabsKey = tab + tabs)) {
+    const held = document.activeElement?.closest('#tabs button')?.id
+    $('tabs').replaceChildren(...tabs.map(([id, label, picture, n]) =>
+      el('button', { type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(id === tab), onclick: () => open(id) }, badge(picture), label, n ? el('b', {}, String(n)) : null)))
+    if (held) $(held).focus()
+  }
   // Leave the panel alone while nothing in it changed, so buttons and open folds don't jump.
   const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, state.chat], usage: [state.usage, state.settings.dailyBudget] }[tab]
   const key = tab + JSON.stringify(about)
@@ -478,6 +500,7 @@ function update(next) {
   notice()
   panel()
   recent()
+  now()
   scene.update(next)
   welcome()
 }
