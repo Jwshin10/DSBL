@@ -1,4 +1,4 @@
-import { findKey, foundBy, unseenFinds, type Find } from '../friends';
+import { findKey, unseenFinds, type Find } from '../friends';
 
 const find = (friend: string, placeID: string, foundAt: number): Find => ({
   friend: { id: `id-${friend}`, username: friend }, placeID, placeName: 'Pier', foundAt,
@@ -16,10 +16,5 @@ describe('finds', () => {
 
   test('tells again when something new is found at the same place', () => {
     expect(unseenFinds([find('sam', 'pier', 5000)], [findKey(later)])).toHaveLength(1);
-  });
-
-  test('names who has been to a place', () => {
-    expect(foundBy([later, earlier, elsewhere], 'pier')).toEqual(['ana', 'sam']);
-    expect(foundBy([later], 'park')).toEqual([]);
   });
 });

@@ -111,7 +111,6 @@ export const strings = {
     sharedBy: (name: string) => `Shared by ${name}`,
     lockedFriend: 'Locked until you’re there',
     willKnow: (name: string) => `${name} will know you got there.`,
-    foundBy: (names: string[]) => `Found by ${names.join(', ')}`,
     remove: 'Remove from my map',
     removeTitle: (name: string) => `Remove ${name} from your map?`,
     removeBody: (friend: string) => `You won’t be able to open what ${friend} left there.`,

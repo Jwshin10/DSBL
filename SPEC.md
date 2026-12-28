@@ -447,7 +447,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
 - A friend can remove a place from their map or report a memory.
-- The sender is told when a friend gets to what was shared with them. The next time Linger is open, a card on the map shows the friend's avatar and "sam found what you left at the pier.", one at a time, oldest first, each until it is closed and never again after. The sheet of the user's own place says "Found by" with their names. Neither shows any content. There are no push notifications for this.
+- The sender is told when a friend gets to what was shared with them. The next time Linger is open, a card on the map shows the friend's avatar and "sam found what you left at the pier.", one at a time, oldest first, each until it is closed and never again after. The card shows no content. There are no push notifications for this.
 - This covers current friends only, never anyone blocked, and only visits made after the server has `supabase/finds.sql`. Moving a memory to another place forgets that it was found, until a friend gets to it there. It never says where the friend is now.
 - Friends are told this first, in plain words: when sharing, when signing in, in the privacy text, and on a friend's locked place.
 - Arrival alerts cover only the user's own places.

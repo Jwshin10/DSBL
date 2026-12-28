@@ -73,12 +73,8 @@ test('uses the user’s own name for the place', async () => {
   expect(screen.getByText('sam found what you left at Our bench.')).toBeTruthy();
 });
 
-test('one’s own place says who found it, and a friend’s locked one that they will know', async () => {
+test('a friend’s locked place says that they will know', async () => {
   const place = { id: 'p1', name: 'the pier', memoryCount: 1, distance: null, open: false, near: false };
-  mockFinds = [PIER, { ...PIER, friend: ANA }];
-  const view = await render(<PlaceSheet place={{ ...place, friend: null } as PlaceView} onClose={() => undefined} />);
-  expect(screen.getByText('Found by ana, sam')).toBeTruthy();
-  await view.rerender(<PlaceSheet place={{ ...place, id: 'f', friend: SAM } as PlaceView} onClose={() => undefined} />);
+  await render(<PlaceSheet place={{ ...place, friend: SAM } as PlaceView} onClose={() => undefined} />);
   expect(screen.getByText('sam will know you got there.')).toBeTruthy();
-  expect(screen.queryByText(/Found by/)).toBeNull();
 });

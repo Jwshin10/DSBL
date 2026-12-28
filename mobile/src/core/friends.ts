@@ -58,9 +58,5 @@ export function unseenFinds(finds: readonly Find[], seen: readonly string[]): Fi
   return finds.filter((f) => !told.has(findKey(f))).sort((a, b) => a.foundAt - b.foundAt);
 }
 
-/** Who has found what is at one of the user's places. */
-export const foundBy = (finds: readonly Find[], placeID: string): string[] =>
-  finds.filter((f) => f.placeID === placeID).map((f) => f.friend.username).sort();
-
 /** One ID for a friend's place, which can't clash with the user's own places. */
 export const friendPlaceID = (ownerID: string, placeID: string) => `friend:${ownerID}:${placeID}`;
