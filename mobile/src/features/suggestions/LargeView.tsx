@@ -28,9 +28,9 @@ export function LargeView({
 }) {
   const insets = useSafeAreaInsets();
   const inLibrary = uri.startsWith('ph://');
-  // A photo is shown straight from the library. A video needs its file first.
-  const [source, setSource] = useState(kind === 'photo' || !inLibrary ? uri : null);
-  const [wantsFile, setWantsFile] = useState(source === null);
+  // Shown straight from the library: the video player opens a library address itself.
+  const [source, setSource] = useState<string | null>(uri);
+  const [wantsFile, setWantsFile] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   // The tile's small picture, shown until the real one is there.
@@ -46,10 +46,13 @@ export function LargeView({
     return () => void (open = false);
   }, [wantsFile, uri]);
 
-  /** A photo that won't show from the library is tried once more from its file. */
-  function onPhotoError() {
-    if (inLibrary && !wantsFile) setWantsFile(true);
-    else setFailed(true);
+  /** What won't show from the library is tried once more from its file. */
+  function onError() {
+    if (inLibrary && !wantsFile) {
+      // The failed player goes at once, so its error can't count against the file.
+      if (kind === 'video') setSource(null);
+      setWantsFile(true);
+    } else setFailed(true);
   }
 
   return (
@@ -68,13 +71,13 @@ export function LargeView({
             contentFit="contain"
             style={StyleSheet.absoluteFill}
             onLoad={() => setLoaded(true)}
-            onError={onPhotoError}
+            onError={onError}
             accessible
             accessibilityLabel={label}
           />
         )}
         {!failed && source && kind === 'video' && (
-          <Video uri={source} onReady={() => setLoaded(true)} onError={() => setFailed(true)} />
+          <Video key={source} uri={source} onReady={() => setLoaded(true)} onError={onError} />
         )}
         {!failed && !loaded && (
           <ActivityIndicator
