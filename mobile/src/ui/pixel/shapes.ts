@@ -25,6 +25,11 @@ export function discRows(size: number): number[] {
   });
 }
 
+/** A filled round shape `size` cells across, with its top left corner at `x`, `y`. */
+export function discPath(size: number, x: number, y: number): string {
+  return discRows(size).map((start, row) => bar(x + start, y + row, size - 2 * start)).join('');
+}
+
 /** A round button in pixels: its outline, the inside, and the darker edge at the bottom. */
 export function discPaths(size: number): { line: string; fill: string; shade: string } {
   const outer = discRows(size);

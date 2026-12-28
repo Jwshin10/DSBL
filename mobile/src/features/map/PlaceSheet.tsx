@@ -117,7 +117,7 @@ function Content({
       {(place.open || place.near) && (
         <Button
           kind="primary"
-          icon="sparkles"
+          icon="camera"
           label={strings.map.lookAround}
           onPress={() => onGo('/look')}
         />

@@ -295,7 +295,7 @@ function StatusCard() {
           </T>
           <T dim>{friend ? strings.map.openHintFriend(friend.username) : strings.map.openHint}</T>
         </View>
-        <Button kind="primary" icon="sparkles" label={strings.map.lookAround} onPress={() => router.push('/look')} />
+        <Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />
       </Card>
     );
   }
@@ -308,7 +308,7 @@ function StatusCard() {
           <T variant="heading">{strings.map.closeTitle}</T>
           <T dim>{strings.map.closeBody(formatToGo(close.distance!))}</T>
         </View>
-        <Button kind="primary" icon="sparkles" label={strings.map.lookAround} onPress={() => router.push('/look')} />
+        <Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />
       </Card>
     );
   }
