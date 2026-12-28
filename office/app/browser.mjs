@@ -135,7 +135,11 @@ export async function openWindow({ profile, files, onMessage, onClose }) {
     call: (name, ...args) => page('Runtime.evaluate', { expression: `window.${name}?.(${args.map((a) => JSON.stringify(a ?? null)).join(',')})` }).catch(() => {}),
     async show() {
       const { windowId, bounds } = await send('Browser.getWindowForTarget', { targetId: target })
-      if (bounds.windowState === 'minimized') await send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })
+      const { windowState } = bounds
+      const put = (state) => send('Browser.setWindowBounds', { windowId, bounds: { windowState: state } })
+      // Windows won't let a program in the back put itself in front, but opening a minimised window does.
+      if (process.platform === 'win32' && windowState !== 'minimized') await put('minimized')
+      if (process.platform === 'win32' || windowState === 'minimized') await put(windowState === 'minimized' ? 'normal' : windowState)
       await page('Page.bringToFront')
     },
     close: () => send('Browser.close').catch(() => {}),

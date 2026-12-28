@@ -21,4 +21,4 @@ Linger is a private iPhone app made with Expo and React Native. It ties your own
 
 Read only the section your work touches: 5 data model, 6 the lock, 7 suggestions, 8 seeing a memory, 9 capture, 10 arrivals, 11 screens, look, backup and friends, 12 privacy. Find it with a search for its heading instead of reading the whole file.
 
-The owner wants ideas that go beyond the spec. So these lines of its section 15 do not apply in the office: asking which person you work with, waiting for approval of a plan, and not adding features the file doesn't ask for. Everything else in it does. A new feature adds a few lines to the matching section of SPEC.md.
+The owner wants ideas that go beyond the spec. So these lines of its section 15 do not apply in the office: asking which person you work with, waiting for approval of a plan (the owner approves each idea before you get it), and not adding features the file doesn't ask for. Everything else in it does. A new feature adds a few lines to the matching section of SPEC.md.

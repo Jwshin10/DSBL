@@ -27,13 +27,13 @@ export const DEFAULT_SETTINGS = {
   mode: 'build',
   maxJobs: 3,
   maxWaiting: 5,
-  maxOpenPitches: 4,
+  maxIdeas: 3,
   dailyBudget: 3_000_000,
   stopAtPlanPercent: 60,
   models: { builder: 'sonnet', scout: 'sonnet', talk: 'haiku' },
 }
 
-const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxOpenPitches: [1, 20], dailyBudget: [50_000, 100_000_000], stopAtPlanPercent: [10, 100] }
+const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxIdeas: [1, 10], dailyBudget: [50_000, 100_000_000], stopAtPlanPercent: [10, 100] }
 
 export const emptyTokens = () => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0 })
 /** The tokens that count toward the budget. Re-read cache is far cheaper, so it is shown apart. */
@@ -89,6 +89,19 @@ export class Office {
       job.status = 'queued'
       job.notes.push('The office closed while this was under way. Look at what is already done, then carry on.')
     }
+    // Ideas the first version started without asking. They need the owner's yes now too.
+    for (const job of state.jobs.filter((j) => j.own && j.status === 'queued')) {
+      if (job.place) {
+        this.stopped(job, 'This started before you could approve it. Carry on if you want it.')
+      } else {
+        state.jobs.splice(state.jobs.indexOf(job), 1)
+        const [why, plan] = job.brief.replace(/^Why: /, '').split('\n\nPlan: ')
+        state.pitches.unshift({ id: job.id.replace('j', 'p'), at: job.at, by: 'Theo', title: job.title, why, plan: plan ?? '', brief: job.brief, mode: job.mode, area: job.area, dept: job.dept, specialist: job.specialist, lane: job.lane, urgent: job.urgent, status: 'open' })
+      }
+    }
+    for (const job of state.jobs) delete job.own
+    for (const pitch of state.pitches) Object.assign(pitch, { lane: pitch.lane ?? 'big', urgent: pitch.urgent ?? false })
+    this.fillTray(state)
     return state
   }
 
@@ -200,12 +213,12 @@ export class Office {
     return null
   }
 
-  /** Why the office may not pick its own work, even when the owner's asks may go on. */
-  ownWorkBlock() {
+  /** Why the office may not look for new ideas by itself. Work the owner approved goes on. */
+  ideasBlock() {
     const { jobs, settings } = this.state
     if (!settings.autopilot) return 'Autopilot is off.'
     const waiting = jobs.filter((j) => ['ready', 'held'].includes(j.status)).length
-    if (waiting >= settings.maxWaiting) return `${waiting} finished pieces are waiting for you, so the office rests until you have looked at some.`
+    if (waiting >= settings.maxWaiting) return `${waiting} finished pieces are waiting for you, so no new ideas come until you have looked at some.`
     return null
   }
 
@@ -422,21 +435,30 @@ export class Office {
     return this.state.pitches.filter((p) => p.status === 'open')
   }
 
+  /** Puts only a few ideas in front of the owner at a time, the oldest first. The rest come later. */
+  fillTray(state = this.state) {
+    const waiting = state.pitches.filter((p) => ['open', 'later'].includes(p.status)).reverse().sort((a, b) => b.urgent - a.urgent || a.at - b.at)
+    waiting.forEach((p, i) => (p.status = i < state.settings.maxIdeas ? 'open' : 'later'))
+  }
+
   /** What became of earlier ideas, so the next ones fit the owner better. */
   past() {
     const { pitches, jobs } = this.state
     const why = (note) => (note ? `. The owner said: ${note}` : '')
     return [
       ...jobs.slice(0, 40).map((j) => `[${{ merged: 'kept', binned: 'turned down', ready: 'finished, waiting for the owner' }[j.status] ?? j.status}] ${j.title}${why(j.verdict)}`),
-      ...pitches.filter((p) => p.status !== 'approved').slice(0, 20).map((p) => `[${p.status === 'dismissed' ? 'turned down' : 'big idea, waiting for the owner'}] ${p.title}${why(p.note)}`),
+      ...pitches.filter((p) => p.status !== 'approved').slice(0, 20).map((p) => `[${p.status === 'dismissed' ? 'turned down' : 'waiting for the owner'}] ${p.title}${why(p.note)}`),
     ]
   }
 
   planBlock() {
-    return this.planning ? 'Theo is already working on new ideas.' : this.block()
+    if (this.planning) return 'Theo is already working on new ideas.'
+    const open = this.openPitches().length
+    if (open >= this.state.settings.maxIdeas) return `${open} ideas are waiting for your answer. Theo looks for more after that.`
+    return this.block()
   }
 
-  /** Theo looks for the next pieces of work. Small and medium ones go straight in the queue; big ones go to the owner. */
+  /** Theo looks for new ideas. Every one of them, big or small, waits for the owner's yes. */
   async plan() {
     const block = this.planBlock()
     if (block) throw new Error(block)
@@ -451,7 +473,7 @@ export class Office {
       this.set(theo, { status: 'scouting', task: `Planning for ${prompts.MODES[mode].name}` })
       const cwd = await this.workspace.readingRoom()
       this.map = await this.workspace.describe(cwd)
-      const count = 4
+      const count = state.settings.maxIdeas - this.openPitches().length
       const result = await this.runAs(theo, {
         title: `Planning for ${prompts.MODES[mode].name}: ${lens.split('.')[0]}`,
         status: 'scouting',
@@ -460,7 +482,6 @@ export class Office {
         effort: 'medium',
         prompt: prompts.planPrompt({
           who: theo, mode, lens, count, past: this.past(), active: this.colleagues(), lessons: this.lessons(),
-          bigAllowed: this.openPitches().length < state.settings.maxOpenPitches,
         }),
         cwd,
         maxTurns: 50,
@@ -470,7 +491,7 @@ export class Office {
             about: 'Put one idea forward.',
             fields: {
               title: { type: 'text', max: 90, about: 'What to do, starting with a verb' },
-              why: { type: 'text', max: 400, about: 'What changes for the person using the app' },
+              why: { type: 'text', max: 240, about: 'What changes for the person using the app, in one or two short sentences. The owner decides from this' },
               plan: { type: 'text', max: 1800, about: 'How it works and how to build it, with the files to start from' },
               ...(mode === 'polish' && { improves: { type: 'text', max: 60, about: 'The existing feature this makes better or safer' } }),
               area: { type: 'choice', values: this.config.areas },
@@ -488,6 +509,7 @@ export class Office {
           },
         },
       })
+      if (found) this.say('theo', `I have ${found === 1 ? 'an idea' : `${found} ideas`} for you, under Ideas.`, 'owner')
       if (!result.ok && !result.stopped) this.say('theo', `I had to stop planning: ${result.error}`)
     } finally {
       this.planning = false
@@ -504,16 +526,11 @@ export class Office {
     if (mode === 'build' && size === 'fix' && !isUrgent) return { text: 'The office is on Build, so fixes wait. Pitch something new instead.' }
     if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is on Polish. Name the existing feature this improves.' }
     const brief = `Why: ${clip(why, 400)}${improves ? `\n\nImproves: ${clip(improves, 60)}` : ''}\n\nPlan: ${clip(plan, 1800)}`
-    if (size === 'big') {
-      if (this.openPitches().length >= this.state.settings.maxOpenPitches) return { text: 'Enough big ideas are waiting for the owner. Pitch a smaller one.' }
-      this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, status: 'open' })
-      this.trim('pitches', (p) => p.status !== 'open')
-      this.say(person.id, `I have a big idea for you: ${clip(title, 90)}`, 'owner')
-      return { taken: true, text: 'The owner will look at it.' }
-    }
-    this.addJob({ title, brief, dept, lane: size, area, mode, urgent: isUrgent, own: true, specialist })
-    this.say(person.id, `Next up: ${clip(title, 90)}`)
-    return { taken: true, text: 'It is in the queue.' }
+    this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, lane: size, urgent: isUrgent, status: 'open' })
+    this.trim('pitches', (p) => !['open', 'later'].includes(p.status))
+    this.fillTray()
+    this.changed()
+    return { taken: true, text: 'The owner will look at it.' }
   }
 
   trim(list, done) {
@@ -525,7 +542,10 @@ export class Office {
     const pitch = this.openPitches().find((p) => p.id === id)
     if (!pitch) throw new Error('That idea is no longer open.')
     pitch.status = 'approved'
-    this.addJob({ title: pitch.title, brief: pitch.brief, dept: pitch.dept ?? 'coding', lane: 'big', area: pitch.area, mode: pitch.mode, specialist: pitch.specialist, approved: true, notes: note?.trim() ? [`From the owner: ${clip(note, 1000)}`] : [] })
+    this.fillTray()
+    const { title, brief, area, mode, specialist, urgent, dept, lane } = pitch
+    // A yes to a big idea covers the protected files it needs. A small one that turns out to need them asks again.
+    this.addJob({ title, brief, dept, lane, area, mode, specialist, urgent, approved: lane === 'big', notes: note?.trim() ? [`From the owner: ${clip(note, 1000)}`] : [] })
   }
 
   dismiss({ id, note }) {
@@ -533,7 +553,8 @@ export class Office {
     if (!pitch) throw new Error('That idea is no longer open.')
     pitch.status = 'dismissed'
     pitch.note = clip(note, 400)
-    this.changed()
+    this.fillTray()
+    this.pump()
   }
 
   // ---- Jobs -------------------------------------------------------------------
@@ -548,9 +569,8 @@ export class Office {
     return this.state.staff.filter((s) => builds(s.dept) && !s.temp)
   }
 
-  /** `own` marks work the office gave itself. It follows the switch; the owner's asks don't. */
-  addJob({ title, brief, dept, lane = 'feature', area = 'other', mode = null, urgent = false, own = false, approved = false, forId = null, specialist = null, notes = [] }) {
-    const job = { id: this.id('j'), at: this.now(), title: clip(title, 120), brief: clip(brief, 8000), dept, lane, area, mode, urgent, own, approved, forId, specialist: clip(specialist, 200) || null, notes, status: 'queued', tokens: emptyTokens(), times: {} }
+  addJob({ title, brief, dept, lane = 'feature', area = 'other', mode = null, urgent = false, approved = false, forId = null, specialist = null, notes = [] }) {
+    const job = { id: this.id('j'), at: this.now(), title: clip(title, 120), brief: clip(brief, 8000), dept, lane, area, mode, urgent, approved, forId, specialist: clip(specialist, 200) || null, notes, status: 'queued', tokens: emptyTokens(), times: {} }
     this.phase(job, 'waiting')
     this.state.jobs.unshift(job)
     this.trim('jobs', (j) => DONE.includes(j.status))
@@ -561,24 +581,18 @@ export class Office {
 
   /** Queued work in the order it should start. */
   queue() {
-    const { jobs, settings } = this.state
-    const rank = (j) => (j.urgent ? 0 : j.own ? 2 : 1)
-    return jobs
-      .filter((j) => j.status === 'queued' && (!j.own || j.urgent || j.place || j.mode === settings.mode))
-      .sort((a, b) => rank(a) - rank(b) || a.at - b.at)
+    return this.state.jobs.filter((j) => j.status === 'queued').sort((a, b) => b.urgent - a.urgent || a.at - b.at)
   }
 
   /** Starts queued work while there is room for it. */
   pump() {
     const { jobs, settings } = this.state
     const block = this.block()
-    const ownBlock = this.ownWorkBlock()
-    this.state.hold = block ?? (settings.autopilot ? ownBlock : null)
+    this.state.hold = block ?? (settings.autopilot ? this.ideasBlock() : null)
     if (!block) {
       for (const job of this.queue()) {
         const active = jobs.filter((j) => ACTIVE.includes(j.status))
         if (active.length >= settings.maxJobs) break
-        if (job.own && ownBlock) continue
         // Two jobs in the same part of the app would trip over each other.
         if (builds(job.dept) && job.area !== 'other' && active.some((j) => builds(j.dept) && j.area === job.area)) continue
         const person = this.pick(job)
@@ -589,10 +603,10 @@ export class Office {
     this.planSoon()
   }
 
-  /** Keeps something ready to start, so no desk stands empty while Theo thinks. */
+  /** Looks for more once the owner has answered most ideas, and approved work isn't piling up. */
   planSoon() {
-    if (this.block() || this.ownWorkBlock() || this.planning || this.now() < this.state.planAfter) return
-    if (this.queue().filter((j) => j.own).length > 1) return
+    if (this.block() || this.ideasBlock() || this.planning || this.now() < this.state.planAfter) return
+    if (this.openPitches().length * 2 >= this.state.settings.maxIdeas || this.queue().length > 1) return
     this.plan().catch((error) => this.say('theo', `I could not plan: ${clip(error?.message ?? error, 300)}`))
   }
 
@@ -814,7 +828,6 @@ export class Office {
 
   requeue(job, note) {
     if (note) job.notes.push(note)
-    job.own = false // the owner asked for this now, so it goes first
     job.status = 'queued'
     job.problem = null
     this.phase(job, 'waiting')
@@ -971,7 +984,7 @@ export class Office {
       `People who can take work: ${state.staff.filter((s) => DEPARTMENTS[s.dept] && !s.temp).map((s) => `${s.name}, ${s.role.toLowerCase()} in ${s.dept}${s.hired ? ` (hired: ${clip(s.trait, 100)})` : ''}`).join('; ')}.`,
       ...state.staff.filter((s) => s.status !== 'idle').map((s) => `${s.name} (${s.dept}) is ${s.status}: ${s.task}`),
       ...state.jobs.filter((j) => !DONE.includes(j.status)).map((j) => `Work ${j.id} [${j.status}] ${j.title}`),
-      ...this.openPitches().map((p) => `Big idea waiting for the owner: ${p.title}`),
+      ...this.openPitches().map((p) => `Idea waiting for the owner's yes, under Ideas: ${p.title}`),
       state.hold ? `On hold: ${state.hold}` : '',
     ].filter(Boolean).join('\n')
     const result = await this.runAs(mina, {
@@ -1049,6 +1062,7 @@ export class Office {
       const model = patch.models?.[role]
       if (model !== undefined && ['haiku', 'sonnet', 'opus'].includes(model)) settings.models[role] = model
     }
+    this.fillTray()
     this.pump()
     if (patch.autopilot && this.state.health && !this.block()) this.warmDesks()
   }

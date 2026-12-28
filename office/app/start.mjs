@@ -13,7 +13,11 @@ mkdirSync(home, { recursive: true })
 if (await ask(home, 'show')) process.exit(0) // already open, and now in front
 const log = openSync(path.join(home, 'office.log'), 'w')
 
-const child = spawn(process.execPath, [path.join(here, 'main.mjs')], { cwd: home, detached: true, windowsHide: true, stdio: ['ignore', log, log, 'ipc'] })
+// Started from inside Claude Code, the office would take over that session's private settings instead of your sign-in.
+const env = { ...process.env }
+if (env.CLAUDECODE && env.OFFICE_USE_API_KEY !== '1') for (const key of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC_)/.test(key)) delete env[key]
+
+const child = spawn(process.execPath, [path.join(here, 'main.mjs')], { cwd: home, env, detached: true, windowsHide: true, stdio: ['ignore', log, log, 'ipc'] })
 const problem = await new Promise((resolve) => {
   child.on('message', (m) => resolve(m.problem ?? null))
   child.on('error', (error) => resolve(error.message))

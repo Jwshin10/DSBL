@@ -437,7 +437,7 @@ export function createScene(canvas, { onPick }) {
     }
     for (const [, actor] of list) speech(actor, now)
     const ideas = state.pitches.filter((p) => p.status === 'open').length
-    if (ideas) tag(`${ideas} big ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(127), '#c23a43', '#fffaf0')
+    if (ideas) tag(`${ideas} ${ideas === 1 ? 'idea' : 'ideas'} for you`, px(347), px(127), '#c23a43', '#fffaf0')
     for (let i = sparks.length - 1; i >= 0; i--) {
       const s = sparks[i]
       s.life -= dt

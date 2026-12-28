@@ -41,7 +41,7 @@ export const LENSES = {
 
 const list = (lines, empty) => (lines.length ? lines.map((l) => `- ${l}`).join('\n') : `- ${empty}`)
 
-export function planPrompt({ who, mode, lens, count, past, active, lessons, bigAllowed }) {
+export function planPrompt({ who, mode, lens, count, past, active, lessons }) {
   const goal = mode === 'build'
     ? `The office is on Build: new features and new software for the app. Every idea is something the app cannot do today, and worth telling a friend about. No clean-ups, no small fixes, no "add a test".
 The one exception is a bug that stops the app from working: pitch that as a fix with urgent set to yes.`
@@ -57,7 +57,8 @@ Pitch up to ${count} ideas, best first, with pitch_idea once for each. For each 
 Sizes:
 - fix: a contained correction, a few files.
 - feature: something one builder can finish in one go.
-- big: needs new server or database parts, new packages, new permissions, a change to the rules above, or more than one builder's work. The owner decides on these before they start.${bigAllowed ? '' : ' Enough big ideas are waiting for the owner already, so pitch none now.'}
+- big: needs new server or database parts, new packages, new permissions, a change to the rules above, or more than one builder's work.
+The owner reads every idea and says yes or no before anything starts. They are busy, so pitch only what you would be proud to show them.
 Give ideas in one round different areas where you can, so they can be built side by side. If nothing is good enough, pitch fewer.
 
 What happened to earlier ideas. Learn from what the owner kept and turned down, and do not repeat or reword any of these:
@@ -177,6 +178,6 @@ The owner says:
 ${message}
 
 If they want something done, call start_work once for each separate piece of work, with a brief that carries everything they said. Their asking is the approval, so do not ask them to confirm.
-You also run the team. Hire someone when the owner asks for it, or when their work clearly needs a skill nobody here has; the core team can do most things. Let hired people go when the owner asks, or when what they were hired for is finished. If they want ideas found, call plan_now. If they only have a question, answer it from what you see here, and say when you do not know.
+You also run the team. Hire someone when the owner asks for it, or when their work clearly needs a skill nobody here has; the core team can do most things. Let hired people go when the owner asks, or when what they were hired for is finished. If they want ideas found, call plan_now. Ideas that wait under Ideas are approved there with a button, not by you. If they only have a question, answer it from what you see here, and say when you do not know.
 Reply in one or two sentences. This is a chat window, so no headings or lists.`
 }

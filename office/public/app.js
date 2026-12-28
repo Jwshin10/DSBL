@@ -128,26 +128,23 @@ function health() {
 
 function ideas() {
   const { settings, pitches, jobs } = state
-  const big = pitches.filter((p) => p.status === 'open')
+  const open = pitches.filter((p) => p.status === 'open').reverse().sort((a, b) => b.urgent - a.urgent || a.at - b.at)
+  const later = pitches.filter((p) => p.status === 'later').length
   const next = jobs.filter((j) => j.status === 'queued').reverse()
   const planning = state.staff.find((s) => s.id === 'theo').status === 'scouting'
-  const later = next.filter((j) => j.own && !j.urgent && j.mode !== settings.mode && !j.place)
-  const now = next.filter((j) => !later.includes(j))
-  const line = (j) => el('article', { class: 'card' }, el('h3', {}, j.title), el('p', { class: 'meta' }, [LANE[j.lane], j.area, j.urgent && 'urgent', !j.own && 'you asked for this'].filter(Boolean).join(', ')),
-    el('details', {}, el('summary', {}, 'The plan'), el('p', {}, j.brief)), el('div', { class: 'row' }, order('Stop', 'stop', { id: j.id })))
   return [
     health(),
-    el('div', { class: 'between' }, el('h2', {}, 'Big ideas for you'), planning ? el('span', { class: 'status scouting' }, 'Theo is planning') : order('Plan now', 'plan', {})),
-    ...big.map((p) => el('article', { class: 'card' },
-      el('h3', {}, p.title), el('p', { class: 'meta' }, `${p.area}, from ${p.by}, on ${MODES[p.mode][0]}`), el('p', {}, p.why),
+    el('div', { class: 'between' }, el('h2', {}, 'Ideas for you'), planning ? el('span', { class: 'status scouting' }, 'Theo is planning') : open.length < settings.maxIdeas && order('Find ideas', 'plan', {})),
+    ...open.map((p) => el('article', { class: 'card' },
+      el('h3', {}, p.title), el('p', { class: 'meta' }, [LANE[p.lane], p.area, p.urgent && 'urgent'].filter(Boolean).join(', ')), el('p', {}, p.why),
       el('details', {}, el('summary', {}, 'The plan'), el('p', {}, p.plan)),
-      el('div', { class: 'row' }, order('Approve', 'approve', { id: p.id }, 'main'), el('button', { type: 'button', onclick: () => turnDown('dismiss', p) }, 'Not this one'), el('button', { type: 'button', class: 'quiet', onclick: () => approveWithNote(p) }, 'Approve with a note')))),
-    !big.length && el('p', { class: 'empty' }, 'None waiting. Smaller ideas start by themselves; big ones come here first.'),
-    el('h2', {}, 'Next up'),
-    ...now.map(line),
-    !now.length && el('p', { class: 'empty' }, settings.autopilot ? 'Theo plans more when a desk is about to be free.' : 'Autopilot is off, so the office only does what you ask.'),
-    later.length > 0 && el('h2', {}, `Kept for ${MODES[settings.mode === 'build' ? 'polish' : 'build'][0]}`),
-    ...later.map(line),
+      el('div', { class: 'row' }, order('Approve', 'approve', { id: p.id }, 'main'), order('No thanks', 'dismiss', { id: p.id }), el('button', { type: 'button', class: 'quiet', onclick: () => answerWithNote(p) }, 'Answer with a note')))),
+    later > 0 && el('p', { class: 'meta' }, `${later} more ${later === 1 ? 'comes' : 'come'} after these.`),
+    !open.length && el('p', { class: 'empty' }, settings.autopilot ? 'None waiting. Nothing is built until you approve it here.' : 'None waiting. Autopilot is off, so Theo only looks for ideas when you ask.'),
+    el('h2', {}, 'Approved, starting soon'),
+    ...next.map((j) => el('article', { class: 'card' }, el('h3', {}, j.title), el('p', { class: 'meta' }, [LANE[j.lane], j.area, j.urgent && 'urgent'].filter(Boolean).join(', ')),
+      el('details', {}, el('summary', {}, 'The plan'), el('p', {}, j.brief)), el('div', { class: 'row' }, order('Stop', 'stop', { id: j.id })))),
+    !next.length && el('p', { class: 'empty' }, 'Nothing is waiting for a free desk.'),
   ]
 }
 
@@ -186,7 +183,7 @@ function dock() {
         ['ready', 'held'].includes(j.status) && el('button', { type: 'button', class: 'main', onclick: () => inspect(j.id) }, j.change ? 'Look at it' : 'Read it'),
         ['merged', 'filed'].includes(j.status) && el('button', { type: 'button', class: 'quiet', onclick: () => inspect(j.id) }, 'Look again'),
         ['working', 'checking'].includes(j.status) && order('Stop', 'stop', { id: j.id }),
-        ['stopped', 'failed'].includes(j.status) && [order('Carry on', 'resume', { id: j.id }, 'main'), el('button', { type: 'button', onclick: () => turnDown('bin', j) }, 'Throw away')]))),
+        ['stopped', 'failed'].includes(j.status) && [order('Carry on', 'resume', { id: j.id }, 'main'), el('button', { type: 'button', onclick: () => throwAway(j) }, 'Throw away')]))),
     !jobs.length && el('p', { class: 'empty' }, 'Nothing yet. Work shows up here as soon as someone starts.'),
   ]
 }
@@ -295,7 +292,7 @@ function panel() {
     return el('button', { type: 'button', role: 'tab', id: `tab-${id}`, 'aria-selected': String(id === tab), onclick: () => open(id) }, label, n ? el('b', {}, String(n)) : null)
   }))
   // Leave the panel alone while nothing in it changed, so buttons and open folds don't jump.
-  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status, j.own]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, state.chat], usage: [state.usage, state.settings.dailyBudget] }[tab]
+  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, state.chat], usage: [state.usage, state.settings.dailyBudget] }[tab]
   const key = tab + JSON.stringify(about)
   if (key === drawn) return
   const box = $('panel')
@@ -330,17 +327,18 @@ function show(...children) {
 }
 const closer = (label = 'Close') => el('button', { type: 'button', onclick: () => dialog.close() }, label)
 
-function approveWithNote(p) {
+function answerWithNote(p) {
   const note = el('textarea', { rows: 4, id: 'note' })
-  show(el('h2', {}, p.title), el('label', { htmlFor: 'note' }, 'What should they know before they start?'), note,
-    el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => (await send('approve', { id: p.id, note: note.value })) && dialog.close() }, 'Approve and start'), closer('Cancel')))
+  const answer = (label, type, cls) => el('button', { type: 'button', class: cls, onclick: async () => (await send(type, { id: p.id, note: note.value })) && dialog.close() }, label)
+  show(el('h2', {}, p.title), el('label', { htmlFor: 'note' }, 'What should they know before they start, or why not?'), note,
+    el('div', { class: 'row' }, answer('Approve and start', 'approve', 'main'), answer('No thanks', 'dismiss', ''), closer('Cancel')))
 }
 
 /** Saying why is optional, but Theo reads it before pitching again. */
-function turnDown(type, item) {
+function throwAway(item) {
   const note = el('textarea', { rows: 3, id: 'note' })
   show(el('h2', {}, item.title), el('label', { htmlFor: 'note' }, 'Why not? You can leave this empty. It helps the next ideas fit you better.'), note,
-    el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => (await send(type, { id: item.id, note: note.value })) && dialog.close() }, type === 'bin' ? 'Throw away' : 'Turn down'), closer('Cancel')))
+    el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => (await send('bin', { id: item.id, note: note.value })) && dialog.close() }, 'Throw away'), closer('Cancel')))
 }
 
 function about(id) {
@@ -404,7 +402,7 @@ function inspect(id) {
       j.status === 'held' && el('p', {}, `This changes ${j.sensitive.join(', ')}. Your yes sends it to GitHub as a pull request. It is not merged.`),
       el('div', { class: 'row' },
         j.status === 'held' ? button('Yes, send it to GitHub', 'main', () => done('allow')) : button(j.change ? 'I merged it' : 'Done reading', 'main', () => done('finished')),
-        el('button', { type: 'button', onclick: () => turnDown('bin', j) }, 'Not for me'), closer('Later')),
+        el('button', { type: 'button', onclick: () => throwAway(j) }, 'Not for me'), closer('Later')),
       el('label', { htmlFor: 'note' }, 'Or say what should change'), note,
       el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => note.value.trim() ? done('sendBack', { note: note.value }) : note.focus() }, 'Send back')),
     ],
@@ -427,8 +425,8 @@ function settings() {
     number('dailyBudget', 'Tokens a day', 'New work waits once this is used up.', 50_000),
     number('stopAtPlanPercent', 'Stop at plan limit, %', 'Leaves the rest of your Claude plan for you.'),
     number('maxJobs', 'Jobs at once, up to 6', 'More is faster and uses your plan faster.'),
-    number('maxWaiting', 'Rest when this many wait', 'Finished pieces waiting for you before the office rests.'),
-    number('maxOpenPitches', 'Most big ideas waiting', 'Theo pitches no more big ones past this.'),
+    number('maxWaiting', 'Rest when this many wait', 'No new ideas come while this many finished pieces wait for you.'),
+    number('maxIdeas', 'Ideas at a time, up to 10', 'Theo finds more once you have answered most of them.'),
     model('builder', 'Who does the work', 'Used by the departments and the reviewers.'),
     model('scout', 'Who finds ideas', 'Used by Theo.'),
     model('talk', 'Who talks', 'Used by Mina at the front desk.')),
@@ -441,8 +439,8 @@ function welcome() {
   if (welcomed || state.settings.autopilot || state.chat.length || state.jobs.length || dialog.open) return
   welcomed = true
   show(el('h2', {}, `Welcome to ${state.name}`),
-    el('p', {}, `The people here build ${state.project} on their own: they plan, build, check each other's work and put it on GitHub. Big ideas wait for your yes, and nothing is ever merged from here.`),
-    el('p', {}, 'The switch at the top sets what everyone works on. Build is for new features. Polish makes what already exists better.'),
+    el('p', {}, `The people here build ${state.project} on their own: they find ideas, and once you approve one they build it, check each other's work and put it on GitHub. Nothing is built without your yes, and nothing is ever merged from here.`),
+    el('p', {}, 'The switch at the top sets what kind of ideas you get. Build is for new features. Polish makes what already exists better.'),
     el('p', {}, `They are real Claude agents, so their work counts toward your Claude plan. New work stops for the day at ${count(state.settings.dailyBudget)} tokens, or when a plan limit reaches ${state.settings.stopAtPlanPercent}%. You can change both in Settings.`),
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => {
       dialog.close()

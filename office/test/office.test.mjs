@@ -43,33 +43,66 @@ function setup({ saved, ideas = [], verdicts = [], checks = [], files = ['mobile
 }
 const ask = (office, over = {}) => office.addJob({ title: 'A', brief: 'b', dept: 'coding', lane: 'feature', area: 'map', ...over })
 
-test('on autopilot the office plans, builds, checks and ships by itself, and only big ideas wait', async () => {
-  const { office, shipped, calls } = setup({ ideas: [idea(), idea({ title: 'Shared walks', size: 'big', area: 'friends' })] })
+test('every idea, big or small, waits for the owner, and nothing is built before their yes', async () => {
+  const { office, shipped, calls } = setup({ ideas: [idea(), idea({ title: 'Broken map', size: 'fix', urgent: 'yes' }), idea({ title: 'Shared walks', size: 'big', area: 'friends' })] })
   await office.open()
   assert.equal(calls.length, 0, 'nothing is spent before autopilot is on')
   office.setting({ autopilot: true })
-  await until(() => office.state.jobs[0]?.status === 'ready', 'ready')
-  assert.deepEqual(office.state.pitches.map((p) => [p.title, p.status]), [['Shared walks', 'open']])
-  assert.equal(shipped.length, 1)
-  office.approve({ id: office.state.pitches[0].id, note: 'Keep it small' })
-  await until(() => office.state.jobs[0].status === 'ready' && shipped.length === 2, 'big one ready')
+  await until(() => office.state.pitches.length === 3 && !office.planning, 'three ideas')
+  assert.ok(office.state.pitches.every((p) => p.status === 'open'))
+  assert.equal(office.state.jobs.length, 0)
+  assert.ok(!calls.some((c) => c.kind === 'build'))
+  await assert.rejects(office.act({ type: 'plan' }), /waiting for your answer/)
+  const small = office.state.pitches.find((p) => p.title === 'Voice memories')
+  office.approve({ id: small.id })
+  await until(() => shipped.length === 1, 'small one built after the yes')
+  office.approve({ id: office.state.pitches.find((p) => p.title === 'Shared walks').id, note: 'Keep it small' })
+  await until(() => shipped.length === 2, 'big one built')
   const big = calls.filter((c) => c.kind === 'build').at(-1)
   assert.equal(big.effort, 'high')
   assert.match(big.prompt, /Keep it small/)
 })
 
-test('the switch decides which ideas are taken, and keeps the others for later', async () => {
+test('a yes to a small idea does not cover protected files', async () => {
+  const { office, shipped } = setup({ files: ['supabase/schema.sql'] })
+  office.takeIdea(office.person('theo'), 'build', idea())
+  office.approve({ id: office.state.pitches[0].id })
+  await until(() => office.state.jobs[0].status === 'held', 'held')
+  assert.deepEqual(shipped, [])
+})
+
+test('only a few ideas are shown at a time, and the next one comes up after an answer', () => {
+  const { office } = setup()
+  const theo = office.person('theo')
+  office.setting({ maxIdeas: 2 })
+  for (const title of ['A', 'B', 'C']) office.takeIdea(theo, 'build', idea({ title }))
+  const shown = () => office.openPitches().map((p) => p.title).sort()
+  assert.equal(shown().length, 2)
+  office.dismiss({ id: office.openPitches()[0].id })
+  assert.equal(shown().length, 2)
+  assert.ok(shown().includes('C'))
+})
+
+test('ideas the earlier version started by itself come back for a yes', () => {
+  const old = (over) => ({ at: 1, dept: 'coding', lane: 'feature', area: 'map', own: true, mode: 'build', urgent: false, status: 'queued', times: {}, notes: [], tokens: emptyTokens(), brief: 'Why: fun\n\nPlan: do it', ...over })
+  const { office } = setup({ saved: { nextId: 9, jobs: [
+    old({ id: 'j1', title: 'Not begun' }), old({ id: 'j2', title: 'Half done', status: 'working', phase: 'building', phaseAt: 1, place: { cwd: '/x' } }), old({ id: 'j3', title: 'Asked for', own: false }),
+  ] } })
+  assert.deepEqual(office.openPitches().map((p) => [p.title, p.why, p.plan]), [['Not begun', 'fun', 'do it']])
+  assert.deepEqual(office.state.jobs.map((j) => [j.title, j.status]), [['Half done', 'stopped'], ['Asked for', 'queued']])
+})
+
+test('the switch decides which ideas are taken, and approved work goes on in either mode', () => {
   const { office } = setup()
   const theo = office.person('theo')
   assert.match(office.takeIdea(theo, 'build', idea({ size: 'fix' })).text, /on Build/)
   assert.match(office.takeIdea(theo, 'polish', idea()).text, /Name the existing feature/)
   assert.ok(office.takeIdea(theo, 'build', idea({ size: 'fix', urgent: 'yes' })).taken)
-  assert.ok(office.takeIdea(theo, 'build', idea()).taken)
+  office.state.health = { checking: true, lines: [] }
+  ask(office)
+  office.approve({ id: office.openPitches()[0].id })
   office.setting({ mode: 'polish' })
-  assert.deepEqual(office.queue().map((j) => j.urgent), [true], 'a bug that breaks the app starts in either mode')
-  office.setting({ mode: 'build' })
-  assert.equal(office.queue().length, 2)
-  assert.ok(office.queue()[0].urgent)
+  assert.deepEqual(office.queue().map((j) => j.urgent), [true, false], 'urgent work goes first')
 })
 
 test('switching modes sends Theo to plan for the new one', async () => {
@@ -110,8 +143,7 @@ test('work whose checks keep failing is put aside, never shipped, and the next j
 
 test('a change to protected files waits for the owner even when the idea was called small', async () => {
   const { office, shipped } = setup({ files: ['supabase/schema.sql', 'mobile/a.ts'] })
-  const job = ask(office, { own: true, mode: 'build', lane: 'fix' })
-  office.setting({ autopilot: true })
+  const job = ask(office, { lane: 'fix' })
   await until(() => job.status === 'held', 'held')
   assert.deepEqual(shipped, [])
   assert.deepEqual(job.sensitive, ['supabase/schema.sql'])
@@ -177,21 +209,22 @@ test('builders share lessons, reach each other while working, and hear when they
   await until(() => third.status === 'ready', 'done')
 })
 
-test('the office rests when enough finished work waits, but still does what the owner asks', async () => {
-  const { office } = setup()
+test('no new ideas come while enough finished work waits, but approved work goes on', async () => {
+  const { office, calls } = setup()
   office.state.settings.autopilot = true
-  office.state.planAfter = Infinity
   office.state.settings.maxWaiting = 1
+  office.state.planAfter = Infinity
   const first = ask(office)
   await until(() => first.status === 'ready', 'first')
-  const own = ask(office, { title: 'Own', own: true, mode: 'build', area: 'friends' })
+  office.state.planAfter = 0
   const asked = ask(office, { title: 'Asked' })
   await until(() => asked.status === 'ready', 'asked')
-  assert.equal(own.status, 'queued')
+  const planned = () => calls.some((c) => c.officeTools?.pitch_idea)
+  assert.ok(!planned())
   assert.match(office.state.hold, /waiting for you/)
   office.finished({ id: first.id })
   office.finished({ id: asked.id })
-  await until(() => own.status === 'ready', 'own')
+  await until(planned, 'planning again')
 })
 
 test('a failed opening check, a used-up budget and a nearly full plan all stop new work', async () => {
@@ -239,7 +272,7 @@ test('stopping keeps the work, and carrying on returns to the same memory', asyn
 })
 
 test('work under way when the office closed goes back in the queue', () => {
-  const { office } = setup({ saved: { nextId: 9, jobs: [{ id: 'j1', at: 1, title: 'A', dept: 'coding', lane: 'fix', area: 'map', own: true, mode: 'build', status: 'working', phase: 'building', phaseAt: 1, times: {}, notes: [], tokens: emptyTokens() }] } })
+  const { office } = setup({ saved: { nextId: 9, jobs: [{ id: 'j1', at: 1, title: 'A', dept: 'coding', lane: 'fix', area: 'map', mode: 'build', status: 'working', phase: 'building', phaseAt: 1, times: {}, notes: [], tokens: emptyTokens() }] } })
   assert.equal(office.state.jobs[0].status, 'queued')
   assert.equal(office.state.jobs[0].phase, null)
 })
