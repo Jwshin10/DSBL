@@ -1,7 +1,7 @@
 import { useEvent } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,7 +22,8 @@ export function MemoryPage({
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const caption = `${memory.from ? `${strings.look.from(memory.from.username)} · ` : ''}${formatDate(memory.capturedAt, memory.timeZoneID)} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
+  const date = useMemo(() => formatDate(memory.capturedAt, memory.timeZoneID), [memory.capturedAt, memory.timeZoneID]);
+  const caption = `${memory.from ? `${strings.look.from(memory.from.username)} · ` : ''}${date} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
   const isNote = memory.kind === 'note';
   return (
     <View style={styles.page}>

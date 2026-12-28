@@ -7,6 +7,7 @@ import { fixCanUnlock, startTrying, stepLock, type LockState } from '@/core/unlo
 import { friendPlaces, setFriendPlaceOpened } from '@/db/friends';
 import * as memories from '@/db/memories';
 import * as places from '@/db/places';
+import { remember } from '@/db/remember';
 import type { Db } from '@/db/types';
 
 import type { Clock, MakeID, MediaFiles } from './ports';
@@ -99,6 +100,12 @@ export function createUnlockGate(deps: {
   const seenFromOutside = new Set<string>();
   /** Places come back to and not left since. Stepping in and out isn't another return. */
   const welcomed = new Set<string>();
+  // Fixes arrive every second, but what is stored rarely changes.
+  const ownPlaces = remember(db, () => places.allPlaces(db));
+  const sharedPlaces = remember(db, () => friendPlaces(db));
+  const summaries = remember(db, () => places.placeSummaries(db));
+  /** What was handed out at open places. */
+  const content = remember(db, () => new Map<string, OpenMemory[]>());
   let lock: LockState = startTrying(clock.now());
   let fix: Fix | null = null;
   let precise = true;
@@ -122,13 +129,13 @@ export function createUnlockGate(deps: {
       clock.now() - fix.timestamp < tuning.maxFixAge;
     const near = (id: string, metres: number | null) =>
       canSee && !open.has(id) && metres !== null && metres <= tuning.viewRadius;
-    const views = places.placeSummaries(db).map((p): PlaceView => {
+    const views = summaries().map((p): PlaceView => {
       const metres = away(p.coordinate);
       return {
         ...p, open: open.has(p.id), near: near(p.id, metres), distance: metres, friend: null, fetched: null,
       };
     });
-    for (const p of friendPlaces(db)) {
+    for (const p of sharedPlaces()) {
       const coordinate = { latitude: p.latitude, longitude: p.longitude };
       const metres = away(coordinate);
       views.push({
@@ -152,9 +159,10 @@ export function createUnlockGate(deps: {
   function evaluate(isNewFix: boolean) {
     if (!running || !fix) return publish();
     const now = clock.now();
-    const own = places.allPlaces(db);
-    const shared = friendPlaces(db);
-    const step = stepLock(lock, [...own, ...shared], fix, now, precise, isNewFix);
+    const own = ownPlaces();
+    const shared = sharedPlaces();
+    const all = [...own, ...shared];
+    const step = stepLock(lock, all, fix, now, precise, isNewFix);
     lock = step.state;
 
     const comebacks: string[] = [];
@@ -183,7 +191,7 @@ export function createUnlockGate(deps: {
       seenFromOutside.delete(id);
       welcomed.add(id);
     }
-    for (const place of [...own, ...shared]) {
+    for (const place of all) {
       if (
         !lock.openIDs.includes(place.id) &&
         fix.accuracy <= tuning.usableAccuracy &&
@@ -228,6 +236,7 @@ export function createUnlockGate(deps: {
       running = false;
       fix = null;
       lock = startTrying(clock.now());
+      content().clear();
       publish();
     },
     onFix(next: Fix) {
@@ -254,7 +263,9 @@ export function createUnlockGate(deps: {
       if (snapshot.places.some((p) => p.id === placeID && p.friend)) {
         return deps.friendContent?.memories(placeID) ?? [];
       }
-      return memories.memoriesAt(db, placeID).map((row) => ({
+      const known = content().get(placeID);
+      if (known) return known;
+      const found = memories.memoriesAt(db, placeID).map((row): OpenMemory => ({
         id: row.id,
         placeID: row.placeID,
         kind: row.kind,
@@ -266,6 +277,8 @@ export function createUnlockGate(deps: {
         thumbnailUri: row.thumbnailFilename && media.uri(row.thumbnailFilename),
         from: null,
       }));
+      content().set(placeID, found);
+      return found;
     },
 
     setNote(id: string, note: string) {

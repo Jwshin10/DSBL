@@ -22,7 +22,8 @@ const SMALLEST = 15;
 export function Reach() {
   const { fix, status } = useGate();
   const { frame } = useMapState();
-  const latitude = fix?.latitude ?? 0;
+  // Rounded (to about 100 m, which the scale can't show), so a new fix doesn't redraw every dash.
+  const latitude = Math.round((fix?.latitude ?? 0) * 1000) / 1000;
   const scale = useDerivedValue(() => {
     const now = frame.get();
     return now ? pointsPerMetre(now, latitude) : 0;
@@ -52,7 +53,8 @@ type RingProps = {
 const Ring = memo(function Ring({ metres, most, color, line, fill, scale }: RingProps) {
   const inside = useAnimatedStyle(() => {
     const radius = metres * scale.get();
-    return { opacity: radius < SMALLEST ? 0 : 1, transform: [{ scale: radius / 50 }] };
+    if (radius < SMALLEST) return { opacity: 0 };
+    return { opacity: 1, transform: [{ scale: radius / 50 }] };
   });
   return (
     <>
@@ -76,8 +78,11 @@ function Dash({
 }: { turn: number; count: number; metres: number; scale: SharedValue<number>; color: string }) {
   const style = useAnimatedStyle(() => {
     const radius = metres * scale.get();
+    const opacity = radius < SMALLEST ? 0 : roomFor(count, radius);
+    // Most dashes are hidden at most zooms. Without a transform, nothing is sent to the screen for them.
+    if (opacity === 0) return { opacity };
     return {
-      opacity: radius < SMALLEST ? 0 : roomFor(count, radius),
+      opacity,
       transform: [{ rotate: `${turn}deg` }, { translateY: -radius }],
     };
   });

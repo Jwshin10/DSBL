@@ -1,10 +1,11 @@
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 
 import { migrate } from './migrations';
+import { countWrites } from './remember';
 import type { Db } from './types';
 
 function wrap(sqlite: SQLiteDatabase): Db {
-  return {
+  return countWrites({
     exec: (sql) => sqlite.execSync(sql),
     run: (sql, params = []) => sqlite.runSync(sql, params).changes,
     all: <T>(sql: string, params: (string | number | null)[] = []) =>
@@ -18,7 +19,7 @@ function wrap(sqlite: SQLiteDatabase): Db {
       });
       return result!;
     },
-  };
+  });
 }
 
 export function openAppDatabase(): Db {

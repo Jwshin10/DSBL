@@ -230,14 +230,13 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 /** Scrolls when the text size is large, with an optional area fixed at the bottom. */
 export function Screen({
-  children, footer, padded = true, center, headerHeight = 0,
+  children, footer, center, headerHeight = 0,
 }: {
   children: ReactNode;
   /** Stays above the keyboard. */
   footer?: ReactNode;
   /** Space the navigation bar takes, for screens with a footer and one. */
   headerHeight?: number;
-  padded?: boolean;
   center?: boolean;
 }) {
   const theme = useTheme();
@@ -254,7 +253,7 @@ export function Screen({
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets={!footer}
         contentContainerStyle={[
-          padded && { padding: space.m, gap: space.m },
+          { padding: space.m, gap: space.m },
           center && { flexGrow: 1, justifyContent: 'center' },
           !footer && { paddingBottom: insets.bottom + space.l },
         ]}

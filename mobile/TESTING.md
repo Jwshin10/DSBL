@@ -10,6 +10,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Photos**
 - [ ] Onboarding asks for Photos, and suggestions appear for the chosen period.
+- [ ] Saving twenty photos and a few videos in one go works, and all of them show their picture.
 - [ ] Every suggestion shows its pictures, videos included, also for items that are only in iCloud. Scrolling a long list stays smooth.
 - [ ] Videos chosen with "Add from Photos" show a picture.
 - [ ] Hidden photos, screenshots, screen recordings, extra burst shots and **shared albums** are not suggested.
@@ -52,6 +53,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Opening the map, or tapping the arrow button, fades the icons out while the map moves by itself and back in where it stops. They always come back.
 - [ ] Tapping a pin opens it, also with other pins close by. With VoiceOver, pins and the dot are read out, and pins can be opened.
 - [ ] When dropping a pin for a memory, the blue dot shrinks in the same way and stays on its spot.
+- [ ] Zoom from the whole city down to the rings and back a few times, and drag far away and back. Every pin, ring and dash comes back in the right spot, none missing or left behind.
 
 **Look around**
 - [ ] Take photos in the app facing north, east, south and west. Each card appears in the direction it was taken.

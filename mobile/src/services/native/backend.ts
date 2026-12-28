@@ -1,4 +1,4 @@
-import { createClient, isAuthApiError, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { Directory, File, Paths } from 'expo-file-system';
 import storage from 'expo-sqlite/kv-store';
 
@@ -16,11 +16,15 @@ const MAX_BYTES = 50 * 1024 * 1024;
 /** How long a download may take to start. */
 const LINK_SECONDS = 300;
 
+/** Loaded when it is first needed, so the app opens without waiting for it. */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const supabase = () => require('@supabase/supabase-js') as typeof import('@supabase/supabase-js');
+
 let client: SupabaseClient | null = null;
 function server(): SupabaseClient {
   if (!url || !key) throw new Error('No server is set up');
   // Sessions are refreshed when they are used, so there is nothing to keep running.
-  client ??= createClient(url, key, {
+  client ??= supabase().createClient(url, key, {
     auth: { storage, persistSession: true, autoRefreshToken: false, detectSessionInUrl: false },
   });
   return client;
@@ -51,13 +55,13 @@ export const supabaseBackend: Backend = {
     const { error } = await server().auth.signInWithOtp({ email });
     if (!error) return 'sent';
     if (error.status === 429) return 'tooMany';
-    if (isAuthApiError(error) && error.status >= 400 && error.status < 500) return 'invalid';
+    if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500) return 'invalid';
     throw error;
   },
   async verifyCode(email, code) {
     const { data, error } = await server().auth.verifyOtp({ email, token: code, type: 'email' });
     if (!error) return data.user?.id ?? null;
-    if (isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429) return null;
+    if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429) return null;
     throw error;
   },
   async signOut() {

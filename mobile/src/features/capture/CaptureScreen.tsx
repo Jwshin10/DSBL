@@ -8,10 +8,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tuning } from '@/core/tuning';
 import type { Fix } from '@/core/types';
-import { useAppActive } from '@/features/hooks';
+import { useAppActive, useAskForLocation } from '@/features/hooks';
 import type { Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
-import { clock, refreshArrivals } from '@/services/app';
+import { clock } from '@/services/app';
 import { aimAvailable, trueHeading, watchAim, type AimReading } from '@/services/native/aim';
 import { location } from '@/services/native/location';
 import { makeID, openPhoneSettings } from '@/services/native/system';
@@ -33,11 +33,8 @@ export function CaptureScreen() {
   const [taken, setTaken] = useState<Draft | null>(null);
   const [saving, setSaving] = useState<Draft[] | null>(null);
 
-  useEffect(() => {
-    // So "I'm here now" and the current location work when this is the first thing used.
-    if (location.getSnapshot().permission !== 'undetermined') return;
-    void location.request().then(() => location.start()).then(refreshArrivals);
-  }, []);
+  // So "I'm here now" and the current location work when this is the first thing used.
+  useAskForLocation();
 
   const onFinish = useCallback(
     ({ saved, skipped }: SaveOutcome) => {

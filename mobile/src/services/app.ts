@@ -151,12 +151,12 @@ export const suggestions = {
   },
   near: (from: number, to: number) => decisions.assetsBetween(db, from, to),
   skip(ids: readonly string[]) {
-    decisions.decide(db, ids, 'skipped', clock.now());
+    db.transaction(() => decisions.decide(db, ids, 'skipped', clock.now()));
     dataChanged.emit();
   },
   /** Undoes a skip. */
   restore(ids: readonly string[]) {
-    decisions.decide(db, ids, 'pending', clock.now());
+    db.transaction(() => decisions.decide(db, ids, 'pending', clock.now()));
     dataChanged.emit();
   },
   markSaved(id: string, kind: 'photo' | 'video') {

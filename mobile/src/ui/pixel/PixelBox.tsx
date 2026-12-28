@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -22,7 +22,7 @@ export type Frame = {
 };
 
 /** A frame with stepped corners, to put behind something. It is made of plain bars, so it fits any size. */
-export function PixelFrame({ fill, line, shade, corner = 'small' }: Frame) {
+export const PixelFrame = memo(function PixelFrame({ fill, line, shade, corner = 'small' }: Frame) {
   const bars = CORNERS[corner];
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -36,7 +36,7 @@ export function PixelFrame({ fill, line, shade, corner = 'small' }: Frame) {
       )}
     </View>
   );
-}
+});
 
 function Bar({ x, y, color }: { x: number; y: number; color: string }) {
   return (
@@ -56,7 +56,9 @@ export function PixelBox({ children, style, ...frame }: Frame & { children?: Rea
 }
 
 /** A round shape in pixels, to put behind something. `size` is rounded to whole pixels. */
-export function PixelDisc({ size, fill, line, shade }: { size: number; fill: string; line: string; shade?: string }) {
+export const PixelDisc = memo(function PixelDisc({
+  size, fill, line, shade,
+}: { size: number; fill: string; line: string; shade?: string }) {
   const cells = Math.round(size / PIXEL);
   const paths = discPaths(cells);
   return (
@@ -66,4 +68,4 @@ export function PixelDisc({ size, fill, line, shade }: { size: number; fill: str
       {shade && <Path d={paths.shade} fill={shade} />}
     </Svg>
   );
-}
+});

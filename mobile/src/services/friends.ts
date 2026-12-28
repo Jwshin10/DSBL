@@ -6,6 +6,7 @@ import { allPlaces, getPlace } from '@/db/places';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db } from '@/db/types';
 
+import { inParallel } from './parallel';
 import type { MediaFiles } from './ports';
 import { restoreMemory } from './restore';
 import { createSignal } from './signal';
@@ -124,6 +125,9 @@ export type BackupState = {
   /** Copies that should be gone from the server but aren't yet. */
   removing: number;
 };
+
+/** Memories at a friend's place fetched at the same time. */
+const DOWNLOADS = 3;
 
 export type Friends = ReturnType<typeof createFriends>;
 
@@ -523,21 +527,18 @@ export function createFriends(deps: {
       try {
         const rows = await backend.openFriendPlace(place.ownerID, place.placeID, at);
         const from = { id: place.ownerID, username: place.ownerName };
-        const memories: OpenMemory[] = [];
-        for (const row of rows) {
-          memories.push({
-            id: row.id,
-            placeID: id,
-            kind: row.kind,
-            capturedAt: row.captured_at,
-            timeZoneID: row.time_zone,
-            heading: row.heading,
-            note: row.note,
-            mediaUri: row.media_path && (await backend.download(row.media_path)),
-            thumbnailUri: row.thumbnail_path && (await backend.download(row.thumbnail_path)),
-            from,
-          });
-        }
+        const memories = await inParallel(rows, DOWNLOADS, async (row): Promise<OpenMemory> => ({
+          id: row.id,
+          placeID: id,
+          kind: row.kind,
+          capturedAt: row.captured_at,
+          timeZoneID: row.time_zone,
+          heading: row.heading,
+          note: row.note,
+          mediaUri: row.media_path && (await backend.download(row.media_path)),
+          thumbnailUri: row.thumbnail_path && (await backend.download(row.thumbnail_path)),
+          from,
+        }));
         content.set(id, { status: 'ready', memories });
       } catch (error) {
         if (__DEV__) console.warn('Could not open a friend’s place', error);
@@ -562,13 +563,16 @@ export function createFriends(deps: {
 
   /** The server has already stopped sharing with them. */
   function dropPerson(id: string) {
-    if (!accountID) return;
-    for (const share of friendsDb.sharesOf(db, accountID)) {
-      const people = JSON.parse(share.people) as string[];
-      if (people.includes(id)) {
-        friendsDb.setSharePeople(db, accountID, share.memoryID, people.filter((p) => p !== id));
+    const me = accountID;
+    if (!me) return;
+    db.transaction(() => {
+      for (const share of friendsDb.sharesOf(db, me)) {
+        const people = JSON.parse(share.people) as string[];
+        if (people.includes(id)) {
+          friendsDb.setSharePeople(db, me, share.memoryID, people.filter((p) => p !== id));
+        }
       }
-    }
+    });
     publish();
     sync().catch(() => undefined);
   }

@@ -6,7 +6,7 @@ import { whyNotNotify } from '@/core/notify';
 import { time, tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
 import { ignoredAreas } from '@/db/areas';
-import { lastSavedAt } from '@/db/memories';
+import { lastSavedAt, lastSaves } from '@/db/memories';
 import { allPlaces, getPlace, setPlaceTime } from '@/db/places';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db } from '@/db/types';
@@ -43,14 +43,17 @@ export function createArrivals(deps: {
     const now = clock.now();
 
     // Places saved from afar were never "left", so start their away clock from here.
-    for (const place of places) {
-      const isAway = user
-        ? distance(place, user) > tuning.arrivalRadius
-        : before[place.id] === 'outside';
-      if (isAway && (place.lastExitAt === null || place.lastExitAt < lastSavedAt(db, place.id))) {
-        setPlaceTime(db, place.id, 'lastExitAt', now);
+    const saves = lastSaves(db);
+    db.transaction(() => {
+      for (const place of places) {
+        const isAway = user
+          ? distance(place, user) > tuning.arrivalRadius
+          : before[place.id] === 'outside';
+        if (isAway && (place.lastExitAt === null || place.lastExitAt < (saves.get(place.id) ?? 0))) {
+          setPlaceTime(db, place.id, 'lastExitAt', now);
+        }
       }
-    }
+    });
 
     const presence: Record<string, Presence> = {};
     for (const { identifier } of regions) {
