@@ -1,12 +1,16 @@
+import { AppState } from 'react-native';
+
 import { tuning } from '@/core/tuning';
 
 const IMPERIAL = /-(US|LR|MM)\b/i;
 
-function locale(): string {
-  return Intl.DateTimeFormat().resolvedOptions().locale;
-}
+let imperialHere: boolean | null = null;
+// Looking it up is slow, and it can only change in the phone's settings, so while the app is away.
+AppState.addEventListener('change', () => (imperialHere = null));
 
-export function formatDistance(metres: number, imperial = IMPERIAL.test(locale())): string {
+const usesImperial = () => (imperialHere ??= IMPERIAL.test(Intl.DateTimeFormat().resolvedOptions().locale));
+
+export function formatDistance(metres: number, imperial = usesImperial()): string {
   if (imperial) {
     const feet = metres * 3.28084;
     if (feet < 1000) return `${feet < 100 ? Math.round(feet) : roundTo(feet, 10)} ft`;

@@ -30,8 +30,17 @@ export function discPath(size: number, x: number, y: number): string {
   return discRows(size).map((start, row) => bar(x + start, y + row, size - 2 * start)).join('');
 }
 
+type DiscPaths = { line: string; fill: string; shade: string };
+const discs = new Map<number, DiscPaths>();
+
 /** A round button in pixels: its outline, the inside, and the darker edge at the bottom. */
-export function discPaths(size: number): { line: string; fill: string; shade: string } {
+export function discPaths(size: number): DiscPaths {
+  const known = discs.get(size) ?? drawDisc(size);
+  discs.set(size, known);
+  return known;
+}
+
+function drawDisc(size: number): DiscPaths {
   const outer = discRows(size);
   const inner = discRows(size - 2);
   let line = '';

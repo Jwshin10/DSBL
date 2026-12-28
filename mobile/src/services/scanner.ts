@@ -6,6 +6,7 @@ import { addPending, dropPending, knownAssets, pendingAssets } from '@/db/decisi
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db } from '@/db/types';
 
+import { inParallel } from './parallel';
 import type { Clock, LibraryAsset, PhotoLibrary } from './ports';
 
 const PAGE = 200;
@@ -41,7 +42,7 @@ export function createScanner(deps: {
       const page = await photos.page({ ...filter, offset, limit: PAGE });
       const known = knownAssets(db, page.map((a) => a.assetID));
       const fresh = page.filter((a) => !known.has(a.assetID) && worthSuggesting(a, notBefore));
-      const found = (await inParallel(fresh, locate)).filter((a) => a !== null);
+      const found = (await inParallel(fresh, PARALLEL, locate)).filter((a) => a !== null);
       // The user may have deleted everything, or changed ignored areas, while this ran.
       if (getSetting(db, 'lookBackFrom') !== notBefore) return;
       const areas = ignoredAreas(db);
@@ -75,8 +76,8 @@ export function createScanner(deps: {
   }
 
   async function forgetDeleted() {
-    const pending = pendingAssets(db).slice(0, RECHECK);
-    const gone = await inParallel(pending, async (a) =>
+    const pending = pendingAssets(db, RECHECK);
+    const gone = await inParallel(pending, PARALLEL, async (a) =>
       (await photos.exists(a.assetID)) ? null : a.assetID,
     );
     const ids = gone.filter((id) => id !== null);
@@ -106,17 +107,4 @@ export function createScanner(deps: {
       return running;
     },
   };
-}
-
-async function inParallel<T, R>(items: readonly T[], work: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++;
-      results[i] = await work(items[i]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, worker));
-  return results;
 }

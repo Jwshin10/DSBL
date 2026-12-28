@@ -24,9 +24,11 @@ export function addPending(db: Db, assets: readonly FoundAsset[], now: number): 
   );
 }
 
-export function pendingAssets(db: Db): FoundAsset[] {
+/** Newest first. */
+export function pendingAssets(db: Db, most = -1): FoundAsset[] {
   return db.all<FoundAsset>(
-    `SELECT ${FIELDS} FROM assetDecision WHERE decision = 'pending' ORDER BY capturedAt DESC`,
+    `SELECT ${FIELDS} FROM assetDecision WHERE decision = 'pending' ORDER BY capturedAt DESC LIMIT ?`,
+    [most],
   );
 }
 

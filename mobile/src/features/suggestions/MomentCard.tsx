@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Moment } from '@/core/moments';
@@ -34,11 +34,8 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   const title = moment.coordinate ? (name ?? strings.common.unnamedPlace) : strings.suggestions.unknownPlace;
   const date = moment.startsAt === null ? strings.suggestions.unknownDate : formatDateTime(moment.startsAt);
 
-  function toggle(id: string) {
-    const next = new Set(chosen);
-    if (!next.delete(id)) next.add(id);
-    setChosen(next);
-  }
+  const missing = useMemo(() => new Set(moment.missingLocation), [moment.missingLocation]);
+  const toggle = useCallback((id: string) => setChosen((ids) => toggled(ids, id)), []);
 
   return (
     <Card>
@@ -69,9 +66,9 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
             key={asset.assetID}
             asset={asset}
             selected={chosen.has(asset.assetID)}
-            label={strings.suggestions.item(asset.kind, i + 1, assets.length, moment.missingLocation.includes(asset.assetID))}
-            missing={moment.missingLocation.includes(asset.assetID)}
-            onPress={() => toggle(asset.assetID)}
+            label={strings.suggestions.item(asset.kind, i + 1, assets.length, missing.has(asset.assetID))}
+            missing={missing.has(asset.assetID)}
+            onPress={toggle}
           />
         ))}
       </View>
@@ -106,7 +103,15 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   );
 }
 
-export function Tile({
+/** The set with one more, or without it if it was there. */
+export function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(ids);
+  if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+/** There can be hundreds, so one is drawn again only when it changes, not with every tap or letter typed. */
+export const Tile = memo(function Tile({
   asset, uri = asset.assetID, selected, missing, label, onPress,
 }: {
   asset: Pick<FoundAsset, 'assetID' | 'kind' | 'durationMs'>;
@@ -114,7 +119,7 @@ export function Tile({
   selected: boolean;
   missing: boolean;
   label: string;
-  onPress: () => void;
+  onPress: (assetID: string) => void;
 }) {
   const theme = useTheme();
   return (
@@ -122,7 +127,7 @@ export function Tile({
       accessibilityRole="checkbox"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => onPress(asset.assetID)}
       style={[styles.tile, { backgroundColor: theme.raised, borderColor: selected ? theme.sea : theme.line, borderWidth: selected ? 4 : 2 }]}
     >
       <Preview uri={uri} kind={asset.kind} style={StyleSheet.absoluteFill} />
@@ -145,7 +150,7 @@ export function Tile({
       </View>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },

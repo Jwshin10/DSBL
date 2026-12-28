@@ -1,12 +1,12 @@
 import { Camera } from 'expo-camera';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { lookBackStart } from '@/core/scan';
 import { tuning } from '@/core/tuning';
-import { useAppActive, useData, useFriends, useGate, useLocationState } from '@/features/hooks';
+import { useAppActive, useData, useFriends, useLocationState, useOwnMemoryCount } from '@/features/hooks';
 import { askToTurnOff, askToTurnOn, backupStatus } from '@/features/friends/backup';
 import { turnOnArrivals } from '@/features/map/ArrivalOffer';
 import { MapFilterSheet } from '@/features/map/MapFilterSheet';
@@ -27,7 +27,7 @@ const s = strings.settings;
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { places } = useGate();
+  const memoryCount = useOwnMemoryCount();
   const alerts = useData(() => settings.get('arrivalAlerts'));
   const saveCaptures = useData(() => settings.get('saveCapturesToPhotos'));
   const mapFilter = useData(() => settings.get('mapFilter'));
@@ -39,8 +39,9 @@ export function SettingsScreen() {
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [noFix, setNoFix] = useState(false);
-  // Counted again when places change.
-  const used = useData(storageUsed);
+  // Goes through every file, so it is counted again only when there are more or fewer memories.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const used = useMemo(() => storageUsed(), [memoryCount]);
 
   async function addHere() {
     const fix = location.currentFix();
@@ -130,7 +131,7 @@ export function SettingsScreen() {
       </Section>
 
       <Section title={s.storage}>
-        <Row label={s.storageUsed} value={`${formatBytes(used)} · ${strings.common.memories(places.reduce((n, p) => n + (p.friend ? 0 : p.memoryCount), 0))}`} />
+        <Row label={s.storageUsed} value={`${formatBytes(used)} · ${strings.common.memories(memoryCount)}`} />
       </Section>
 
       <Section title={s.privacy}>

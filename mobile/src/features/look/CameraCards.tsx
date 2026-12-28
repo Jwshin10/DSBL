@@ -4,12 +4,12 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming,
-  type SharedValue,
+  type FrameInfo, type SharedValue,
 } from 'react-native-reanimated';
 
 import {
   directionVector, easeMatrix, focalLength, layoutCards, projectToScreen,
-  wayTo, type Matrix, type Vector,
+  sameAim, wayTo, type Matrix, type Vector,
 } from '@/core/aim';
 import { edgePoint } from '@/core/hints';
 import { tuning } from '@/core/tuning';
@@ -64,13 +64,17 @@ export function CameraCards({
   const onMatrix = useCallback((matrix: Matrix) => target.set(matrix), [target]);
   const frame = useCardFrame(paused, onMatrix);
 
-  useFrameCallback(({ timeSincePreviousFrame }) => {
+  const follow = useCallback(({ timeSincePreviousFrame }: FrameInfo) => {
+    'worklet';
     const to = target.get();
     if (!to) return;
     const from = current.get();
+    // Caught up, for example while a memory is shown on top.
+    if (from && sameAim(from, to)) return;
     const step = 1 - Math.exp((-FOLLOW_PER_SECOND * (timeSincePreviousFrame ?? 16)) / 1000);
     current.set(from ? easeMatrix(from, to, step) : to);
-  });
+  }, [current, target]);
+  useFrameCallback(follow);
 
   const layout = useMemo(() => {
     if (!frame) return null;

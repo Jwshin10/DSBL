@@ -20,6 +20,9 @@ import { Gallery } from './Gallery';
 import { useOpenMemories } from './useOpenMemories';
 import { Viewer } from './Viewer';
 
+/** The same list each time, so nothing is worked out again with every fix. */
+const NOWHERE: NearPlace[] = [];
+
 /** Seeing open memories where they happened, or as a gallery without the camera. */
 export function LookScreen() {
   const router = useRouter();
@@ -31,17 +34,17 @@ export function LookScreen() {
   const { places, fix } = useGate();
   const friendPlaces = places.filter((p) => p.open && p.friend);
   const near = useMemo(
-    () =>
-      places
-        .filter((p) => p.near || p.fetched === 'loading')
-        .slice(0, fix ? tuning.cardsPerSet : 0)
-        .map((p): NearPlace => ({
-          id: p.id,
-          owner: p.friend?.username ?? null,
-          heading: bearing(fix!, p.coordinate),
-          togo: p.near ? formatToGo(p.distance!) : null,
-          light: p.near ? brightness(p.distance!) : 1,
-        })),
+    () => {
+      const found = fix ? places.filter((p) => p.near || p.fetched === 'loading') : [];
+      if (!fix || found.length === 0) return NOWHERE;
+      return found.slice(0, tuning.cardsPerSet).map((p): NearPlace => ({
+        id: p.id,
+        owner: p.friend?.username ?? null,
+        heading: bearing(fix, p.coordinate),
+        togo: p.near ? formatToGo(p.distance!) : null,
+        light: p.near ? brightness(p.distance!) : 1,
+      }));
+    },
     [fix, places],
   );
   const [camera, askForCamera] = useCameraPermissions();

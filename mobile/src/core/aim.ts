@@ -119,6 +119,13 @@ export function wayTo(m: Matrix, v: Vector): { angle: number; away: number } {
   };
 }
 
+/** Whether two matrices are too close for the difference to be seen on screen. */
+export function sameAim(a: Matrix, b: Matrix): boolean {
+  'worklet';
+  for (let i = 0; i < 9; i++) if (Math.abs(a[i]! - b[i]!) > 1e-6) return false;
+  return true;
+}
+
 /** Moves a matrix part of the way towards another and keeps it a valid rotation. */
 export function easeMatrix(from: Matrix, to: Matrix, amount: number): Matrix {
   'worklet';

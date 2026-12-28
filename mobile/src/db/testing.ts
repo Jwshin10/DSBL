@@ -1,12 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 
 import { migrate } from './migrations';
+import { countWrites } from './remember';
 import type { Db, SqlValue } from './types';
 
 /** An in-memory database with the same interface, for tests only. */
 export function memoryDb(options: { migrated?: boolean } = {}): Db {
   const sqlite = new DatabaseSync(':memory:');
-  const db: Db = {
+  const db = countWrites({
     exec: (sql) => sqlite.exec(sql),
     run: (sql, params: SqlValue[] = []) => Number(sqlite.prepare(sql).run(...params).changes),
     all: <T>(sql: string, params: SqlValue[] = []) => sqlite.prepare(sql).all(...params) as T[],
@@ -23,7 +24,7 @@ export function memoryDb(options: { migrated?: boolean } = {}): Db {
         throw error;
       }
     },
-  };
+  });
   if (options.migrated !== false) migrate(db);
   return db;
 }

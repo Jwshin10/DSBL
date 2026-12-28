@@ -17,6 +17,9 @@ const BOTTOM = 170;
 
 type Hint = { id: string; angle: number };
 
+const sameHints = (a: readonly Hint[], b: readonly Hint[]) =>
+  a.length === b.length && a.every((hint, i) => hint.id === b[i]!.id && hint.angle === b[i]!.angle);
+
 /** A faint glow at the edge of the map toward places just out of view, nearest to the user first. */
 export function MemoryHints({
   map, places, moved,
@@ -47,7 +50,8 @@ export function MemoryHints({
         const away = near
           .filter((_, i) => !isInside(points[i]!, visible))
           .map((p) => ({ id: p.id, angle: bearing(camera.center, p.coordinate) - (camera.heading ?? 0) }));
-        setHints(spreadOut(away, tuning.mapHints, 30));
+        const next = spreadOut(away, tuning.mapHints, 30);
+        setHints((shown) => (sameHints(shown, next) ? shown : next));
       } catch {
         // The map isn't ready. It says so when it is, by moving.
       }
