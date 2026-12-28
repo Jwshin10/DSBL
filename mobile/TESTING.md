@@ -38,6 +38,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] After opening another screen or leaving the app and coming back, the clouds carry on without a jump.
 - [ ] With a pin out of view, a faint glow at the edge points to it. Hidden pins never glow.
 - [ ] Two dashed rings follow you, one at 10 m and one at 100 m. The arrow button zooms in far enough to see both, in light and dark mode. With Precise Location off they're gone.
+- [ ] A blue beam on the blue dot points where the top of the phone points. Turn around once, also through north: it follows smoothly and never spins the long way round. Compare with Apple Maps. It widens when the compass is unsure and is gone when it doesn't know.
+- [ ] After opening another screen or leaving the app and coming back, the beam shows the right direction again.
 - [ ] Zooming in and out slowly, the rings grow and shrink with the map but every dash keeps its size. New dashes appear in the gaps. The rings stay round and centred on the dot. The map doesn't turn or tilt.
 - [ ] Pinching and dragging that starts on a pin or a ring still moves the map.
 - [ ] Memories further than 100 m away also show a pin, exactly where they are.
