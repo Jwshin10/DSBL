@@ -515,12 +515,12 @@ export class Office {
     const lens = lenses[state.lens[mode]++ % lenses.length]
     let found = 0
     try {
-      this.set(theo, { status: 'scouting', task: `Planning for ${prompts.MODES[mode].name}` })
+      this.set(theo, { status: 'scouting', task: `Planning: ${prompts.MODES[mode].does}` })
       const cwd = await this.workspace.readingRoom()
       await this.refreshMap(cwd)
       const count = state.settings.maxIdeas - this.openPitches().length
       const result = await this.runAs(theo, {
-        title: `Planning for ${prompts.MODES[mode].name}: ${lens.split('.')[0]}`,
+        title: `Planning ${prompts.MODES[mode].does}: ${lens.split('.')[0]}`,
         status: 'scouting',
         kind: 'study',
         model: state.settings.models.scout,
@@ -558,7 +558,7 @@ export class Office {
     const isUrgent = urgent === 'yes'
     const dept = builds(team) ? team : 'coding'
     if (mode === 'build' && size === 'fix' && !isUrgent) return { text: 'The office is on Build, so fixes wait. Pitch something new instead.' }
-    if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is on Polish. Name the existing feature this improves.' }
+    if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is improving what already exists. Name the existing feature this improves.' }
     const brief = `Why: ${clip(why, 400)}${improves ? `\n\nImproves: ${clip(improves, 60)}` : ''}\n\nPlan: ${clip(plan, 1800)}`
     this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, lane: size, urgent: isUrgent, status: 'open' })
     this.trim('pitches', (p) => !['open', 'later'].includes(p.status))
@@ -1167,7 +1167,7 @@ export class Office {
   situation() {
     const { state } = this
     return [
-      `The office is on ${prompts.MODES[state.settings.mode].name}.`,
+      prompts.modeLine(state.settings.mode),
       ...state.staff.filter((s) => s.status !== 'idle').map((s) => `${s.name} (${s.dept}) is ${s.status}: ${s.task}`),
       ...state.jobs.filter((j) => !DONE.includes(j.status)).map((j) => `Work ${j.id} [${j.status}] ${j.title}`),
       ...this.openPitches().map((p) => `Idea waiting for the owner's yes, under Ideas: ${p.title}`),
@@ -1261,7 +1261,7 @@ export class Office {
     if (Object.hasOwn(prompts.MODES, patch.mode ?? '') && patch.mode !== settings.mode) {
       settings.mode = patch.mode
       this.state.planAfter = 0
-      this.say('mina', `Everyone, we're on ${prompts.MODES[patch.mode].name} now: ${prompts.MODES[patch.mode].does}.`)
+      this.say('mina', `Everyone, the switch is on "${prompts.MODES[patch.mode].name}" now: ${prompts.MODES[patch.mode].does}.`)
     }
     for (const [key, [low, high]] of Object.entries(LIMITS)) {
       if (patch[key] === undefined) continue
