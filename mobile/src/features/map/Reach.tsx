@@ -17,7 +17,7 @@ const SMALLEST = 15;
 
 /**
  * Dashed rings around the user: memories open within the inner one and can be seen within the
- * outer. They show real distances, so unlike the icons they grow and shrink with the map.
+ * outer. They always show the real distances.
  */
 export function Reach() {
   const { fix, status } = useGate();

@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import MapView from 'react-native-maps';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { onScreen, project } from '@/core/mapFrame';
+import { iconScale, onScreen, pointsPerMetre, project } from '@/core/mapFrame';
 import type { Coordinate } from '@/core/types';
 
 import type { LiveMapState } from './useLiveMap';
@@ -36,12 +36,14 @@ export function MapIcons({ state, children }: { state: LiveMapState; children: R
   );
 }
 
-/** Keeps its middle on a place on the map. Only ever moves: its size never changes. */
+/** Keeps its middle on a place on the map. */
 export function At({
-  coordinate, size, label, onPress, children,
+  coordinate, size, least = 1, label, onPress, children,
 }: {
   coordinate: Coordinate;
   size: number;
+  /** Smallest share of its size it shrinks to when the map is zoomed out. Without it, it never shrinks. */
+  least?: number;
   /** For VoiceOver. Without it, VoiceOver skips the icon. */
   label?: string;
   /** For VoiceOver. Taps go to the map. */
@@ -49,14 +51,19 @@ export function At({
   children: ReactNode;
 }) {
   const { frame } = useMapState();
+  const { latitude } = coordinate;
   const { x, y } = project(coordinate);
   const style = useAnimatedStyle(() => {
     const now = frame.get();
     const p = now && onScreen(now, { x, y });
     if (!p || Math.abs(p.x) > OUTSIDE || Math.abs(p.y) > OUTSIDE) {
-      return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] };
+      return { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
     }
-    return { opacity: 1, transform: [{ translateX: p.x - size / 2 }, { translateY: p.y - size / 2 }] };
+    const scale = iconScale(pointsPerMetre(now, latitude), least);
+    return {
+      opacity: 1,
+      transform: [{ translateX: p.x - size / 2 }, { translateY: p.y - size / 2 }, { scale }],
+    };
   });
   return (
     <Animated.View

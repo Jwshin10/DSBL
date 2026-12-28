@@ -23,7 +23,7 @@ export function YouAreHere({ onPress }: { onPress?: () => void }) {
   if (!fix || phoneMarker || !Number.isFinite(fix.accuracy)) return null;
   const unsure = fix.accuracy > tuning.fallbackAccuracy;
   return (
-    <At coordinate={fix} size={36} label={strings.map.you} onPress={onPress}>
+    <At coordinate={fix} size={36} least={0.4} label={strings.map.you} onPress={onPress}>
       <View style={[styles.halo, unsure && { opacity: 0.5 }]}>
         <View style={styles.dot} />
       </View>
