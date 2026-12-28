@@ -65,7 +65,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Close and reopen the camera, starting in a different direction each time: every card is roughly where it was, notes and videos included.
 - [ ] Open a memory, turn around and close it: no card has moved.
 - [ ] Opened next to a magnet or a car, cards are in an arc in front of you with a message about the compass. After walking away and a figure of eight, they move once to their own places.
-- [ ] Each memory starts as a yellow orb with its owner's name. One tap turns it into its card, a second opens it full screen. Closing the camera brings the orbs back.
+- [ ] Each memory starts as a yellow orb with its owner's avatar in it and their name underneath, or a plain one without an account. One tap turns it into its card, a second opens it full screen. Closing the camera brings the orbs back.
 - [ ] A faint glow sits at the edge of the screen toward each memory out of view, on the way that's shorter to turn. It brightens as you turn closer and fades once the memory is in view.
 - [ ] Videos follow the silent switch.
 - [ ] With the camera denied, the gallery opens instead.
@@ -73,6 +73,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 **Friends** (two iPhones, once the server is set up)
 - [ ] A code arrives by email for a new and a returning address, and signs in. A wrong code says so.
 - [ ] Adding by username: the request shows on the other phone, and Accept makes both friends.
+- [ ] After choosing a username, a new account gets an avatar and can shuffle it, change each part or leave it for later. An account from before is offered the same once.
+- [ ] Avatars show in Friends, on requests and in Nearby, and are the same on both phones. A changed one reaches the friend within about 15 seconds with Friends open.
+- [ ] Tapping a friend opens their profile with their bio and the places they shared. The pin button there goes to the place on the map. Tapping yourself opens your own.
 - [ ] Nearby: with the screen open on both phones, each sees the other within about 10 seconds. Leaving it removes you within 30.
 - [ ] Saving asks who to share with, once per batch. The friend gets a pin with your name and nothing else.
 - [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
@@ -101,7 +104,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] While typing a note, Save stays visible above the keyboard.
 
 **Top bar**
-- [ ] On Settings, Friends, Find people nearby, Suggestions, Add from Photos and Fix a recent location, everything starts below the bar without scrolling, and nothing shows through it.
+- [ ] On Settings, Friends, Profile, Your avatar, Find people nearby, Suggestions, Add from Photos and Fix a recent location, everything starts below the bar without scrolling, and nothing shows through it.
 
 **Look**
 - [ ] Headings and buttons use the pixel font from the first screen on, also in flight mode after a restart. Names in other alphabets, such as Korean, still show and aren't cut off.

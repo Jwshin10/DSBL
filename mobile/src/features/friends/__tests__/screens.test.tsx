@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 
+import { avatarCode } from '@/core/avatar';
 import type { BackupState, FriendsState } from '@/services/friends';
 import { strings } from '@/strings';
 
@@ -9,7 +10,9 @@ import type { Draft } from '../../saving/drafts';
 import { MapFilterSheet } from '../../map/MapFilterSheet';
 import { backupStatus } from '../backup';
 import { FriendsScreen } from '../FriendsScreen';
+import { looksOf } from '../looks';
 import { NearbyScreen } from '../NearbyScreen';
+import { ProfileScreen } from '../ProfileScreen';
 
 const ANA = { id: 'ana', username: 'ana' };
 const BEN = { id: 'ben', username: 'ben' };
@@ -20,6 +23,9 @@ const mockFriends = {
   sendCode: jest.fn(async () => 'sent'),
   verifyCode: jest.fn(async () => false),
   setUsername: jest.fn(async () => 'taken'),
+  setAvatar: jest.fn(async () => undefined),
+  setAbout: jest.fn(async () => undefined),
+  removeFriend: jest.fn(async () => undefined),
   requestFriend: jest.fn(async () => 'sent'),
   answerFriend: jest.fn(async () => undefined),
   refreshOverview: jest.fn(async () => undefined),
@@ -28,6 +34,7 @@ const mockFriends = {
   subscribe: () => () => undefined,
   getSnapshot: () => mockFriends.state,
 };
+const mockGate = { places: [] as unknown[] };
 const mockSet = jest.fn();
 const mockShare = jest.fn();
 const mockSetBackup = jest.fn();
@@ -40,7 +47,7 @@ jest.mock('@/services/app', () => ({
   dataChanged: { subscribe: () => () => undefined },
   dataVersion: () => 0,
   clock: { now: () => 1_750_000_000_000 },
-  gate: { getSnapshot: () => ({ places: [] }), subscribe: () => () => undefined },
+  gate: { getSnapshot: () => mockGate, subscribe: () => () => undefined },
   geocoder: {}, suggestions: {}, refreshArrivals: () => undefined,
 }));
 jest.mock('@/services/native/location', () => ({
@@ -55,7 +62,12 @@ jest.mock('../../saving/drafts', () => ({
 jest.mock('../../saving/Sealed', () => ({ Sealed: () => null }));
 jest.mock('../../saving/WhereStep', () => ({ WhereStep: () => null }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), Redirect: () => null }));
+const mockBack = jest.fn();
+let mockParams: { id?: string } = {};
+jest.mock('expo-router', () => {
+  const router = { push: (to: unknown) => mockPush(to), back: () => mockBack(), canGoBack: () => true, dismissAll: jest.fn() };
+  return { useRouter: () => router, Redirect: () => null, useLocalSearchParams: () => mockParams };
+});
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const OFF: BackupState = { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 };
@@ -68,6 +80,8 @@ const type = (label: string, text: string) => act(async () => void fireEvent.cha
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockParams = {};
+  mockGate.places = [];
   // Jest has no phone to say the app is on screen.
   AppState.currentState = 'active';
 });
@@ -100,6 +114,28 @@ describe('friends screen', () => {
     expect(screen.getByText(s.taken)).toBeTruthy();
   });
 
+  test('then gives them an avatar to keep or change', async () => {
+    mockFriends.state = signedIn({ avatar: null });
+    await render(<FriendsScreen />);
+    expect(screen.getByText(strings.avatar.firstTitle)).toBeTruthy();
+    await press(strings.avatar.parts.mood);
+    await press(strings.avatar.choice(strings.avatar.parts.mood, 3, 5));
+    await press(strings.common.save);
+    const chosen = { ...looksOf(mockFriends.state, null)!, mood: 2 };
+    expect(mockFriends.setAvatar).toHaveBeenCalledWith(avatarCode(chosen));
+  });
+
+  test('the avatar can wait, and isn’t asked for until the server knows of them', async () => {
+    mockFriends.state = signedIn({ avatar: null });
+    await render(<FriendsScreen />);
+    await press(strings.avatar.later);
+    expect(screen.getByText(s.list)).toBeTruthy();
+    await screen.unmount();
+    mockFriends.state = signedIn();
+    await render(<FriendsScreen />);
+    expect(screen.getByText(s.list)).toBeTruthy();
+  });
+
   test('adds, answers and lists people', async () => {
     mockFriends.state = signedIn({ friends: [ANA], incoming: [BEN] });
     await render(<FriendsScreen />);
@@ -112,6 +148,52 @@ describe('friends screen', () => {
     expect(screen.getByText(s.results.sent)).toBeTruthy();
     await press(s.nearby);
     expect(mockPush).toHaveBeenCalledWith('/nearby');
+    await press(s.openProfile('ana'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/profile', params: { id: 'ana' } });
+  });
+});
+
+describe('profiles', () => {
+  const FRIEND = { ...ANA, avatar: '120000000', about: 'Likes piers', since: 1_750_000_000_000 };
+
+  test('a friend’s shows their words and what they shared, and can end the friendship', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockParams = { id: 'ana' };
+    mockGate.places = [
+      { id: 'x', name: 'Old pier', memoryCount: 2, distance: null, friend: ANA },
+      { id: 'y', name: 'Mine', memoryCount: 1, distance: null, friend: null },
+    ];
+    mockFriends.state = signedIn({ friends: [FRIEND] });
+    await render(<ProfileScreen />);
+    expect(screen.getByText('Likes piers')).toBeTruthy();
+    expect(screen.getByText('Old pier')).toBeTruthy();
+    expect(screen.queryByText('Mine')).toBeNull();
+    await press(s.remove);
+    expect(mockFriends.removeFriend).not.toHaveBeenCalled();
+    await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
+    expect(mockFriends.removeFriend).toHaveBeenCalledWith('ana');
+  });
+
+  test('closes when they are no longer a friend', async () => {
+    mockParams = { id: 'ana' };
+    mockFriends.state = signedIn();
+    await render(<ProfileScreen />);
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  test('your own can be changed once the server knows of profiles', async () => {
+    mockFriends.state = signedIn({ avatar: '0', about: null });
+    await render(<ProfileScreen />);
+    await press(strings.profile.changeAvatar);
+    expect(mockPush).toHaveBeenCalledWith('/avatar');
+    await press(strings.profile.addAbout);
+    await type(strings.profile.aboutPlaceholder, 'Hello');
+    await press(strings.common.save);
+    expect(mockFriends.setAbout).toHaveBeenCalledWith('Hello');
+    await screen.unmount();
+    mockFriends.state = signedIn();
+    await render(<ProfileScreen />);
+    expect(screen.getByText(strings.profile.needsServer)).toBeTruthy();
   });
 });
 

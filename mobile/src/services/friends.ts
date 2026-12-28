@@ -1,4 +1,4 @@
-import { friendPlaceID, type FriendPin, type Person } from '@/core/friends';
+import { friendPlaceID, type Friend, type FriendPin, type Person } from '@/core/friends';
 import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
 import * as friendsDb from '@/db/friends';
 import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
@@ -14,7 +14,10 @@ import type { FriendContent, OpenMemory } from './unlockGate';
 
 export type Overview = {
   username: string | null;
-  friends: Person[];
+  /** The user's own. Null until chosen; missing until the server has had supabase/profiles.sql. */
+  avatar?: string | null;
+  about?: string | null;
+  friends: Friend[];
   /** People who asked the user. */
   incoming: Person[];
   /** People the user asked. */
@@ -75,6 +78,8 @@ export interface Backend {
 
   overview(): Promise<Overview>;
   setUsername(name: string): Promise<'ok' | 'taken' | 'invalid'>;
+  setAvatar(code: string): Promise<void>;
+  setAbout(text: string): Promise<void>;
   requestFriend(username: string): Promise<RequestResult>;
   answerFriend(id: string, accept: boolean): Promise<void>;
   removeFriend(id: string): Promise<void>;
@@ -448,6 +453,8 @@ export function createFriends(deps: {
       return true;
     },
     setUsername: (name: string) => change(() => backend.setUsername(name)),
+    setAvatar: (code: string) => change(() => backend.setAvatar(code)),
+    setAbout: (text: string) => change(() => backend.setAbout(text)),
     async signOut() {
       await backend.signOut();
       forget();

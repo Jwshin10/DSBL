@@ -38,6 +38,10 @@ export function formatDate(ms: number, timeZone?: string): string {
   return format(ms, { dateStyle: 'long' }, timeZone);
 }
 
+export function formatMonth(ms: number): string {
+  return format(ms, { month: 'long', year: 'numeric' });
+}
+
 export function formatDateTime(ms: number, timeZone?: string): string {
   return format(ms, { dateStyle: 'medium', timeStyle: 'short' }, timeZone);
 }

@@ -72,6 +72,8 @@ export const supabaseBackend: Backend = {
 
   overview: () => call<Overview>('friends_overview'),
   setUsername: (name) => call('set_username', { name }),
+  setAvatar: (code) => call('set_avatar', { code }),
+  setAbout: (words) => call('set_about', { words }),
   requestFriend: (username) => call<RequestResult>('request_friend', { name: username }),
   answerFriend: (person, accept) => call('answer_friend', { person, accept }),
   removeFriend: (person) => call('remove_friend', { person }),

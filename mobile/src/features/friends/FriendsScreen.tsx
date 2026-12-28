@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 
+import { avatarOf } from '@/core/avatar';
 import { tidyUsername, validUsername, type Person } from '@/core/friends';
 import { useAppActive, useFriends } from '@/features/hooks';
 import { friends } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, Input, Message, RoundButton, Screen, Section, Sheet, space, T, useTheme } from '@/ui';
+import { Avatar, Button, Card, Icon, Input, Message, Screen, Section, space, T } from '@/ui';
 
+import { AvatarEditor } from './AvatarEditor';
 import { askToTurnOn } from './backup';
 import { ChooseUsername, SignIn } from './SignIn';
 import { useTask } from './useTask';
@@ -18,6 +20,7 @@ const REFRESH_EVERY = 15_000;
 export function FriendsScreen() {
   const { configured, accountID, overview } = useFriends();
   const [failed, setFailed] = useState(false);
+  const [later, setLater] = useState(false);
   const active = useAppActive();
 
   // Requests can arrive while this is open.
@@ -46,20 +49,21 @@ export function FriendsScreen() {
     );
   }
   if (!overview.username) return <ChooseUsername />;
-  return <Everyone username={overview.username} offline={failed} />;
+  const me = { id: accountID, username: overview.username, avatar: overview.avatar };
+  // Null until they have chosen one, which people from before avatars haven't either.
+  if (overview.avatar === null && !later) {
+    return <AvatarEditor start={avatarOf(me)} onLater={() => setLater(true)} />;
+  }
+  return <Everyone me={me} offline={failed} />;
 }
 
-function Everyone({ username, offline }: { username: string; offline: boolean }) {
-  const theme = useTheme();
+function Everyone({ me, offline }: { me: Person; offline: boolean }) {
   const router = useRouter();
   const { overview, waiting, tooLarge, backup } = useFriends();
   const [name, setName] = useState('');
-  const [options, setOptions] = useState<Person | null>(null);
-  const [renaming, setRenaming] = useState(false);
   const adding = useTask();
   const other = useTask();
   if (!overview) return null;
-  if (renaming) return <ChooseUsername current={username} onDone={() => setRenaming(false)} />;
 
   const wanted = tidyUsername(name);
   const add = () =>
@@ -80,6 +84,10 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
     <Screen>
       {offline && <T dim>{s.failed}</T>}
       {other.message && <T dim accessibilityLiveRegion="polite">{other.message}</T>}
+
+      <Card>
+        <ProfileRow person={me} label={s.yourProfile} dim={s.yourProfile} onPress={() => router.push('/profile')} />
+      </Card>
 
       {/* Offered on a new phone, where nothing says the backup exists. */}
       {!backup.on && backup.removing === 0 && overview.backup > 0 && (
@@ -110,7 +118,7 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
         <Section title={s.requests}>
           {overview.incoming.map((p) => (
             <View key={p.id} style={{ gap: space.s }}>
-              <T variant="heading">{p.username}</T>
+              <Row person={p} />
               <View style={{ flexDirection: 'row', gap: space.s }}>
                 <Button style={{ flex: 1 }} kind="primary" label={s.accept} disabled={other.busy} onPress={() => void other.run(() => friends.answerFriend(p.id, true))} />
                 <Button style={{ flex: 1 }} label={s.decline} disabled={other.busy} onPress={() => void other.run(() => friends.answerFriend(p.id, false))} />
@@ -123,9 +131,10 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
       <Section title={s.list}>
         {overview.friends.length === 0 && <T dim>{s.none}</T>}
         {overview.friends.map((p) => (
-          <Row key={p.id} name={p.username}>
-            <RoundButton icon="more" size={40} background={theme.raised} label={s.options(p.username)} onPress={() => setOptions(p)} />
-          </Row>
+          <ProfileRow
+            key={p.id} person={p} label={s.openProfile(p.username)}
+            onPress={() => router.push({ pathname: '/profile', params: { id: p.id } })}
+          />
         ))}
         {waiting > 0 && <T dim variant="small">{s.waiting(waiting)}</T>}
         {tooLarge > 0 && <T dim variant="small">{s.tooLarge(tooLarge)}</T>}
@@ -134,7 +143,7 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
       {overview.outgoing.length > 0 && (
         <Section title={s.asked}>
           {overview.outgoing.map((p) => (
-            <Row key={p.id} name={p.username}>
+            <Row key={p.id} person={p}>
               <Button kind="plain" label={s.withdraw} disabled={other.busy} onPress={() => void other.run(() => friends.answerFriend(p.id, false))} />
             </Row>
           ))}
@@ -144,7 +153,7 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
       {overview.blocked.length > 0 && (
         <Section title={s.blocked}>
           {overview.blocked.map((p) => (
-            <Row key={p.id} name={p.username}>
+            <Row key={p.id} person={p} plain>
               <Button kind="plain" label={s.unblock} disabled={other.busy} onPress={() => void other.run(() => friends.unblock(p.id))} />
             </Row>
           ))}
@@ -152,47 +161,42 @@ function Everyone({ username, offline }: { username: string; offline: boolean })
       )}
 
       <Section title={s.account}>
-        <T>{s.signedInAs(username)}</T>
-        <Button label={s.changeUsername} onPress={() => setRenaming(true)} />
         <Button label={s.signOut} onPress={() => confirm(s.signOut, s.signOutBody, s.signOut, friends.signOut)} />
         <Button
           kind="danger" label={s.deleteAccount} busy={other.busy}
           onPress={() => confirm(s.deleteAccount, s.deleteAccountBody, s.deleteAccount, friends.deleteAccount)}
         />
       </Section>
-
-      <Sheet visible={options !== null} onClose={() => setOptions(null)}>
-        <T variant="heading">{options?.username}</T>
-        <Button
-          kind="danger" label={s.remove}
-          onPress={() => {
-            const p = options!;
-            confirm(s.removeTitle(p.username), s.removeBody, s.remove, () => {
-              setOptions(null);
-              return friends.removeFriend(p.id);
-            });
-          }}
-        />
-        <Button
-          kind="danger" label={s.block}
-          onPress={() => {
-            const p = options!;
-            confirm(s.blockTitle(p.username), s.blockBody, s.block, () => {
-              setOptions(null);
-              return friends.block(p.id);
-            });
-          }}
-        />
-      </Sheet>
     </Screen>
   );
 }
 
-function Row({ name, children }: { name: string; children: ReactNode }) {
+function Row({ person, plain, dim, children }: {
+  person: Person;
+  /** Without an avatar: the server doesn't say what blocked people look like. */
+  plain?: boolean;
+  /** A line under the name. */
+  dim?: string;
+  children?: ReactNode;
+}) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
-      <T style={{ flex: 1 }}>{name}</T>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s + 4, minHeight: 45 }}>
+      {!plain && <Avatar avatar={avatarOf(person)} />}
+      <View style={{ flex: 1 }}>
+        <T>{person.username}</T>
+        {dim && <T dim variant="small">{dim}</T>}
+      </View>
       {children}
     </View>
+  );
+}
+
+function ProfileRow({ person, label, dim, onPress }: { person: Person; label: string; dim?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+      <Row person={person} dim={dim}>
+        <Icon name="right" size={20} />
+      </Row>
+    </Pressable>
   );
 }
