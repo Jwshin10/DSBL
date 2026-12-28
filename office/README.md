@@ -81,6 +81,7 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | Starting and closing the app | `app/start.mjs`, `app/main.mjs` |
 | The window | `app/browser.mjs`, and `public/bridge.js` on the page's side |
 | The floor and the people | `public/scene.js`, `public/people.js` |
+| The lights: which rooms have a switch, and how dark an empty one is | `public/scene.js`, `LIGHTS` and `lamps` |
 | The picture of the rooms | `public/floor.webp` (places in `scene.js` are measured in its pixels) |
 
 `npm test` runs the tests, which use no tokens. To remove the office, delete the desktop icon and the `.agent-office` folder.

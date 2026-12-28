@@ -33,7 +33,7 @@ const at = (way, x, y, out = [], more = {}) => ({ way, ...point([x, y]), out: ou
 /** At a desk that faces the wall, we see someone's back while they work. */
 const BACK = { back: true }
 
-const SEATS = {
+export const SEATS = {
   coding: [
     ...[727, 838, 948].map((x) => at('coding', x, 162, [[x, 174], [660, 174], [660, 296]], { label: 178 })),
     ...[793, 887, 708, 970].map((x) => at('coding', x, 270, [[x, 296]], { ...BACK, label: 283 })),
@@ -60,8 +60,8 @@ const HOME = {
   mina: at('middle', 868, 432, [], { label: 436 }),
   gus: at('west', 292, 508),
 }
-const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
-const BREAK = [
+export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
+export const BREAK = [
   [1105, 800], [1212, 798], [1427, 795], [1015, 805], [1300, 800], [1541, 795], [1258, 785], [1160, 822], [1484, 822], [1240, 765], [1060, 822], [1395, 822], [1130, 752], [1366, 815],
 ].map(([x, y]) => at('breakRoom', x, y, [[x, y]]))
 const DOOR = at('outside', 836, 862)
@@ -78,6 +78,31 @@ const FRONT = [
   ...[[197, 768], [253, 768], [517, 768], [601, 768]].map(([x, y]) => ({ line: 803, parts: [[x - 16, y, x + 16, y + 28]] })),
   { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411]] },
 ]
+
+/** The rooms with a light switch: their outline, and the sign that stays readable in the dark. The lobby is always lit. */
+const LIGHTS = {
+  conference: { outline: [[122, 50], [560, 50], [560, 312], [122, 312]], sign: [234, 56, 449, 97] },
+  coding: { outline: [[575, 50], [1104, 50], [1104, 306], [575, 306]], sign: [719, 56, 946, 101] },
+  studio: { outline: [[1115, 50], [1553, 50], [1562, 312], [1115, 312]], sign: [1204, 56, 1456, 97] },
+  design: { outline: [[98, 570], [345, 570], [345, 602], [390, 602], [390, 722], [436, 722], [436, 634], [692, 634], [694, 827], [84, 827]], sign: [512, 647, 592, 678] },
+  breakRoom: { outline: [[984, 634], [1343, 634], [1343, 738], [1390, 738], [1390, 634], [1582, 634], [1594, 827], [980, 827]], sign: [1085, 628, 1208, 660] },
+}
+for (const room of Object.values(LIGHTS)) room.outline = room.outline.map(([x, y]) => [px(x), px(y)])
+/** Everything but the building, which has its own lights. */
+const BUILDING = [[108, 30], [1583, 30], [1640, 902], [36, 902]].map(([x, y]) => [px(x), px(y)])
+
+/** The room someone stands in, or null for the lobby and outside. */
+export function roomAt({ x, y }) {
+  for (const [name, { outline }] of Object.entries(LIGHTS)) {
+    let inside = false
+    outline.forEach(([ax, ay], i) => {
+      const [bx, by] = outline.at(i - 1)
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
+    })
+    if (inside) return name
+  }
+  return null
+}
 
 /** Rewards for finished work, in the order they arrive. */
 export const REWARDS = [
@@ -135,6 +160,8 @@ export function createScene(canvas, { onPick }) {
   let sending = 0
   let picked = null
   let last = performance.now()
+  // For each room: how bright it is, from 0 to 1, and when someone was last in it
+  const lights = new Map(Object.keys(LIGHTS).map((name) => [name, { level: null, seen: -Infinity }]))
 
   // ---- Who should be where ----------------------------------------------------
 
@@ -217,11 +244,40 @@ export function createScene(canvas, { onPick }) {
     ctx.fillRect(x, y, w, h)
   }
 
-  /** Evening comes to the office at the real time of day. */
-  function light(date) {
+  function outlined(outline) {
+    outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+    ctx.closePath()
+  }
+
+  /** Evening comes to the city at the real time of day. Inside, the lamps decide. */
+  function evening(date) {
     const hour = date.getHours() + date.getMinutes() / 60
-    const dark = hour < 6 || hour >= 20 ? 0.3 : hour < 8 || hour >= 18 ? 0.12 : 0
-    if (dark) r(`rgba(18,20,58,${dark})`, 0, 0, W, H)
+    const dark = hour < 6 || hour >= 20 ? 0.4 : hour < 8 || hour >= 18 ? 0.18 : 0
+    if (!dark) return
+    ctx.beginPath()
+    ctx.rect(0, 0, W, H)
+    outlined(BUILDING)
+    ctx.fillStyle = `rgba(18,20,58,${dark})`
+    ctx.fill('evenodd')
+  }
+
+  /** A room's light is on while someone is in it, and goes off a moment after the last one leaves. */
+  function lamps(now, dt) {
+    for (const actor of people.values()) {
+      const room = roomAt(actor)
+      if (room) lights.get(room).seen = now
+    }
+    for (const [name, light] of lights) {
+      const goal = now - light.seen < 1500 ? 1 : 0
+      const step = still.matches || light.level === null ? 1 : dt * 4
+      light.level = goal ? Math.min(1, (light.level ?? 0) + step) : Math.max(0, (light.level ?? 0) - step)
+      if (light.level === 1) continue
+      ctx.beginPath()
+      outlined(LIGHTS[name].outline)
+      ctx.fillStyle = `rgba(22,26,62,${0.58 * (1 - light.level)})`
+      ctx.fill()
+      front([LIGHTS[name].sign])
+    }
   }
 
   /** Cuts pieces out of the picture again, so that people can stand behind them. */
@@ -429,7 +485,8 @@ export function createScene(canvas, { onPick }) {
       })])
     }
     for (const [, paint] of layers.sort((a, b) => a[0] - b[0])) paint()
-    light(new Date())
+    evening(new Date())
+    lamps(now, dt)
     for (const [id, actor] of list) {
       if (actor.leaving) continue
       const seated = !actor.path.length && actor.place.label
