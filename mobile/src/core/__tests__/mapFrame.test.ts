@@ -1,6 +1,6 @@
-import { offset } from '../geo';
+import { distance, offset } from '../geo';
 import {
-  fitOf, followed, glowScale, iconScale, measuredFrame, nearestOnScreen, onScreen, openScale, pointsPerMetre, project, type MapFrame,
+  fitOf, followed, glowScale, iconScale, measuredFrame, nearestOnScreen, onScreen, openScale, pointsPerMetre, project, regionAround, type MapFrame,
 } from '../mapFrame';
 import { tuning } from '../tuning';
 
@@ -101,4 +101,25 @@ test('open pins never grow when zooming out, and never outgrow locked ones', () 
     expect(now).toBeGreaterThanOrEqual(0.28);
     before = now;
   }
+});
+
+test('moving in on one place puts it in the middle, at walking distance', () => {
+  const region = regionAround([home], 230);
+  expect(region.latitude).toBeCloseTo(home.latitude, 9);
+  expect(region.longitude).toBeCloseTo(home.longitude, 9);
+  const edge = { latitude: home.latitude, longitude: home.longitude + region.longitudeDelta };
+  expect(distance(home, edge)).toBeCloseTo(230, 0);
+});
+
+test('moving in on several places keeps all of them in view', () => {
+  const spread: [typeof home, ...(typeof home)[]] = [home, offset(home, 3000, 90), offset(home, 5000, 180)];
+  const region = regionAround(spread, 230);
+  for (const p of spread) {
+    expect(Math.abs(p.latitude - region.latitude)).toBeLessThan(region.latitudeDelta / 2);
+    expect(Math.abs(p.longitude - region.longitude)).toBeLessThan(region.longitudeDelta / 2);
+  }
+  // Also on both sides of the date line.
+  const line = regionAround([{ latitude: 0, longitude: 179.99 }, { latitude: 0, longitude: -179.99 }], 230);
+  expect(Math.abs(line.longitude)).toBeCloseTo(180, 6);
+  expect(line.longitudeDelta).toBeLessThan(0.1);
 });

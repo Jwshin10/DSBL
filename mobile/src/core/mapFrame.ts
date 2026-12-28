@@ -125,3 +125,25 @@ export function nearestOnScreen<T extends { coordinate: Coordinate }>(
   }
   return best;
 }
+
+const METRES_PER_DEGREE = 111_195;
+
+/** What the map must show for all of these to be in view, with room around them, and at least `least` metres across. */
+export function regionAround(
+  places: readonly [Coordinate, ...Coordinate[]], least: number,
+): Coordinate & { latitudeDelta: number; longitudeDelta: number } {
+  const [first] = places;
+  const north = places.map((p) => p.latitude);
+  // The short way around the world from the first.
+  const east = places.map((p) => ((p.longitude - first.longitude + 540) % 360) - 180);
+  const [south, top, west, right] = [Math.min(...north), Math.max(...north), Math.min(...east), Math.max(...east)];
+  const latitude = (south + top) / 2;
+  const across = least / (METRES_PER_DEGREE * Math.cos((latitude * Math.PI) / 180));
+  return {
+    latitude,
+    longitude: ((first.longitude + (west + right) / 2 + 540) % 360) - 180,
+    // The width decides, unless the places are further apart north to south.
+    latitudeDelta: Math.max(0.0001, (top - south) * 1.5),
+    longitudeDelta: Math.min(360, Math.max(across, (right - west) * 1.5)),
+  };
+}
