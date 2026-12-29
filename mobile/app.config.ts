@@ -6,14 +6,27 @@ import type { ExpoConfig } from 'expo/config';
  */
 const bundleIdentifier = process.env.DSBL_BUNDLE_ID ?? 'com.dsbl.app.dev';
 
-/** The project on expo.dev, set by whatever publishes or builds there. Not a secret. */
-const projectId = process.env.EXPO_PROJECT_ID;
+/** The project on expo.dev. Not a secret: every published version names it. */
+const projectId = process.env.EXPO_PROJECT_ID ?? '52478788-ab17-4033-aae8-3932a4d82efa';
+
+/**
+ * Stops a build for the App Store that would quietly lack friends and backup, or let people fake
+ * their location. The values come from the "production" environment on expo.dev: see the README.
+ */
+if (process.env.EAS_BUILD_PROFILE === 'production') {
+  if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_KEY) {
+    throw new Error('EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY are missing. See "Full builds" in mobile/README.md.');
+  }
+  if (process.env.EXPO_PUBLIC_DEVELOPER) {
+    throw new Error('EXPO_PUBLIC_DEVELOPER must not be set for the App Store: it lets people fake their location.');
+  }
+}
 
 /**
  * Only the version published for Expo Go updates over the internet (see
  * .github/workflows/publish.yml). Full builds never contact Expo: see SPEC.md section 12.
  */
-const forExpoGo = process.env.DSBL_PUBLISH === '1' && projectId;
+const forExpoGo = process.env.DSBL_PUBLISH === '1';
 
 const uses = {
   photos: 'Linger looks for photos and videos you’ve taken and asks which ones to keep as memories.',
@@ -95,7 +108,7 @@ const config: ExpoConfig = {
   // Expo Go accepts only updates made for its own SDK version.
   runtimeVersion: { policy: 'sdkVersion' },
   updates: forExpoGo ? { url: `https://u.expo.dev/${projectId}` } : { enabled: false },
-  extra: projectId ? { eas: { projectId } } : undefined,
+  extra: { eas: { projectId } },
   experiments: { typedRoutes: true },
 };
 
