@@ -160,14 +160,17 @@ export function AddFromPhotosScreen() {
 async function toDraft(asset: ImagePicker.ImagePickerAsset): Promise<Draft> {
   const exif = asset.exif as Exif | null | undefined;
   const assetID = asset.assetId ? normalizeAssetID(asset.assetId) : null;
-  const known = assetID ? await fromLibrary(assetID) : null;
+  const capturedAt = exifDate(exif);
+  const at = exifCoordinate(exif);
+  // Only asked when the file doesn't say, so picking many photos doesn't wait on the library.
+  const known = assetID && (capturedAt === null || at === null) ? await fromLibrary(assetID) : null;
   return {
     key: assetID ?? makeID(),
     kind: asset.type === 'video' ? 'video' : 'photo',
     assetID,
     fileUri: asset.uri,
-    capturedAt: exifDate(exif) ?? known?.capturedAt ?? null,
-    at: exifCoordinate(exif) ?? known?.at ?? null,
+    capturedAt: capturedAt ?? known?.capturedAt ?? null,
+    at: at ?? known?.at ?? null,
     accuracy: null,
     locationSource: 'photoMetadata',
     heading: exifHeading(exif),

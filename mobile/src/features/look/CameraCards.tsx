@@ -1,5 +1,5 @@
 import { CameraView } from 'expo-camera';
-import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -43,8 +43,9 @@ const FOLLOW_PER_SECOND = 14;
 /**
  * The live camera with cards drawn over it by direction. Readings arrive on the JavaScript
  * thread; smoothing and placement run on the UI thread, so cards never stutter.
+ * Memoised, as the screen around it redraws with every location fix.
  */
-export function CameraCards({
+export const CameraCards = memo(function CameraCards({
   memories, near, revealed, paused, onReveal, onOpen,
 }: {
   memories: OpenMemory[];
@@ -112,25 +113,18 @@ export function CameraCards({
       ? cards.length === 0 ? strings.look.compassNear : strings.look.compassPoor
       : vectors.length === 0 ? strings.look.nothingClose : null;
   const focal = focalLength(height, tuning.cameraFieldOfView);
-
-  return (
-    <View style={styles.fill}>
-      <CameraView style={StyleSheet.absoluteFill} facing="back" active={!paused} animateShutter={false} />
-      {orbs.map(({ place, vector }) => (
-        <EdgeGlow
-          key={place.id} vector={vector} light={place.light}
-          matrix={current} focal={focal} width={width} height={height}
-        />
-      ))}
-      {orbs.map(({ place, vector }) => (
-        <FloatingCard key={place.id} vector={vector} matrix={current} focal={focal} width={width} height={height}>
-          <LockedOrb owner={place.owner ?? me} togo={place.togo} light={place.light} />
-        </FloatingCard>
-      ))}
-      {cards.map(({ memory, vector }) => (
+  // Places in sight move with every step, but open memories don't: kept apart, their cards
+  // aren't redrawn along with the orbs.
+  const cardGlows = useMemo(
+    () =>
+      cards.map(({ memory, vector }) => (
         <EdgeGlow key={memory.id} vector={vector} matrix={current} focal={focal} width={width} height={height} />
-      ))}
-      {cards.map(({ memory, vector }) => (
+      )),
+    [cards, current, focal, width, height],
+  );
+  const floatingCards = useMemo(
+    () =>
+      cards.map(({ memory, vector }) => (
         <FloatingCard
           key={memory.id}
           vector={vector}
@@ -148,7 +142,26 @@ export function CameraCards({
             onOpen={() => onOpen(memory)}
           />
         </FloatingCard>
+      )),
+    [cards, current, focal, width, height, me, people, revealed, onReveal, onOpen],
+  );
+
+  return (
+    <View style={styles.fill}>
+      <CameraView style={StyleSheet.absoluteFill} facing="back" active={!paused} animateShutter={false} />
+      {orbs.map(({ place, vector }) => (
+        <EdgeGlow
+          key={place.id} vector={vector} light={place.light}
+          matrix={current} focal={focal} width={width} height={height}
+        />
       ))}
+      {orbs.map(({ place, vector }) => (
+        <FloatingCard key={place.id} vector={vector} matrix={current} focal={focal} width={width} height={height}>
+          <LockedOrb owner={place.owner ?? me} togo={place.togo} light={place.light} />
+        </FloatingCard>
+      ))}
+      {cardGlows}
+      {floatingCards}
       <EdgeArrow side="left" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       <EdgeArrow side="right" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       {message && (
@@ -163,7 +176,7 @@ export function CameraCards({
       )}
     </View>
   );
-}
+});
 
 type View3D = { matrix: SharedValue<Matrix | null>; focal: number; width: number; height: number };
 

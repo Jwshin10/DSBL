@@ -1,6 +1,6 @@
 import { useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -55,6 +55,7 @@ export function LookScreen() {
   /** Orbs tapped on this visit, which now show their card. */
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
   const [viewing, setViewing] = useState<OpenMemory | null>(null);
+  const reveal = useCallback((id: string) => setRevealed((ids) => new Set(ids).add(id)), []);
 
   const wantsGallery = chosen ? chosen === 'gallery' : preferGallery || screenReader;
   const cameraOn = camera?.granted ?? false;
@@ -137,7 +138,7 @@ export function LookScreen() {
         near={near}
         revealed={revealed}
         paused={viewing !== null}
-        onReveal={(id) => setRevealed((ids) => new Set(ids).add(id))}
+        onReveal={reveal}
         onOpen={setViewing}
       />
     );

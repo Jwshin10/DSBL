@@ -113,17 +113,31 @@ export function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<strin
   return next;
 }
 
-/** There can be hundreds, so one is drawn again only when it changes, not with every tap or letter typed. */
-export const Tile = memo(function Tile({
-  asset, uri = asset.assetID, selected, missing, label, onPress,
-}: {
+type TileProps = {
   asset: Pick<FoundAsset, 'assetID' | 'kind' | 'durationMs'>;
   uri?: string;
   selected: boolean;
   missing: boolean;
   label: string;
   onPress: (assetID: string) => void;
-}) {
+};
+
+/**
+ * Suggestions are read afresh while a scan or a save runs, as new objects for the same photos.
+ * So the asset is compared by the parts a tile uses: add to these if it comes to use more.
+ */
+function sameTile(a: TileProps, b: TileProps) {
+  return (
+    a.asset.assetID === b.asset.assetID && a.asset.kind === b.asset.kind &&
+    a.asset.durationMs === b.asset.durationMs && a.uri === b.uri && a.selected === b.selected &&
+    a.missing === b.missing && a.label === b.label && a.onPress === b.onPress
+  );
+}
+
+/** There can be hundreds, so one is drawn again only when it changes, not with every tap or letter typed. */
+export const Tile = memo(function Tile({
+  asset, uri = asset.assetID, selected, missing, label, onPress,
+}: TileProps) {
   const theme = useTheme();
   const [large, setLarge] = useState(false);
   return (
@@ -163,7 +177,7 @@ export const Tile = memo(function Tile({
       )}
     </>
   );
-});
+}, sameTile);
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },

@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -32,19 +32,25 @@ export function MemoryHints({
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [hints, setHints] = useState<Hint[]>([]);
+  /** What the hints were last worked out from. */
+  const done = useRef('');
 
   useEffect(() => {
     let latest = 0;
-    async function update() {
+    /** `places` is new with every fix, mostly with only other distances. A map that moved is always asked again. */
+    async function update(mapMoved: boolean) {
+      // Forgotten rather than skipped over once, as a fix may overtake this before it finishes.
+      if (mapMoved) done.current = '';
       const turn = ++latest;
       const view = map.current;
       if (!view) return;
       const near = places.slice(0, tuning.mapHintCandidates);
       try {
-        const [camera, points] = await Promise.all([
-          view.getCamera(),
-          Promise.all(near.map((p) => view.pointForCoordinate(p.coordinate))),
-        ]);
+        const camera = await view.getCamera();
+        if (turn !== latest) return;
+        const from = JSON.stringify([camera, width, height, insets.top, near.map((p) => [p.id, p.coordinate])]);
+        if (from === done.current) return;
+        const points = await Promise.all(near.map((p) => view.pointForCoordinate(p.coordinate)));
         if (turn !== latest) return;
         const visible = { left: 0, top: insets.top, right: width, bottom: height - BOTTOM };
         const away = near
@@ -52,12 +58,13 @@ export function MemoryHints({
           .map((p) => ({ id: p.id, angle: bearing(camera.center, p.coordinate) - (camera.heading ?? 0) }));
         const next = spreadOut(away, tuning.mapHints, 30);
         setHints((shown) => (sameHints(shown, next) ? shown : next));
+        done.current = from;
       } catch {
         // The map isn't ready. It says so when it is, by moving.
       }
     }
-    void update();
-    const stop = moved.subscribe(() => void update());
+    void update(false);
+    const stop = moved.subscribe(() => void update(true));
     return () => {
       latest = -1;
       stop();

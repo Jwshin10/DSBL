@@ -21,6 +21,7 @@ import { mediaFiles } from './native/media';
 import { photoLibrary } from './native/photos';
 import { clearPreviews } from './native/previews';
 import { makeID, systemClock } from './native/system';
+import { oneAtATime } from './oneAtATime';
 import { saveMemory, type SaveInput, type SaveResult } from './saveMemory';
 import { createScanner } from './scanner';
 import { createSignal } from './signal';
@@ -82,12 +83,15 @@ export function setAppearance(mode: AppearanceMode) {
   showAppearance();
 }
 
-/** Failures here only delay arrival alerts, so they must not interrupt what the user is doing. */
-export function refreshArrivals() {
+/**
+ * Failures here only delay arrival alerts, so they must not interrupt what the user is doing.
+ * One at a time, as saving a batch asks after every item.
+ */
+export const refreshArrivals = oneAtATime(() =>
   arrivals.refresh().catch((error: unknown) => {
     if (__DEV__) console.warn('Could not refresh geofences', error);
-  });
-}
+  }),
+);
 
 /** Fetches what friends left at a place that is open. */
 export function loadFriendPlace(id: string) {
