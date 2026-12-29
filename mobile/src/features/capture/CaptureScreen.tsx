@@ -395,12 +395,12 @@ function Review({
       <PixelBox fill={theme.surface} line={theme.line} style={styles.print}>
         <View>
           {draft.kind === 'photo' ? (
-            <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
+            <Image source={draft.fileUri} contentFit="contain" style={styles.preview} accessibilityLabel={strings.look.photo} />
           ) : (
             <VideoPreview uri={draft.fileUri!} durationMs={draft.durationMs ?? 0} covered={covered || drawing} />
           )}
-          {/* Fitted as what's under it is. */}
-          <DoodleLayer doodle={doodle} fit={draft.kind === 'photo' ? 'cover' : 'contain'} />
+          {/* Both are shown whole, as when the memory is opened. */}
+          <DoodleLayer doodle={doodle} />
         </View>
       </PixelBox>
       <DoodleButton
