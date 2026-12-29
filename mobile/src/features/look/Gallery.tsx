@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, useWindowDimensions, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,13 @@ import { MemoryPage } from './MemoryPage';
 const MOSTLY_VISIBLE = { itemVisiblePercentThreshold: 60 };
 
 /** Open memories as full-screen pages, for when the camera isn't available or wanted, oldest first. */
-export function Gallery({ memories }: { memories: OpenMemory[] }) {
+export const Gallery = memo(function Gallery({
+  memories,
+}: {
+  memories: OpenMemory[];
+  /** Changes when a page's "3 days ago" would, so it is redrawn then. */
+  ages?: string;
+}) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(0);
@@ -63,4 +69,4 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
       )}
     </View>
   );
-}
+});

@@ -7,6 +7,7 @@ import { strings } from '@/strings';
 import { PlaceSheet } from '../PlaceSheet';
 
 let mockGlowFar = false;
+const mockCorrectable = jest.fn((): { placeID: string }[] => []);
 
 jest.mock('expo', () => ({ isRunningInExpoGo: () => true }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'id' }));
@@ -15,7 +16,7 @@ jest.mock('@/features/hooks', () => ({ useData: (read: () => unknown) => read() 
 jest.mock('@/features/saving/RenamePlace', () => ({ RenamePlace: () => null }));
 jest.mock('@/services/app', () => ({
   friends: {},
-  gate: { correctable: () => [] },
+  gate: { correctable: () => mockCorrectable() },
   placesChanged: jest.fn(),
   settings: { get: () => mockGlowFar },
 }));
@@ -55,4 +56,21 @@ test.each([{ open: true }, { near: true }])('offers no directions when %o', asyn
   await render(<PlaceSheet place={{ ...place, ...state }} onClose={jest.fn()} />);
   expect(screen.queryByText(strings.place.directions)).toBeNull();
   expect(screen.getByText(strings.map.lookAround)).toBeTruthy();
+});
+
+test('walking about does not ask again whether an older place can be corrected', async () => {
+  const view = await render(<PlaceSheet place={place} onClose={jest.fn()} />);
+  mockCorrectable.mockClear();
+  for (let i = 1; i <= 10; i++) await view.rerender(<PlaceSheet place={{ ...place, distance: 900 - i }} onClose={jest.fn()} />);
+  expect(mockCorrectable).not.toHaveBeenCalled();
+
+  // Something saved there since then can be.
+  mockCorrectable.mockReturnValue([{ placeID: 'p' }]);
+  await view.rerender(<PlaceSheet place={{ ...place, memoryCount: 2 }} onClose={jest.fn()} />);
+  expect(screen.getByText(strings.place.wrongLocation)).toBeTruthy();
+
+  // And stops being correctable as time passes, with nothing else changing.
+  mockCorrectable.mockReturnValue([]);
+  await view.rerender(<PlaceSheet place={{ ...place, memoryCount: 2, distance: 800 }} onClose={jest.fn()} />);
+  expect(screen.queryByText(strings.place.wrongLocation)).toBeNull();
 });

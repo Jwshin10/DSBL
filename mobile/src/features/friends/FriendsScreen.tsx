@@ -60,18 +60,8 @@ export function FriendsScreen() {
 function Everyone({ me, offline }: { me: Person; offline: boolean }) {
   const router = useRouter();
   const { overview, waiting, tooLarge, backup } = useFriends();
-  const [name, setName] = useState('');
-  const adding = useTask();
   const other = useTask();
   if (!overview) return null;
-
-  const wanted = tidyUsername(name);
-  const add = () =>
-    adding.run(async () => {
-      const result = await friends.requestFriend(wanted);
-      if (result === 'sent' || result === 'accepted') setName('');
-      return s.results[result];
-    });
 
   function confirm(title: string, body: string, yes: string, work: () => Promise<void>) {
     Alert.alert(title, body, [
@@ -98,21 +88,7 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
       )}
       {backup.on && backup.restoring !== 0 && <T dim>{strings.settings.restoring(backup.restoring)}</T>}
 
-      <Section title={s.add}>
-        <Input
-          value={name}
-          onChangeText={setName}
-          placeholder={s.addPlaceholder}
-          accessibilityLabel={s.addPlaceholder}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="send"
-          onSubmitEditing={() => validUsername(wanted) && void add()}
-        />
-        {adding.message && <T dim accessibilityLiveRegion="polite">{adding.message}</T>}
-        <Button kind="primary" label={s.ask} busy={adding.busy} disabled={!validUsername(wanted)} onPress={() => void add()} />
-        <Button icon="search" label={s.nearby} onPress={() => router.push('/nearby')} />
-      </Section>
+      <AddFriend />
 
       {overview.incoming.length > 0 && (
         <Section title={s.requests}>
@@ -168,6 +144,37 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
         />
       </Section>
     </Screen>
+  );
+}
+
+/** Holds the name being typed, so a keystroke doesn't redraw everyone in the list. */
+function AddFriend() {
+  const router = useRouter();
+  const [name, setName] = useState('');
+  const adding = useTask();
+  const wanted = tidyUsername(name);
+  const add = () =>
+    adding.run(async () => {
+      const result = await friends.requestFriend(wanted);
+      if (result === 'sent' || result === 'accepted') setName('');
+      return s.results[result];
+    });
+  return (
+    <Section title={s.add}>
+      <Input
+        value={name}
+        onChangeText={setName}
+        placeholder={s.addPlaceholder}
+        accessibilityLabel={s.addPlaceholder}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="send"
+        onSubmitEditing={() => validUsername(wanted) && void add()}
+      />
+      {adding.message && <T dim accessibilityLiveRegion="polite">{adding.message}</T>}
+      <Button kind="primary" label={s.ask} busy={adding.busy} disabled={!validUsername(wanted)} onPress={() => void add()} />
+      <Button icon="search" label={s.nearby} onPress={() => router.push('/nearby')} />
+    </Section>
   );
 }
 

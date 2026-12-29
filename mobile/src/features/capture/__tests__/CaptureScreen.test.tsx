@@ -284,6 +284,16 @@ describe('zoom', () => {
     await tap(strings.capture.flip);
     expect(mockCamera.zoom).toBe(0);
   });
+
+  // A new config is sent to the native side again, which a pinch would do on every step.
+  test('keeps one gesture config while zooming', async () => {
+    await render(<CaptureScreen />);
+    const config = () => (getByGestureTestId('camera-pinch') as unknown as { config: object }).config;
+    const first = config();
+    await pinch(2);
+    expect(mockCamera.zoom).toBeGreaterThan(0);
+    expect(config()).toBe(first);
+  });
 });
 
 describe('the flash', () => {

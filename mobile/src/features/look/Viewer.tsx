@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,7 +13,14 @@ import { MemoryPage } from './MemoryPage';
  * One memory brought forward. It holds its own copy, so if the place locks while someone is
  * watching they can finish. Changing it still goes through the gate.
  */
-export function Viewer({ memory: initial, onClose }: { memory: OpenMemory; onClose: () => void }) {
+export const Viewer = memo(function Viewer({
+  memory: initial, onClose,
+}: {
+  memory: OpenMemory;
+  /** Changes when "3 days ago" would, so the page is redrawn then. */
+  age?: string;
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const [memory, setMemory] = useState(initial);
   return (
@@ -29,4 +36,4 @@ export function Viewer({ memory: initial, onClose }: { memory: OpenMemory; onClo
       </View>
     </Modal>
   );
-}
+});

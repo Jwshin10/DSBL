@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { DeviceMotion } from 'expo-sensors';
 
-import { cameraDirection, declinationFrom, rotationMatrix, type Matrix } from '@/core/aim';
+import { cameraDirection, declinationFrom, rotationMatrix, type Matrix, type Rotation } from '@/core/aim';
 
 export type AimReading = {
   matrix: Matrix;
@@ -10,6 +10,21 @@ export type AimReading = {
   /** Whether saved directions can be trusted right now. */
   reliable: boolean;
 };
+
+/** The matrix is worked out when first asked for: the capture camera only needs it at the shutter. */
+class Reading implements AimReading {
+  private made: Matrix | null = null;
+
+  constructor(
+    private readonly rotation: Rotation,
+    readonly declination: number | null,
+    readonly reliable: boolean,
+  ) {}
+
+  get matrix(): Matrix {
+    return (this.made ??= rotationMatrix(this.rotation));
+  }
+}
 
 /** iOS compass accuracy as Expo reports it: 3 is within 20°, 2 within 35°, below that is poor. */
 const RELIABLE = 2;
@@ -33,7 +48,7 @@ export function watchAim(listener: (reading: AimReading) => void): () => void {
 
   DeviceMotion.setUpdateInterval(33);
   const motion = DeviceMotion.addListener(({ rotation }) => {
-    if (rotation) listener({ matrix: rotationMatrix(rotation), declination, reliable });
+    if (rotation) listener(new Reading(rotation, declination, reliable));
   });
   Location.watchHeadingAsync((h) => {
     declination = declinationFrom(h.trueHeading, h.magHeading) ?? declination;

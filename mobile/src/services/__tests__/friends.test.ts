@@ -165,6 +165,20 @@ describe('sharing', () => {
     expect(server.shared.size).toBe(0);
   });
 
+  test('with backup off, only what is shared is read', async () => {
+    const { friends, save, server, db } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    await save();
+    await save();
+    friends.share(memoryID, ['ben']);
+    const reads = jest.spyOn(db, 'all');
+    await friends.sync();
+    expect(reads.mock.calls.map(([sql]) => sql)).not.toContain('SELECT * FROM memory');
+    expect([...server.shared.keys()]).toEqual([memoryID]);
+    expect(friends.getSnapshot()).toMatchObject({ waiting: 0, backup: { on: false, total: 3 } });
+  });
+
   test('sends the files and the memory to the chosen friends', async () => {
     const { friends, save, server } = setup();
     await friends.refresh();

@@ -51,6 +51,8 @@ export type NearPlace = {
   /** How brightly it glows, up to 1. */
   light: number;
 };
+/** A card behind the phone. The same one each frame, so nothing is sent to the screen for it. */
+const BEHIND = { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }] };
 /** How fast cards catch up with the phone. Higher is snappier but shakier. */
 const FOLLOW_PER_SECOND = 14;
 
@@ -235,7 +237,7 @@ function FloatingCard({
   const style = useAnimatedStyle(() => {
     const m = matrix.get();
     const p = m && projectToScreen(m, glide.get(), focal, width, height);
-    if (!p || !p.inFront) return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }] };
+    if (!p || !p.inFront) return BEHIND;
     return {
       opacity: 1,
       transform: [{ translateX: p.x - CARD.width / 2 }, { translateY: p.y - CARD.height / 2 }],
@@ -314,11 +316,13 @@ function EdgeGlow({
   const fade = useDerivedValue(() => withTiming(shown.get(), { duration: 250 }));
   const style = useAnimatedStyle(() => {
     const m = matrix.get();
-    if (!m) return { opacity: 0 };
+    const lit = light * fade.get();
+    // Out, as for anything in view. Without a transform, nothing is sent to the screen.
+    if (!m || lit === 0) return { opacity: 0 };
     const { angle, away } = wayTo(m, glide.get());
     const at = edgePoint(angle, { left: 0, top: 0, right: width, bottom: height });
     return {
-      opacity: light * fade.get() * (0.65 - 0.35 * Math.min(1, away / 180)),
+      opacity: lit * (0.65 - 0.35 * Math.min(1, away / 180)),
       transform: [{ translateX: at.x - EDGE_GLOW / 2 }, { translateY: at.y - EDGE_GLOW / 2 }],
     };
   });

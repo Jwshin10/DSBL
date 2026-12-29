@@ -4,8 +4,7 @@ import type MapView from 'react-native-maps';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { bearing } from '@/core/geo';
-import { edgePoint, isInside, spreadOut } from '@/core/hints';
+import { edgePoint, isInside, mapAngle, spreadOut } from '@/core/hints';
 import { tuning } from '@/core/tuning';
 import type { Signal } from '@/services/signal';
 import type { PlaceView } from '@/services/unlockGate';
@@ -55,7 +54,7 @@ export function MemoryHints({
         const visible = { left: 0, top: insets.top, right: width, bottom: height - BOTTOM };
         const away = near
           .filter((_, i) => !isInside(points[i]!, visible))
-          .map((p) => ({ id: p.id, angle: bearing(camera.center, p.coordinate) - (camera.heading ?? 0) }));
+          .map((p) => ({ id: p.id, angle: mapAngle(camera.center, p.coordinate) - (camera.heading ?? 0) }));
         const next = spreadOut(away, tuning.mapHints, 30);
         setHints((shown) => (sameHints(shown, next) ? shown : next));
         done.current = from;

@@ -51,6 +51,18 @@ describe('dates', () => {
     expect(ago(365)).toEqual({ unit: 'year', count: 1 });
     expect(ago(365 * 4 + 1)).toEqual({ unit: 'year', count: 4 });
   });
+  test('years ago turn over on the anniversary, with or without a leap day between', () => {
+    const years = (then: Date, now: Date) => howLongAgo(then.getTime(), now.getTime()).count;
+    // 730 days, then 1096.
+    expect(years(new Date(2025, 5, 15, 18), new Date(2027, 5, 15, 19))).toBe(2);
+    expect(years(new Date(2025, 5, 15, 18), new Date(2027, 5, 15, 9))).toBe(2);
+    expect(years(new Date(2025, 5, 15, 18), new Date(2027, 5, 14, 19))).toBe(1);
+    expect(years(new Date(2025, 5, 15, 18), new Date(2028, 5, 14, 19))).toBe(2);
+    expect(years(new Date(2025, 5, 15, 18), new Date(2028, 5, 15, 9))).toBe(3);
+    // Taken on a leap day.
+    expect(years(new Date(2024, 1, 29, 12), new Date(2026, 1, 28, 12))).toBe(1);
+    expect(years(new Date(2024, 1, 29, 12), new Date(2026, 2, 1, 12))).toBe(2);
+  });
 });
 
 describe('scan rules', () => {

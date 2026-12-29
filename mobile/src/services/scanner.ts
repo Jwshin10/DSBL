@@ -9,6 +9,11 @@ import { inParallel } from './parallel';
 import type { Clock, LibraryAsset, PhotoLibrary } from './ports';
 
 const PAGE = 200;
+/** How far each page reaches back into the one before, to notice photos moving up the list. */
+const OVERLAP = 20;
+const STEP = PAGE - OVERLAP;
+/** A limit on going back, so that a scan ends whatever the library does. */
+const MOST_BACK = 100;
 const PARALLEL = 6;
 /** Pending photos checked for deletion on each scan, newest first. */
 const RECHECK = 1000;
@@ -40,19 +45,38 @@ export function createScanner(deps: {
     const sawAll = last !== null && access === 'full' && getSetting(db, 'scannedWith') === 'full';
     const filter = sawAll ? { modifiedSince: modifiedSince(last) } : { capturedSince: notBefore };
 
-    for (let offset = 0; ; offset += PAGE) {
-      const page = await photos.page({ ...filter, offset, limit: PAGE });
-      const known = knownAssets(db, page.map((a) => a.assetID));
-      const fresh = page.filter((a) => !known.has(a.assetID) && worthSuggesting(a, notBefore));
-      const found = (await inParallel(fresh, PARALLEL, locate)).filter((a) => a !== null);
-      // The user may have deleted everything while this ran.
-      if (getSetting(db, 'lookBackFrom') !== notBefore) return;
-      // Ones in an ignored area too: they are only hidden, so removing the area brings them back.
-      if (addPending(db, found, clock.now()) > 0) deps.onFound();
-      if (page.length < PAGE) break;
-    }
+    /** In the library as of this scan, so not worth asking about again. */
+    const listed = new Set<string>();
+    /** Unless the library changed meanwhile: one of them may be gone by now. */
+    let changed = false;
+    const unwatch = photos.onChange(() => void (changed = true));
+    try {
+      let back = 0;
+      for (let offset = 0; ;) {
+        const page = await photos.page({ ...filter, offset, limit: PAGE });
+        // Deleting moves what is further down up the list. With nothing in common with what has been
+        // listed, some may have moved past where this page starts, so go back for them.
+        if (offset > 0 && back < MOST_BACK && !page.some((a) => listed.has(a.assetID))) {
+          back++;
+          offset = Math.max(0, offset - STEP);
+          continue;
+        }
+        for (const a of page) listed.add(a.assetID);
+        const known = knownAssets(db, page.map((a) => a.assetID));
+        const fresh = page.filter((a) => !known.has(a.assetID) && worthSuggesting(a, notBefore));
+        const found = (await inParallel(fresh, PARALLEL, locate)).filter((a) => a !== null);
+        // The user may have deleted everything while this ran.
+        if (getSetting(db, 'lookBackFrom') !== notBefore) return;
+        // Ones in an ignored area too: they are only hidden, so removing the area brings them back.
+        if (addPending(db, found, clock.now()) > 0) deps.onFound();
+        if (page.length < PAGE) break;
+        offset += STEP;
+      }
 
-    await forgetDeleted();
+      await forgetDeleted(changed ? new Set() : listed);
+    } finally {
+      unwatch();
+    }
     if (getSetting(db, 'lookBackFrom') !== notBefore) return;
     setSetting(db, 'lastScanAt', startedAt);
     setSetting(db, 'scannedWith', access);
@@ -78,8 +102,8 @@ export function createScanner(deps: {
     }
   }
 
-  async function forgetDeleted() {
-    const pending = pendingAssets(db, RECHECK);
+  async function forgetDeleted(listed: ReadonlySet<string>) {
+    const pending = pendingAssets(db, RECHECK).filter((a) => !listed.has(a.assetID));
     const gone = await inParallel(pending, PARALLEL, async (a) =>
       (await photos.exists(a.assetID)) ? null : a.assetID,
     );

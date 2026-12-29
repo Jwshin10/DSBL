@@ -125,12 +125,14 @@ function Camera({
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(0);
-  const pinch = usePinchGesture({
+  // Made once: a new config would be sent to the native side again, on every step of a pinch.
+  const [pinchConfig] = useState(() => ({
     testID: 'camera-pinch',
     // Sets state, so not on the UI thread.
     runOnJS: true,
-    onUpdate: (e) => setZoom((current) => zoomBy(current, e.scaleChange)),
-  });
+    onUpdate: (e: { scaleChange: number }) => setZoom((current) => zoomBy(current, e.scaleChange)),
+  }));
+  const pinch = usePinchGesture(pinchConfig);
 
   useEffect(() => {
     let stop: (() => void) | undefined;

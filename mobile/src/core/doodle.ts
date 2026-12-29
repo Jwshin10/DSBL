@@ -99,10 +99,21 @@ export function strokeCells(stroke: Pick<Stroke, 'points' | 'brush'>, grid: Grid
 const pair = (n: number) => n.toString(36).padStart(2, '0');
 const cell = (c: Cell) => pair(c.x) + pair(c.y);
 
+/**
+ * A mark is never changed once made, so each is written out only once: while drawing, the length is
+ * checked on every step, and there can be thousands of points already down.
+ */
+const written = new WeakMap<Mark, string>();
+
 function writeMark(mark: Mark): string {
-  return mark.kind === 'stroke'
-    ? `s${mark.colour}${mark.brush}${mark.points.map(cell).join('')}`
-    : `t${stickers.indexOf(mark.sticker).toString(36)}${mark.colour}${mark.brush}${cell(mark.at)}`;
+  let text = written.get(mark);
+  if (text === undefined) {
+    text = mark.kind === 'stroke'
+      ? `s${mark.colour}${mark.brush}${mark.points.map(cell).join('')}`
+      : `t${stickers.indexOf(mark.sticker).toString(36)}${mark.colour}${mark.brush}${cell(mark.at)}`;
+    written.set(mark, text);
+  }
+  return text;
 }
 
 const write = (doodle: Doodle) =>

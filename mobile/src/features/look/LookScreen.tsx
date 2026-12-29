@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { howLongAgo } from '@/core/dates';
 import { bearing } from '@/core/geo';
 import { tuning } from '@/core/tuning';
 import { brightness } from '@/core/unlock';
 import { useAppActive, useData, useGate, useScreenReader } from '@/features/hooks';
-import { loadFriendPlace, settings } from '@/services/app';
+import { clock, loadFriendPlace, settings } from '@/services/app';
 import { aimAvailable } from '@/services/native/aim';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
@@ -55,6 +56,10 @@ export function LookScreen() {
   /** Orbs tapped on this visit, which now show their card. */
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set());
   const [viewing, setViewing] = useState<OpenMemory | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
+  // Full pages aren't redrawn with every fix, only when how long ago something was reads differently.
+  const now = clock.now();
+  const ago = (m: OpenMemory) => strings.ago(howLongAgo(m.capturedAt, now));
   const reveal = useCallback((id: string) => setRevealed((ids) => new Set(ids).add(id)), []);
 
   const wantsGallery = chosen ? chosen === 'gallery' : preferGallery || screenReader;
@@ -128,7 +133,7 @@ export function LookScreen() {
         </Screen>
       );
     }
-    if (gallery) return <Gallery memories={memories} />;
+    if (gallery) return <Gallery memories={memories} ages={memories.map(ago).join()} />;
     if (!camera || sensors === null) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
     // Leaving the app stops the camera and the sensors.
     if (!active) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
@@ -176,7 +181,7 @@ export function LookScreen() {
           />
         </View>
       )}
-      {viewing && <Viewer memory={viewing} onClose={() => setViewing(null)} />}
+      {viewing && <Viewer memory={viewing} age={ago(viewing)} onClose={closeViewer} />}
     </View>
   );
 }

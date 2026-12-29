@@ -45,6 +45,12 @@ export function getMemory(db: Db, id: string): MemoryRow | null {
 
 export const allMemories = (db: Db) => db.all<MemoryRow>('SELECT * FROM memory');
 
+/** The memories this account shares or backs up, without reading all the others. */
+export const sharedMemories = (db: Db, accountID: string) =>
+  db.all<MemoryRow>('SELECT * FROM memory WHERE id IN (SELECT memoryID FROM share WHERE accountID = ?)', [accountID]);
+
+export const memoryCount = (db: Db) => db.first<{ n: number }>('SELECT COUNT(*) AS n FROM memory')!.n;
+
 export function memoriesAt(db: Db, placeID: string): MemoryRow[] {
   return db.all<MemoryRow>('SELECT * FROM memory WHERE placeID = ? ORDER BY capturedAt', [placeID]);
 }
