@@ -42,6 +42,8 @@ export type SharedMemory = {
   note: string | null;
   media_path: string | null;
   thumbnail_path: string | null;
+  /** Left out when nothing is drawn; missing from a server without supabase/doodles.sql. */
+  doodle?: string | null;
 };
 export type FriendMemory = Omit<SharedMemory, 'place_id' | 'place_name' | 'latitude' | 'longitude'>;
 
@@ -323,6 +325,8 @@ export function createFriends(deps: {
       media_path: pathFor(row, 'mediaFilename'),
       thumbnail_path: pathFor(row, 'thumbnailFilename'),
       details,
+      // Only when there is one: a new property would change every key and send everything again.
+      ...(row.doodle ? { doodle: row.doodle } : null),
     };
     return { row, memory, people, backup, key: JSON.stringify([memory, people, backup]) };
   }
@@ -734,6 +738,7 @@ export function createFriends(deps: {
             timeZoneID: row.time_zone,
             heading: row.heading,
             note: row.note,
+            doodle: row.doodle ?? null,
             mediaUri: mediaUri ?? null,
             thumbnailUri: thumbnailUri ?? null,
             from,

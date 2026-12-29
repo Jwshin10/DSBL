@@ -1,5 +1,5 @@
 /**
- * Runs supabase/schema.sql, then profiles.sql, in a real Postgres and checks who can see what, calling it the way
+ * Runs supabase/schema.sql, then profiles.sql and doodles.sql, in a real Postgres and checks who can see what, calling it the way
  * the app does: as the `authenticated` role with one person's ID.
  *
  * `npm run test:server`. Uses Node's test runner, because Jest can't load the embedded Postgres.
@@ -70,6 +70,8 @@ before(async () => {
   await run('profiles.sql');
   // Somebody will run it twice.
   await run('profiles.sql');
+  await run('doodles.sql');
+  await run('doodles.sql');
 });
 after(() => db.close());
 
@@ -269,6 +271,41 @@ describe('sharing', () => {
     await call(ANA, 'delete_account()');
     expect(await call(BEN, 'friends_overview()')).toMatchObject({ friends: [] });
     expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
+  });
+});
+
+describe('drawings', () => {
+  const doodle = '1.1c.1c;s000101';
+  beforeEach(() => befriend(ANA, BEN, 'ben', 'ana'));
+
+  test('reach a friend who is at the place, and nobody further off', async () => {
+    await share([BEN], { doodle });
+    await expect(open(BEN, 51 + STEP)).rejects.toThrow('too_far');
+    expect(await open(BEN, 51)).toMatchObject([{ doodle }]);
+    expect(JSON.stringify(await as(BEN, 'select * from friend_places()'))).not.toContain(doodle);
+    await expect(call(null, 'open_friend_place($1, $2, 51, 0)', [ANA, PLACE])).rejects.toThrow('permission denied');
+  });
+
+  test('are backed up', async () => {
+    await share([], { doodle, details: {} }, ANA, true);
+    expect(await call(ANA, 'my_backup()')).toMatchObject([{ doodle }]);
+  });
+
+  test('are removed by saving without one, as older versions of the app do', async () => {
+    await share([BEN], { doodle });
+    await share([BEN]);
+    expect(await open(BEN, 51)).toMatchObject([{ doodle: null }]);
+  });
+
+  test('are kept with a report', async () => {
+    await share([BEN], { doodle });
+    await call(BEN, 'report_memory($1)', [MEMORY]);
+    await call(ANA, 'remove_memories()');
+    expect((await db.query('select doodle from linger.report')).rows).toEqual([{ doodle }]);
+  });
+
+  test('can only be so long', async () => {
+    await expect(share([BEN], { doodle: 'a'.repeat(20001) })).rejects.toThrow('check constraint');
   });
 });
 

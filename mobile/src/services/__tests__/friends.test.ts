@@ -24,7 +24,7 @@ function newServer() {
   return {
     online: true, account: 'me' as string | null, pins: [] as FriendPin[], tooLarge: false, opened: 0,
     files: new Set<string>(), shared: new Map<string, { memory: BackedUpMemory; people: string[]; backup: boolean }>(),
-    refuse: null as string | null, uploads: 0, friends: [ANA, BEN] as Friend[],
+    refuse: null as string | null, uploads: 0, friends: [ANA, BEN] as Friend[], left: LEFT,
     /** Replace to hold an upload open. */
     gate: () => Promise.resolve(),
   };
@@ -77,7 +77,7 @@ function setup(server = newServer()) {
       for (const file of server.files) if (!id || file.includes(id)) server.files.delete(file);
     },
     friendPlaces: async () => (reach(), server.pins),
-    openFriendPlace: async () => (reach(), server.opened++, [LEFT]),
+    openFriendPlace: async () => (reach(), server.opened++, [server.left]),
     hideFriendPlace: async () => void (server.pins = []),
     report: async () => void (server.pins = []),
     download: async (path) => {
@@ -847,5 +847,57 @@ describe('opened without a signal', () => {
     friends.share(memoryID, ['ben']);
     await expect(friends.refresh()).rejects.toThrow('refused');
     expect(friends.isBehind()).toBe(false);
+  });
+});
+
+describe('drawings', () => {
+  const doodle = '1.1c.1c;s000101';
+
+  test('go to friends, and follow being changed and removed', async () => {
+    const { friends, gate, goTo, save, server } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    friends.share(memoryID, ['ben']);
+    await friends.sync();
+    // Left out entirely, so memories sent before there were drawings aren't all sent again.
+    expect(server.shared.get(memoryID)!.memory).not.toHaveProperty('doodle');
+    gate.begin();
+    goTo(HERE);
+    gate.setDoodle(memoryID, doodle);
+    expect(friends.getSnapshot().waiting).toBe(0);
+    await friends.sync();
+    expect(server.shared.get(memoryID)!.memory.doodle).toBe(doodle);
+    gate.setDoodle(memoryID, null);
+    await friends.sync();
+    expect(server.shared.get(memoryID)!.memory).not.toHaveProperty('doodle');
+  });
+
+  test('come back from the backup', async () => {
+    const old = setup();
+    await old.friends.refresh();
+    const { memoryID } = await old.save();
+    old.db.run('UPDATE memory SET doodle = ?', [doodle]);
+    old.friends.setBackup(true);
+    await old.friends.sync();
+
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    phone.friends.setBackup(true);
+    await phone.friends.sync();
+    expect(phone.db.first('SELECT doodle FROM memory WHERE id = ?', [memoryID])).toMatchObject({ doodle });
+  });
+
+  test.each([
+    ['with the drawing', { ...LEFT, doodle }, doodle],
+    ['without one from a server that sends none', LEFT, null],
+  ])('arrive at a friend’s place %s', async (_, left, expected) => {
+    const { friends, gate, goTo, server } = setup();
+    server.pins = [PIN];
+    server.left = left;
+    gate.begin();
+    await friends.refresh();
+    goTo(HERE);
+    await settle();
+    expect(gate.memories(PIN_ID)[0]!.doodle).toBe(expected);
   });
 });

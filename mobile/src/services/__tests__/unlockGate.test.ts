@@ -247,3 +247,24 @@ test('a new fix reads nothing from the database unless something was written', a
   f.db.run('UPDATE memory SET note = ?', ['changed']);
   expect(gate.memories(placeID)[0]!.note).toBe('changed');
 });
+
+test('a drawing is shown and changed only while the place is open', async () => {
+  const { gate, save, fixAt } = await setup();
+  const { placeID, memoryID } = await save();
+  const doodle = '1.1c.1c;s000101';
+  fixAt(500);
+  expect(() => gate.setDoodle(memoryID, doodle)).toThrow(LockedError);
+  fixAt(0);
+  expect(gate.memories(placeID)[0]!.doodle).toBeNull();
+  const changed = jest.fn();
+  gate.subscribe(changed);
+  gate.setDoodle(memoryID, doodle);
+  expect(changed).toHaveBeenCalled();
+  expect(gate.memories(placeID)[0]!.doodle).toBe(doodle);
+  expect(JSON.stringify(gate.getSnapshot())).not.toContain(doodle);
+  gate.setDoodle(memoryID, 'scribble');
+  expect(gate.memories(placeID)[0]!.doodle).toBeNull();
+  gate.setDoodle(memoryID, doodle);
+  gate.setDoodle(memoryID, null);
+  expect(gate.memories(placeID)[0]!.doodle).toBeNull();
+});

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { Moment } from '@/core/moments';
 import { tuning } from '@/core/tuning';
 import type { FoundAsset } from '@/core/types';
+import { DoodleStrip } from '@/features/doodle/DoodleButton';
 import { useAreaName } from '@/features/hooks';
 import { Preview } from '@/features/saving/Preview';
 import { strings } from '@/strings';
@@ -15,7 +16,8 @@ import { LargeView } from './LargeView';
 const COLLAPSED = 12;
 
 export type MomentActions = {
-  onSave: (chosen: FoundAsset[], note: string) => void;
+  /** `doodles` has what was drawn, by asset. */
+  onSave: (chosen: FoundAsset[], note: string, doodles: ReadonlyMap<string, string>) => void;
   onSkip: () => void;
   onNotNow: () => void;
   /** Offered after skipping two moments at the same place. */
@@ -30,6 +32,7 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
   const [note, setNote] = useState('');
+  const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(new Map());
   const { assets } = moment;
   const shown = expanded ? assets : assets.slice(0, COLLAPSED);
   const picked = assets.filter((a) => chosen.has(a.assetID));
@@ -79,6 +82,11 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
         <Button kind="plain" label={strings.suggestions.showAll(assets.length)} onPress={() => setExpanded(true)} />
       )}
 
+      <DoodleStrip
+        items={picked.map((a) => ({ key: a.assetID, uri: a.assetID, kind: a.kind === 'video' ? 'video' : 'photo' }))}
+        doodles={doodles}
+        onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
+      />
       {picked.length > 0 && (
         <Input
           value={note}
@@ -93,7 +101,7 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
         kind="primary"
         label={strings.suggestions.save(picked.length)}
         disabled={picked.length === 0}
-        onPress={() => onSave(picked, note)}
+        onPress={() => onSave(picked, note, doodles)}
       />
       <View style={styles.row}>
         <Button style={styles.half} label={strings.suggestions.skip} onPress={onSkip} />
@@ -110,6 +118,16 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
 export function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
   const next = new Set(ids);
   if (!next.delete(id)) next.add(id);
+  return next;
+}
+
+/** The drawings with one added or changed, or taken away if there is none. */
+export function withDoodle(
+  doodles: ReadonlyMap<string, string>, key: string, doodle: string | null,
+): ReadonlyMap<string, string> {
+  const next = new Map(doodles);
+  if (doodle) next.set(key, doodle);
+  else next.delete(key);
   return next;
 }
 

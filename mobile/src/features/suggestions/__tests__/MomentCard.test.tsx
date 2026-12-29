@@ -22,6 +22,15 @@ jest.mock('expo-video', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { useVideoPlayer: (uri: string) => mockUseVideoPlayer(uri), VideoView: View };
 });
+// Stands in for the editor: finishes with one dot.
+jest.mock('@/features/doodle/DoodleEditor', () => {
+  const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    DoodleEditor: ({ onDone }: { onDone: (doodle: string) => void }) => (
+      <Pressable accessibilityRole="button" accessibilityLabel="drawn" onPress={() => onDone('1.1c.1c;s000000')} />
+    ),
+  };
+});
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('expo-image', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -54,6 +63,20 @@ test('tiles are not stretched by the row they wrap in', async () => {
   await render(<Tile asset={asset('one', 'photo')} selected={false} missing={false} label="Photo" onPress={() => undefined} />);
   await act(async () => undefined);
   expect(StyleSheet.flatten(screen.getByRole('checkbox').props.style)).toMatchObject({ aspectRatio: 1, alignSelf: 'flex-start' });
+});
+
+test('keeps a drawing with the photo it was made on', async () => {
+  const assets = [asset('one', 'photo'), asset('two', 'photo')];
+  const moment = { key: 'k', assets, coordinate: null, startsAt: null, missingLocation: [] } as unknown as Moment;
+  const onSave = jest.fn();
+  const nothing = () => undefined;
+  await render(<MomentCard moment={moment} onSave={onSave} onSkip={nothing} onNotNow={nothing} onChangeDate={nothing} />);
+  expect(screen.queryByText(strings.doodle.drawOnAny)).toBeNull();
+  await fireEvent.press(screen.getByText(strings.suggestions.selectAll));
+  await fireEvent.press(screen.getByRole('button', { name: strings.doodle.drawOn('photo', 2) }));
+  await fireEvent.press(screen.getByRole('button', { name: 'drawn' }));
+  await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(2) }));
+  expect(onSave.mock.lastCall![2]).toEqual(new Map([['ph://two', '1.1c.1c;s000000']]));
 });
 
 describe('holding a tile', () => {

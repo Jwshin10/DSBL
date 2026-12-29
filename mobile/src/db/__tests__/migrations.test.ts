@@ -39,3 +39,15 @@ test('foreign keys are on', () => {
       locationSource, savedAt, placeID) VALUES ('m', 'note', 1, 'UTC', 1, 1, 'userPicked', 1, 'nope')`),
   ).toThrow();
 });
+
+test('memories from before drawings have none, and their places keep their seals', () => {
+  const db = memoryDb({ migrated: false });
+  // As far as seals, without drawings.
+  migrate(db, migrations.slice(0, 4));
+  db.run(`INSERT INTO place (id, latitude, longitude, createdAt, seal) VALUES ('p', 1, 2, 3, 'cat')`);
+  db.run(`INSERT INTO memory (id, kind, capturedAt, timeZoneID, latitude, longitude,
+    locationSource, savedAt, placeID) VALUES ('m', 'note', 1, 'UTC', 1, 1, 'userPicked', 1, 'p')`);
+  migrate(db);
+  expect(db.first('SELECT id, doodle FROM memory')).toMatchObject({ id: 'm', doodle: null });
+  expect(db.first('SELECT seal FROM place')).toMatchObject({ seal: 'cat' });
+});

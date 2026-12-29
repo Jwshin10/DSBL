@@ -100,6 +100,10 @@ export const migrations: readonly string[] = [
   `,
   // 4: a symbol of the user's choosing on a place
   `ALTER TABLE place ADD COLUMN seal TEXT`,
+  // 5: drawings on memories, as the text in core/doodle.ts
+  `
+  ALTER TABLE memory ADD COLUMN doodle TEXT;
+  `,
 ];
 
 export function migrate(db: Db, steps: readonly string[] = migrations): void {

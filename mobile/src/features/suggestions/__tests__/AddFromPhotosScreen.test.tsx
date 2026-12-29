@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { strings } from '@/strings';
 import { formatDateTime } from '@/ui/format';
@@ -13,7 +13,17 @@ jest.mock('expo-image-picker', () => ({
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), dismissAll: jest.fn() }) }));
 jest.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
-jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: () => null }));
+const mockSaving = jest.fn();
+jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: (props: object) => (mockSaving(props), null) }));
+// Stands in for the editor: finishes with one dot.
+jest.mock('@/features/doodle/DoodleEditor', () => {
+  const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    DoodleEditor: ({ onDone }: { onDone: (doodle: string) => void }) => (
+      <Pressable accessibilityRole="button" accessibilityLabel="drawn" onPress={() => onDone('1.1c.1c;s000000')} />
+    ),
+  };
+});
 jest.mock('@/features/saving/WhenStep', () => ({ WhenStep: () => null }));
 jest.mock('@/features/saving/Preview', () => ({ Preview: () => null }));
 jest.mock('@/features/hooks', () => ({ useAreaName: () => null, useAppActive: () => true }));
@@ -60,4 +70,12 @@ test('asks the library for what the file does not say', async () => {
   await open(picked('bare', null), picked('dated', date), picked('placed', gps));
   expect(mockLocation.mock.calls).toEqual([['ph://bare'], ['ph://dated'], ['ph://placed']]);
   expect(screen.getByText(formatDateTime(new Date(2024, 0, 2, 3, 4).getTime()))).toBeTruthy();
+});
+
+test('saves a drawing with the photo it was made on', async () => {
+  await open(picked('one', { ...date, ...gps }));
+  await fireEvent.press(screen.getByRole('button', { name: strings.doodle.draw }));
+  await fireEvent.press(screen.getByRole('button', { name: 'drawn' }));
+  await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(1) }));
+  expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ doodle: '1.1c.1c;s000000' }]);
 });

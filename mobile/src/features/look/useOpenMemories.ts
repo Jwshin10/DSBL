@@ -29,6 +29,8 @@ function sameContent(a: readonly OpenMemory[], b: readonly OpenMemory[]): boolea
   const byID = new Map(b.map((m) => [m.id, m]));
   return a.every((m) => {
     const other = byID.get(m.id);
-    return other !== undefined && other.note === m.note && other.placeID === m.placeID;
+    return (
+      other !== undefined && other.note === m.note && other.doodle === m.doodle && other.placeID === m.placeID
+    );
   });
 }

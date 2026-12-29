@@ -162,6 +162,7 @@ Stored in SQLite. Turn on foreign keys. Store times as UTC milliseconds and IDs 
 - `locationSource` (`photoMetadata`, `currentLocation`, `userPicked`)
 - `heading` (optional compass direction the camera faced, degrees from true north)
 - `note` (optional text)
+- `doodle` (optional): what was drawn on it, as a short text (`core/doodle.ts`) of pixel strokes and stickers on a grid shaped like the picture, at most 16,000 characters. The media file is never changed. It is content, so it reaches screens only through the lock. With `supabase/doodles.sql` on the server it is shared, backed up and kept with reports.
 - `mediaFilename`, `thumbnailFilename` (optional)
 - `sourceAssetID` (optional ID of the photo in the library)
 - `savedAt`
@@ -339,6 +340,7 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 - New captures use the current time, location and camera direction.
 - Videos can be up to 3 minutes.
+- Any memory can be drawn on before saving, shared or not: after taking it, on the note form, or for items chosen from Photos or Suggestions. A finger draws pixel strokes in six faded colours and two sizes, or places one of eight stickers, with undo and clear. A note's drawing goes on a sheet of brown paper of its own.
 - Pinch the camera to zoom in, up to a few times. While zoomed a label says how far and a tap on it resets. VoiceOver adjusts the zoom on the picture. Switching cameras resets it.
 - On the back camera a button gives flash Off, Auto or On for photos, and a light On or Off for video, also while recording. The front camera has no button. Neither zoom nor flash is remembered after the screen is closed.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.
@@ -428,6 +430,10 @@ Every permission can be refused without a dead end. Show what still works and a 
 - Close but not there: show the distance remaining
 - Offline: locking, unlocking and viewing must all work without internet. Place names and map tiles may be missing; fill in names later
 - Phone storage full while saving: nothing half-saved, clear message
+
+### Drawings
+
+An open memory shows its drawing over the photo, where it grows with a zoomed one, over the video, or under the note's words. A button hides or shows it. The user can draw on their own memories while the place is open. Cards and thumbnails stay plain.
 
 ### Look and feel
 

@@ -49,7 +49,7 @@ jest.mock('@/ui/Glow', () => ({ Glow: () => null }));
 
 const memories: OpenMemory[] = [{
   id: 'm', placeID: 'p', kind: 'note', capturedAt: 0, timeZoneID: 'UTC', heading: null,
-  note: 'hello', mediaUri: null, thumbnailUri: null, from: null,
+  note: 'hello', mediaUri: null, thumbnailUri: null, from: null, doodle: null,
 }];
 const near = (togo: string): NearPlace[] => [{ id: 'q', owner: null, heading: 90, togo, light: 0.5 }];
 const nothing = () => undefined;

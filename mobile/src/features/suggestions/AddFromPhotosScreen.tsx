@@ -7,6 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
 import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
+import { DoodleStrip, type Drawable } from '@/features/doodle/DoodleButton';
 import { previewUri, type Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
 import { WhenStep } from '@/features/saving/WhenStep';
@@ -17,7 +18,7 @@ import { strings } from '@/strings';
 import { Button, Input, Message, Screen, space, T } from '@/ui';
 import { formatDateTime } from '@/ui/format';
 
-import { Tile, toggled } from './MomentCard';
+import { Tile, toggled, withDoodle } from './MomentCard';
 
 /** The system picker, which needs no permission. Works even when access to Photos is denied. */
 export function AddFromPhotosScreen() {
@@ -27,6 +28,7 @@ export function AddFromPhotosScreen() {
   const [failed, setFailed] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [note, setNote] = useState('');
+  const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(new Map());
   const [saving, setSaving] = useState<Draft[] | null>(null);
   const [dating, setDating] = useState(false);
   const opened = useRef(false);
@@ -95,6 +97,10 @@ export function AddFromPhotosScreen() {
   }
 
   const picked = drafts.filter((d) => chosen.has(d.key));
+  const drawable = picked.flatMap((d): Drawable[] => {
+    const uri = previewUri(d);
+    return uri ? [{ key: d.key, uri, kind: d.kind === 'video' ? 'video' : 'photo' }] : [];
+  });
   const first = drafts.find((d) => d.capturedAt !== null)?.capturedAt ?? null;
   if (dating) {
     return (
@@ -123,7 +129,9 @@ export function AddFromPhotosScreen() {
           kind="primary"
           disabled={picked.length === 0}
           label={strings.suggestions.save(picked.length)}
-          onPress={() => setSaving(picked.map((d) => ({ ...d, note: note.trim() || null })))}
+          onPress={() =>
+            setSaving(picked.map((d) => ({ ...d, note: note.trim() || null, doodle: doodles.get(d.key) ?? null })))
+          }
         />
       }
     >
@@ -143,6 +151,11 @@ export function AddFromPhotosScreen() {
         ))}
       </View>
       <Button kind="plain" icon="calendar" label={strings.suggestions.changeDate} onPress={() => setDating(true)} />
+      <DoodleStrip
+        items={drawable}
+        doodles={doodles}
+        onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
+      />
       <Input
         style={{ marginTop: space.s }}
         value={note}

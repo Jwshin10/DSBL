@@ -30,7 +30,7 @@ jest.mock('expo-haptics', () => ({
 
 const memory: OpenMemory = {
   id: 'm', placeID: 'p', kind: 'note', capturedAt: 0, timeZoneID: 'UTC', heading: null,
-  note: 'secret', mediaUri: null, thumbnailUri: null, from: { id: 'f', username: 'sam' },
+  note: 'secret', mediaUri: null, thumbnailUri: null, from: { id: 'f', username: 'sam' }, doodle: null,
 };
 
 test('an orb says only whose it is, the first tap shows the card, the second opens it', async () => {

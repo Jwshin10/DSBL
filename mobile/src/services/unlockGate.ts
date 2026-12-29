@@ -1,4 +1,5 @@
 import type { Person } from '@/core/friends';
+import { readDoodle } from '@/core/doodle';
 import { distance } from '@/core/geo';
 import { matchPlace } from '@/core/places';
 import { tuning } from '@/core/tuning';
@@ -23,6 +24,8 @@ export type OpenMemory = {
   timeZoneID: string;
   heading: number | null;
   note: string | null;
+  /** What was drawn on it, as the text in `core/doodle.ts`. */
+  doodle: string | null;
   mediaUri: string | null;
   thumbnailUri: string | null;
   /** The friend who shared it; null for the user's own. */
@@ -283,6 +286,7 @@ export function createUnlockGate(deps: {
         timeZoneID: row.timeZoneID,
         heading: row.heading,
         note: row.note,
+        doodle: row.doodle,
         mediaUri: row.mediaFilename && media.uri(row.mediaFilename),
         thumbnailUri: row.thumbnailFilename && media.uri(row.thumbnailFilename),
         from: null,
@@ -294,6 +298,12 @@ export function createUnlockGate(deps: {
     setNote(id: string, note: string) {
       requireOpenMemory(id);
       memories.setNote(db, id, note.trim() || null);
+      publish();
+    },
+
+    setDoodle(id: string, doodle: string | null) {
+      requireOpenMemory(id);
+      memories.setDoodle(db, id, readDoodle(doodle) ? doodle : null);
       publish();
     },
 

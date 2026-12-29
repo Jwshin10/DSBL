@@ -11,6 +11,7 @@ import { nextFlash, zoomBy, zoomPercent, zoomStep, type Flash } from '@/core/cam
 import { roughBy } from '@/core/places';
 import { tuning } from '@/core/tuning';
 import type { Fix } from '@/core/types';
+import { DoodleButton } from '@/features/doodle/DoodleButton';
 import { useAppActive, useAskForLocation } from '@/features/hooks';
 import type { Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
@@ -21,6 +22,7 @@ import { makeID, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, darkTheme, Input, Message, PixelBox, PixelDisc, PixelFrame, paperTheme, RoundButton, Screen, space, T, useTheme } from '@/ui';
 import { formatDistance, formatDuration } from '@/ui/format';
+import { DoodleLayer, DoodlePaper } from '@/ui/pixel/DoodleLayer';
 
 import { VideoPreview } from './VideoPreview';
 
@@ -370,15 +372,18 @@ function Review({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState(draft.note ?? '');
+  const [doodle, setDoodle] = useState(draft.doodle ?? null);
+  const [drawing, setDrawing] = useState(false);
   const rough = roughWarning(draft.accuracy);
   return (
     <Screen
       footer={
         <>
-          <Button kind="primary" label={strings.common.save} onPress={() => onSave({ ...draft, note: note.trim() || null })} />
+          <Button kind="primary" label={strings.common.save} onPress={() => onSave({ ...draft, note: note.trim() || null, doodle })} />
           <Button kind="plain" label={strings.capture.retake}
             onPress={() => {
               if (draft.kind === 'video') askToDiscard(strings.capture.discardVideo, onRetake);
+              else if (doodle) askToDiscard(strings.doodle.discard, onRetake);
               else if (note.trim()) askToDiscard(strings.capture.discardNote, onRetake);
               else onRetake();
             }}
@@ -388,12 +393,23 @@ function Review({
     >
       <View style={{ height: insets.top }} />
       <PixelBox fill={theme.surface} line={theme.line} style={styles.print}>
-        {draft.kind === 'photo' ? (
-          <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
-        ) : (
-          <VideoPreview uri={draft.fileUri!} durationMs={draft.durationMs ?? 0} covered={covered} />
-        )}
+        <View>
+          {draft.kind === 'photo' ? (
+            <Image source={draft.fileUri} contentFit="cover" style={styles.preview} accessibilityLabel={strings.look.photo} />
+          ) : (
+            <VideoPreview uri={draft.fileUri!} durationMs={draft.durationMs ?? 0} covered={covered || drawing} />
+          )}
+          {/* Fitted as what's under it is. */}
+          <DoodleLayer doodle={doodle} fit={draft.kind === 'photo' ? 'cover' : 'contain'} />
+        </View>
       </PixelBox>
+      <DoodleButton
+        uri={draft.fileUri}
+        video={draft.kind === 'video'}
+        doodle={doodle}
+        onChange={setDoodle}
+        onOpenChange={setDrawing}
+      />
       <Input
         value={note}
         onChangeText={setNote}
@@ -410,6 +426,7 @@ function Review({
 function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState('');
+  const [doodle, setDoodle] = useState<string | null>(null);
   // A note is placed when it is saved, so this follows the location until then.
   const rough = useSyncExternalStore(location.onFix, () => roughWarning(location.currentFix()?.accuracy ?? null));
   return (
@@ -420,10 +437,14 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
             kind="primary"
             label={strings.common.save}
             disabled={!note.trim()}
-            onPress={() => onSave(draftHere('note', location.currentFix(), { note: note.trim() }))}
+            onPress={() => onSave(draftHere('note', location.currentFix(), { note: note.trim(), doodle }))}
           />
           <Button kind="plain" label={strings.common.cancel}
-            onPress={() => (note.trim() ? askToDiscard(strings.capture.discardNote, onClose) : onClose())}
+            onPress={() => {
+              if (doodle) askToDiscard(strings.doodle.discard, onClose);
+              else if (note.trim()) askToDiscard(strings.capture.discardNote, onClose);
+              else onClose();
+            }}
           />
         </>
       }
@@ -440,6 +461,8 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
         placeholder={strings.capture.notePlaceholder}
         accessibilityLabel={strings.capture.noteTitle}
       />
+      <DoodlePaper doodle={doodle} style={styles.sketch} />
+      <DoodleButton uri={null} doodle={doodle} onChange={setDoodle} />
       {rough && <T variant="small" dim>{rough}</T>}
     </Screen>
   );
@@ -456,4 +479,6 @@ const styles = StyleSheet.create({
   recording: { width: 8, height: 8, backgroundColor: RED },
   print: { padding: 12, paddingBottom: 36 },
   preview: { width: '100%', aspectRatio: 3 / 4 },
+  // Small enough to leave the words and the buttons in view.
+  sketch: { maxWidth: 200 },
 });
