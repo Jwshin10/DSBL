@@ -19,7 +19,7 @@ export function Viewer({ memory: initial, onClose }: { memory: OpenMemory; onClo
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <MemoryPage memory={memory} active>
-        <MemoryActions memory={memory} onChanged={(note) => setMemory({ ...memory, note })} onGone={onClose} />
+        <MemoryActions memory={memory} onChanged={(change) => setMemory((m) => ({ ...m, ...change }))} onGone={onClose} />
       </MemoryPage>
       <View style={{ position: 'absolute', top: insets.top + space.s, right: space.m }}>
         <RoundButton

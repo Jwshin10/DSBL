@@ -69,6 +69,23 @@ export const darkTheme = dark;
 /** Printed photos and notes are on paper, whatever the mode. */
 export const paperTheme = light;
 
+/**
+ * What can be drawn with, in the order `core/doodle.ts` numbers them: cream, caramel, blush, sage,
+ * sky and cocoa. They look the same in both modes. Each has a shadow that sets it apart from a
+ * picture of its own colour.
+ */
+export const doodlePalette = [
+  { value: '#FFF8EA', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#E9B384', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#E8A095', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#AFC49C', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#A6C3D1', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#4A2F27', shadow: 'rgba(255,248,234,0.75)' },
+] as const;
+
+/** Brown paper, for a drawing that goes with a note. Every colour above shows on it. */
+export const kraft = '#BA9A7D';
+
 /** For headings and buttons. Longer text uses the system font, which is easier to read. */
 export const PIXEL_FONT = 'Jersey10';
 

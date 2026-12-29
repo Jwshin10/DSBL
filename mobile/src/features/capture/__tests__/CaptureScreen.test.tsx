@@ -64,6 +64,15 @@ jest.mock('@/services/native/location', () => ({
 }));
 jest.mock('@/services/native/system', () => ({ makeID: () => 'id', openPhoneSettings: jest.fn() }));
 jest.mock('../VideoPreview', () => ({ VideoPreview: () => null }));
+// Stands in for the editor: pressing it draws one dot.
+jest.mock('@/features/doodle/DoodleButton', () => {
+  const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    DoodleButton: ({ onChange }: { onChange: (doodle: string) => void }) => (
+      <Pressable accessibilityRole="button" accessibilityLabel="draw" onPress={() => onChange('1.1c.1c;s000000')} />
+    ),
+  };
+});
 jest.mock('@/ui', () => {
   const { Pressable, TextInput, View, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   const button = ({ label, onPress }: { label: string; onPress: () => void }) => (
@@ -196,6 +205,48 @@ describe('a video', () => {
     expect(screen.getByRole('button', { name: strings.capture.retake })).toBeTruthy();
     await answer(strings.capture.discard);
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+describe('a drawing', () => {
+  const drawn = '1.1c.1c;s000000';
+
+  test.each(['photo', 'video'])('on a %s is saved with it, and retaking asks first', async (mode) => {
+    mockMode = mode;
+    await render(<CaptureScreen />);
+    if (mode === 'photo') await tap(strings.capture.takePhoto);
+    else {
+      await tap(strings.capture.record);
+      await act(async () => mockFinishRecording({ uri: 'file:///a.mov' }));
+    }
+    await tap('draw');
+    expect(screen.getByTestId('doodle', { includeHiddenElements: true })).toBeTruthy();
+    await tap(strings.common.save);
+    expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ kind: mode, doodle: drawn }]);
+    await tap(strings.capture.retake);
+    await answer(strings.capture.keep);
+    expect(screen.getByRole('button', { name: strings.capture.retake })).toBeTruthy();
+  });
+
+  test('on a photo is what retaking asks about', async () => {
+    mockMode = 'photo';
+    await render(<CaptureScreen />);
+    await tap(strings.capture.takePhoto);
+    await tap('draw');
+    await tap(strings.capture.retake);
+    expect(alert.mock.lastCall![0]).toBe(strings.doodle.discard);
+  });
+
+  test('on a note is saved with it, and cancelling asks first', async () => {
+    mockMode = 'note';
+    await render(<CaptureScreen />);
+    await tap('draw');
+    await tap(strings.common.cancel);
+    expect(alert.mock.lastCall![0]).toBe(strings.doodle.discard);
+    expect(mockBack).not.toHaveBeenCalled();
+    await type(strings.capture.noteTitle, 'hello');
+    await tap(strings.common.save);
+    expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ note: 'hello', doodle: drawn }]);
   });
 });
 

@@ -59,6 +59,7 @@ export async function restoreMemory(
         sourceAssetID: details.asset,
         savedAt: details.saved_at,
         placeID: place?.id ?? memory.place_id,
+        doodle: memory.doodle ?? null,
       });
       if (details.asset) {
         decide(db, [details.asset], 'saved', details.saved_at, memory.kind === 'video' ? 'video' : 'photo');

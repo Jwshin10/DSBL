@@ -120,3 +120,16 @@ test.each([
   await expect(saveMemory(f, { ...photo, ...change })).rejects.toThrow();
   expect(f.media.files.size).toBe(0);
 });
+
+test('keeps a drawing on any kind of memory, but only one that can be read', async () => {
+  const f = fakes();
+  const stored = async (input: SaveInput) => {
+    const { memoryID } = await saveMemory(f, input);
+    return f.db.first<{ doodle: string | null }>('SELECT doodle FROM memory WHERE id = ?', [memoryID])!.doodle;
+  };
+  const doodle = '1.1c.1c;s000101';
+  expect(await stored({ ...photo, doodle })).toBe(doodle);
+  expect(await stored({ ...photo, media: undefined, kind: 'note', note: 'hi', doodle })).toBe(doodle);
+  expect(await stored(photo)).toBeNull();
+  expect(await stored({ ...photo, doodle: 'scribble' })).toBeNull();
+});

@@ -98,6 +98,10 @@ export const migrations: readonly string[] = [
     DELETE FROM cardSpot WHERE memoryID = OLD.id;
   END;
   `,
+  // 4: drawings on memories, as the text in core/doodle.ts
+  `
+  ALTER TABLE memory ADD COLUMN doodle TEXT;
+  `,
 ];
 
 export function migrate(db: Db, steps: readonly string[] = migrations): void {

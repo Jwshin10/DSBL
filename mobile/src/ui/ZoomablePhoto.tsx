@@ -11,8 +11,13 @@ const DOUBLE_TAP_MS = 300;
  * Zooming is the iOS scroll view's own. Goes back to whole when `active` turns false.
  */
 export function ZoomablePhoto({
-  active = true, onZoom, ...image
-}: Omit<ImageProps, 'style' | 'contentFit'> & { active?: boolean; onZoom?: (zoomed: boolean) => void }) {
+  active = true, onZoom, overlay, ...image
+}: Omit<ImageProps, 'style' | 'contentFit'> & {
+  active?: boolean;
+  onZoom?: (zoomed: boolean) => void;
+  /** Laid over the photo, so it grows and moves with it. */
+  overlay?: React.ReactNode;
+}) {
   const window = useWindowDimensions();
   const [size, setSize] = useState({ width: window.width, height: window.height });
   const scroll = useRef<ScrollViewInstance>(null);
@@ -71,6 +76,7 @@ export function ZoomablePhoto({
       >
         {/* Kept at full size, so there is detail to zoom into. */}
         <Image {...image} allowDownscaling={false} contentFit="contain" style={StyleSheet.absoluteFill} />
+        {overlay}
       </Pressable>
     </ScrollView>
   );

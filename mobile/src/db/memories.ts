@@ -22,12 +22,14 @@ export type MemoryRow = {
   sourceAssetID: string | null;
   savedAt: number;
   placeID: string;
+  /** What was drawn on it, as the text in `core/doodle.ts`. */
+  doodle: string | null;
 };
 
 const COLUMNS = [
   'id', 'kind', 'capturedAt', 'timeZoneID', 'latitude', 'longitude', 'horizontalAccuracy',
   'locationSource', 'heading', 'note', 'mediaFilename', 'thumbnailFilename', 'sourceAssetID',
-  'savedAt', 'placeID',
+  'savedAt', 'placeID', 'doodle',
 ] as const satisfies readonly (keyof MemoryRow)[];
 
 export function insertMemory(db: Db, row: MemoryRow): void {
@@ -49,6 +51,10 @@ export function memoriesAt(db: Db, placeID: string): MemoryRow[] {
 
 export function setNote(db: Db, id: string, note: string | null): void {
   db.run('UPDATE memory SET note = ? WHERE id = ?', [note, id]);
+}
+
+export function setDoodle(db: Db, id: string, code: string | null): void {
+  db.run('UPDATE memory SET doodle = ? WHERE id = ?', [code, id]);
 }
 
 export function moveMemory(

@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { Alert, Modal, View } from 'react-native';
 
 import { tuning } from '@/core/tuning';
+import { DoodleEditor } from '@/features/doodle/DoodleEditor';
 import { FriendPicker } from '@/features/friends/FriendPicker';
 import { useFriends, useGate } from '@/features/hooks';
 import { PlaceNames } from '@/features/saving/PlaceNames';
@@ -11,6 +12,8 @@ import { friends, gate, moveMemories, placesChanged, shareMemory } from '@/servi
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, darkTheme, Input, RoundButton, Sheet, space, T } from '@/ui';
+
+import { HoldPage } from './holdPage';
 
 const look = { size: 46, theme: darkTheme, background: darkTheme.raised };
 
@@ -26,8 +29,8 @@ export function whileOpen(change: () => void) {
 
 type Props = {
   memory: OpenMemory;
-  /** The note changed. */
-  onChanged?: (note: string | null) => void;
+  /** The note or the drawing changed. */
+  onChanged?: (change: Partial<Pick<OpenMemory, 'note' | 'doodle'>>) => void;
   /** Moved or deleted. */
   onGone: () => void;
 };
@@ -105,8 +108,25 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
   const [note, setNote] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [drawing, setDrawing] = useState(false);
+  const holdPage = useContext(HoldPage);
   /** Opens the map once the sheet is gone. */
   const moveNext = useRef(false);
+
+  function draw(open: boolean) {
+    setDrawing(open);
+    holdPage(open);
+  }
+
+  function saveDrawing(doodle: string | null) {
+    draw(false);
+    if (doodle === memory.doodle) return;
+    whileOpen(() => {
+      gate.setDoodle(memory.id, doodle);
+      placesChanged();
+      onChanged?.({ doodle });
+    });
+  }
 
   function confirmDelete() {
     Alert.alert(
@@ -135,6 +155,12 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
         icon="pencil"
         label={memory.note ? strings.memory.editNote : strings.memory.addNote}
         onPress={() => setNote(memory.note ?? '')}
+      />
+      <RoundButton
+        {...look}
+        icon="draw"
+        label={memory.doodle ? strings.doodle.change : memory.kind === 'note' ? strings.doodle.drawNote : strings.doodle.draw}
+        onPress={() => draw(true)}
       />
       {people.length > 0 && (
         <RoundButton
@@ -169,11 +195,21 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
             whileOpen(() => {
               gate.setNote(memory.id, text);
               placesChanged();
-              onChanged?.(text.trim() || null);
+              onChanged?.({ note: text.trim() || null });
             });
           }}
         />
       </Sheet>
+      {drawing && (
+        <DoodleEditor
+          // A video's still stands in for it; a note has only its paper.
+          uri={memory.kind === 'note' ? null : memory.kind === 'video' ? (memory.thumbnailUri ?? memory.mediaUri) : memory.mediaUri}
+          video={memory.kind === 'video' && !memory.thumbnailUri}
+          initial={memory.doodle}
+          onDone={saveDrawing}
+          onCancel={() => draw(false)}
+        />
+      )}
       <Sheet visible={sharing !== null} onClose={() => setSharing(null)}>
         <T variant="heading">{strings.share.edit}</T>
         <T dim>{strings.share.editBody}</T>

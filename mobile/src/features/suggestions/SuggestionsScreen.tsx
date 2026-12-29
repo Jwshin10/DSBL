@@ -60,9 +60,9 @@ export function SuggestionsScreen() {
     ]);
   }
 
-  function save(moment: Moment, chosen: FoundAsset[], note: string) {
+  function save(moment: Moment, chosen: FoundAsset[], note: string, doodles: ReadonlyMap<string, string>) {
     const drafts = chosen.map((a) =>
-      draftFromAsset({ ...a, capturedAt: shifts[a.assetID] ?? a.capturedAt }, note),
+      draftFromAsset({ ...a, capturedAt: shifts[a.assetID] ?? a.capturedAt }, note, doodles.get(a.assetID)),
     );
     setSaving({ moment, drafts });
   }
@@ -155,7 +155,7 @@ export function SuggestionsScreen() {
             moment={
               shifts[item.key] === undefined ? item : { ...item, startsAt: shifts[item.key]! }
             }
-            onSave={(chosen, note) => save(item, chosen, note)}
+            onSave={(chosen, note, doodles) => save(item, chosen, note, doodles)}
             onSkip={() => skip(item)}
             onNotNow={() => putOff(item)}
             onIgnore={

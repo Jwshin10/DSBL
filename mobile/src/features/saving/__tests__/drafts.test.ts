@@ -2,12 +2,13 @@ import { saveDraft, type Draft } from '../drafts';
 
 const mockRename = jest.fn();
 const mockChanged = jest.fn();
+const mockSave = jest.fn(async (_input: object) => ({ memoryID: 'm1', placeID: 'p1' }));
 jest.mock('@/services/app', () => ({
   clock: { now: () => 1_750_000_000_000 },
   gate: { renamePlace: (...args: unknown[]) => mockRename(...args) },
   geocoder: { describe: async () => null },
   placesChanged: () => mockChanged(),
-  save: async () => ({ memoryID: 'm1', placeID: 'p1' }),
+  save: (input: object) => mockSave(input),
   photos: {}, settings: { get: () => false }, suggestions: {},
 }));
 
@@ -28,4 +29,9 @@ test('gives the place the chosen name once it is saved', async () => {
 test('leaves the name alone if none was chosen', async () => {
   await saveDraft(draft, signal);
   expect(mockRename).not.toHaveBeenCalled();
+});
+
+test('saves the drawing with the memory, shared or not', async () => {
+  await saveDraft({ ...draft, doodle: '1.1c.1c;s000000' }, signal);
+  expect(mockSave.mock.lastCall![0]).toMatchObject({ doodle: '1.1c.1c;s000000' });
 });

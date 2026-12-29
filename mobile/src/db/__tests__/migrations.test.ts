@@ -39,3 +39,13 @@ test('foreign keys are on', () => {
       locationSource, savedAt, placeID) VALUES ('m', 'note', 1, 'UTC', 1, 1, 'userPicked', 1, 'nope')`),
   ).toThrow();
 });
+
+test('memories from before drawings have none', () => {
+  const db = memoryDb({ migrated: false });
+  migrate(db, migrations.slice(0, 3));
+  db.run(`INSERT INTO place (id, latitude, longitude, createdAt) VALUES ('p', 1, 2, 3)`);
+  db.run(`INSERT INTO memory (id, kind, capturedAt, timeZoneID, latitude, longitude,
+    locationSource, savedAt, placeID) VALUES ('m', 'note', 1, 'UTC', 1, 1, 'userPicked', 1, 'p')`);
+  migrate(db);
+  expect(db.first('SELECT id, doodle FROM memory')).toMatchObject({ id: 'm', doodle: null });
+});

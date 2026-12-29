@@ -5,14 +5,17 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { howLongAgo } from '@/core/dates';
+import { readDoodle } from '@/core/doodle';
 import { useAppActive } from '@/features/hooks';
 import { clock } from '@/services/app';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { darkTheme, space, T } from '@/ui';
+import { darkTheme, RoundButton, space, T } from '@/ui';
 import { formatDate } from '@/ui/format';
+import { DoodleLayer, DoodlePaper } from '@/ui/pixel/DoodleLayer';
 import { ZoomablePhoto } from '@/ui/ZoomablePhoto';
 
+import { HoldPage } from './holdPage';
 import { NoteCaption } from './NoteCaption';
 
 /** One open memory, full screen. Only the `active` one plays. */
@@ -29,6 +32,12 @@ export function MemoryPage({
   const caption = `${memory.from ? `${strings.look.from(memory.from.username)} · ` : ''}${date} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
   const isNote = memory.kind === 'note';
   const [zoomed, setZoomed] = useState(false);
+  // Something drawn over the page from its buttons, so a video should wait.
+  const [held, setHeld] = useState(false);
+  const drawing = useMemo(() => readDoodle(memory.doodle), [memory.doodle]);
+  // The drawing that was hidden, so one that has since been changed shows again.
+  const [hidden, setHidden] = useState<string | null>(null);
+  const shown = drawing && hidden !== memory.doodle ? drawing : null;
   return (
     <View style={styles.page}>
       {memory.kind === 'photo' && (
@@ -39,6 +48,7 @@ export function MemoryPage({
           transition={200}
           accessible
           accessibilityLabel={`${strings.look.photo}, ${caption}`}
+          overlay={<DoodleLayer doodle={shown} />}
           active={active}
           onZoom={(next) => {
             setZoomed(next);
@@ -46,10 +56,17 @@ export function MemoryPage({
           }}
         />
       )}
-      {memory.kind === 'video' && memory.mediaUri && <Video uri={memory.mediaUri} active={active} />}
+      {memory.kind === 'video' && memory.mediaUri && (
+        <>
+          <Video uri={memory.mediaUri} active={active && !held} />
+          {/* Lets touches through to the player's controls. */}
+          <DoodleLayer doodle={shown} />
+        </>
+      )}
       {isNote && (
         <ScrollView contentContainerStyle={styles.note} style={{ marginTop: insets.top + 60 }}>
           <T style={styles.noteText} color={darkTheme.text}>{memory.note}</T>
+          {shown && <DoodlePaper doodle={memory.doodle} style={styles.paper} />}
         </ScrollView>
       )}
       <View
@@ -64,8 +81,17 @@ export function MemoryPage({
         ]}
       >
         {!isNote && memory.note && <NoteCaption note={memory.note} active={active} />}
-        <T variant="label" color={darkTheme.text} style={styles.shadow}>{caption}</T>
-        {children}
+        <View pointerEvents="box-none" style={styles.dateRow}>
+          <T variant="label" color={darkTheme.text} style={[styles.shadow, styles.date]}>{caption}</T>
+          {drawing && (
+            <RoundButton
+              icon={shown ? 'eyeOff' : 'eye'} size={44} theme={darkTheme} background={darkTheme.raised}
+              label={shown ? strings.doodle.hide : strings.doodle.show}
+              onPress={() => setHidden(shown ? memory.doodle : null)}
+            />
+          )}
+        </View>
+        <HoldPage.Provider value={setHeld}>{children}</HoldPage.Provider>
       </View>
     </View>
   );
@@ -103,6 +129,9 @@ const styles = StyleSheet.create({
   caption: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, gap: space.s },
   aboveControls: { bottom: 90 },
   hidden: { display: 'none' },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  date: { flex: 1 },
+  paper: { marginTop: space.l },
   shadow: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
   note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 180 },
   noteText: { fontSize: 24, lineHeight: 33 },

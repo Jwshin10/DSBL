@@ -10,6 +10,10 @@ export const tuning = {
   retryAtMost: 4 * MINUTE,
   /** Characters in a note. The server accepts no more. */
   noteMaxLength: 20_000,
+  /** Cells along the longer side of a picture that can be drawn on. */
+  doodleGrid: 128,
+  /** Characters in a drawing's text (`core/doodle.ts`). The server accepts up to 20 000. */
+  doodleMaxLength: 16_000,
   /**
    * A new memory this close to an existing place joins it (metres). No more than `unlockRadius`,
    * or a memory might not open where it was made.
