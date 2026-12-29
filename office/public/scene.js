@@ -275,12 +275,15 @@ export function createScene(canvas, { onPick }) {
     return own[0] ?? free([...TABLE, ...Object.values(SEATS).flat(), ...[...LOBBY, ...BREAK].filter((s) => s.sit)])[0] ?? OVERFLOW[people.size % OVERFLOW.length]
   }
 
-  /** Planning and talks with the owner happen in the Conference Room. Whoever is free picks a place. */
+  /** Theo and the board plan, meet and talk in the Conference Room. Anyone else talks where they are. Whoever is free picks a place. */
   function placeFor(person, actor, now) {
     if (person.id === 'gus' && errand) return errand.step === (errand.out ? 1 : 0) ? DOOR : STACK
     if (HOME[person.id]) return actor.seat
+    const talking = person.status !== 'idle' && person.task === 'Talking with you'
+    const planner = ['ideas', 'board'].includes(person.dept)
+    if (talking && !planner && (actor.spot || actor.seat)) return actor.spot ?? actor.seat
     if (person.status !== 'idle') actor.holds = null
-    const meeting = ['scouting', 'meeting'].includes(person.status) || (person.status !== 'idle' && person.task === 'Talking with you')
+    const meeting = ['scouting', 'meeting'].includes(person.status) || (talking && planner)
     if (person.status === 'idle') {
       if (now - actor.quietSince > 5000 && !actor.path.length) wander(actor, now)
       return actor.spot ?? actor.seat ?? actor.place
@@ -873,7 +876,7 @@ export function createScene(canvas, { onPick }) {
       const at = working && SCREENS.get(Math.round(actor.x * PICTURE))
       if (at) screen(at, now, Math.floor(actor.phase * 7))
     }
-    const artist = list.find(([, a]) => !a.path.length && a.place === a.spot && a.place.draws && a.leaveAt)
+    const artist = list.find(([, a]) => !a.path.length && a.place === a.spot && a.person.status === 'idle' && a.place.draws && a.leaveAt)
     if (artist) doodle(artist[1], now)
     // Paint from the back of a room to the front.
     const layers = [...rewards(now), [px(423), () => wallClock(new Date())], [px(731), () => steam(now)], ...FRONT.map(({ line, parts }) => [px(line), () => front(parts)])]
@@ -881,8 +884,9 @@ export function createScene(canvas, { onPick }) {
       const sitting = !actor.path.length
       const busy = sitting && actor.place === actor.seat && actor.person.status !== 'idle'
       const resting = sitting && actor.place === actor.spot
-      const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || resting) && actor.place.back && !speaking(actor) ? 'back' : 'front'
-      const pastime = resting ? actor.place : {}
+      const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || (resting && actor.person.status === 'idle')) && actor.place.back && !speaking(actor) ? 'back' : 'front'
+      // Whoever talks with the owner stops what they were doing for fun.
+      const pastime = resting && actor.person.status === 'idle' ? actor.place : {}
       const asleep = pastime.nap && !actor.holds && !speaking(actor)
       layers.push([actor.y, () => {
         inDoorway(actor, () => {
