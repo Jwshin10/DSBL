@@ -80,7 +80,11 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Nearby: with the screen open on both phones, each sees the other within about 10 seconds. Leaving it removes you within 30.
 - [ ] Saving asks who to share with, once per batch. The friend gets a pin with your name and nothing else.
 - [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
-- [ ] Shared in flight mode, a memory arrives after reopening Linger with a connection.
+- [ ] Shared in flight mode, a memory arrives within about 4 minutes of turning flight mode off, with Linger left open.
+- [ ] Open Linger in flight mode after a friend shared something new, then turn flight mode off and leave Linger open: the new pin appears within about 4 minutes.
+- [ ] After ticking a friend while saving, the place name they'll see shows and can be changed. The friend's pin has the new name.
+- [ ] In flight mode at a new place, "Name it now" works while saving. The name you typed is still there after turning flight mode off and reopening Linger.
+- [ ] Sharing an existing memory shows the place name too, and "Use this name" renames the place right away.
 - [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.
 - [ ] A video over 50 MB saves, and Friends says it couldn't be shared.
 - [ ] Remove friend and Block take the pins off both maps. Report removes the memory and adds a row in Supabase.
@@ -88,7 +92,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Backup** (once the server is set up)
 - [ ] Settings asks before turning it on, then counts up to all memories. A new memory is added by itself.
-- [ ] Interrupted by closing Linger or by flight mode, it carries on when reopened.
+- [ ] Interrupted by closing Linger or by flight mode, it carries on when reopened, or within about 4 minutes if Linger stayed open.
 - [ ] Delete Linger, install it again and sign in: Friends offers the backup. Photos, videos and notes come back, locked, at the right places, and saved photos aren't suggested again.
 - [ ] Turning it off removes the files from **Storage** in Supabase, except shared ones.
 - [ ] "Delete everything" leaves nothing of yours in Supabase. In flight mode it deletes nothing and says why.

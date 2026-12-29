@@ -186,6 +186,27 @@ describe('sharing', () => {
     expect([...server.shared.keys()]).toEqual([c.memoryID]);
   });
 
+  test('a refused memory doesn’t send its files again, unless they were removed', async () => {
+    const { friends, save, server } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    server.refuse = memoryID;
+    friends.share(memoryID, ['ben']);
+    await expect(friends.sync()).rejects.toThrow('refused');
+    await expect(friends.retry()).rejects.toThrow('refused');
+    expect(server.uploads).toBe(2);
+
+    friends.share(memoryID, []);
+    await friends.sync();
+    expect(server.files.size).toBe(0);
+    server.refuse = null;
+    friends.share(memoryID, ['ben']);
+    await friends.sync();
+    expect(server.uploads).toBe(4);
+    expect(server.files.size).toBe(2);
+    expect(server.shared.has(memoryID)).toBe(true);
+  });
+
   test('removing a friend takes them off what is shared', async () => {
     const { friends, save, server } = setup();
     await friends.refresh();
@@ -722,4 +743,40 @@ test('a retry after backup was turned off offline updates the count of copies', 
   await friends.retry();
   expect(server.shared.size).toBe(0);
   expect(friends.getSnapshot().overview?.backup).toBe(0);
+});
+
+describe('opened without a signal', () => {
+  test('knows friends’ places still have to be asked for, until they arrive', async () => {
+    const { friends, gate, server } = setup();
+    await friends.refresh();
+    expect(friends.isBehind()).toBe(false);
+    server.pins = [PIN];
+    server.online = false;
+    await expect(friends.refresh()).rejects.toThrow('offline');
+    expect(friends.isBehind()).toBe(true);
+    server.online = true;
+    await friends.refresh();
+    expect(friends.isBehind()).toBe(false);
+    expect(gate.getSnapshot().places.map((p) => p.id)).toEqual([PIN_ID]);
+  });
+
+  test('the same before anything is known about the account', async () => {
+    const { friends, server } = setup();
+    server.online = false;
+    await expect(friends.refresh()).rejects.toThrow('offline');
+    expect(friends.isBehind()).toBe(true);
+    server.account = null;
+    await friends.refresh();
+    expect(friends.isBehind()).toBe(false);
+  });
+
+  test('a memory that can’t be sent doesn’t count', async () => {
+    const { friends, save, server } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    server.refuse = memoryID;
+    friends.share(memoryID, ['ben']);
+    await expect(friends.refresh()).rejects.toThrow('refused');
+    expect(friends.isBehind()).toBe(false);
+  });
 });
