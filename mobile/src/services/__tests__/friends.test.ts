@@ -41,6 +41,7 @@ function setup(server = newServer()) {
     configured: true,
     account: async () => server.account,
     sendCode: async () => 'sent',
+    signInWithPassword: async (_, password) => (password === 'secret' ? (server.account = 'me') : null),
     verifyCode: async (_, code) => (code === '123456' ? (server.account = 'me') : null),
     signOut: async () => void (server.account = null),
     deleteAccount: nothing,
@@ -106,6 +107,54 @@ function setup(server = newServer()) {
   return { ...f, server, backend, friends, gate, save, goTo };
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe('rude words', () => {
+  test('a friend’s are starred out: notes, place names and bios', async () => {
+    const { friends, gate, server, goTo, db } = setup();
+    server.pins = [{ ...PIN, name: 'Shit pier' }];
+    server.left = { ...LEFT, note: 'fuck, it rained' };
+    server.friends = [{ ...ANA, about: 'I like shit films' }];
+    gate.begin();
+    await friends.refresh();
+    expect(friends.getSnapshot().overview?.friends[0]?.about).toBe('I like **** films');
+    expect(getSetting(db, 'friends')?.friends[0]?.about).toBe('I like **** films');
+    expect(gate.getSnapshot().places.find((p) => p.id === PIN_ID)?.name).toBe('**** pier');
+    goTo(HERE);
+    await settle();
+    expect(friends.friendContent.memories(PIN_ID)[0]?.note).toBe('****, it rained');
+  });
+
+  test('the user’s own are sent as written, as they may be a backup', async () => {
+    const { friends, server, save } = setup();
+    await friends.refresh();
+    const { memoryID } = await save('shit weather');
+    friends.share(memoryID, ['ben']);
+    await friends.sync();
+    expect(server.shared.get(memoryID)?.memory.note).toBe('shit weather');
+  });
+
+  test('a username or bio with one never reaches the server', async () => {
+    const { friends, backend } = setup();
+    await friends.refresh();
+    const name = jest.spyOn(backend, 'setUsername');
+    const about = jest.spyOn(backend, 'setAbout');
+    expect(await friends.setUsername('big_shit')).toBe('rude');
+    expect(await friends.setAbout('fuck off')).toBe('rude');
+    expect(name).not.toHaveBeenCalled();
+    expect(about).not.toHaveBeenCalled();
+    expect(await friends.setUsername('sam')).toBe('ok');
+    expect(await friends.setAbout('Hello')).toBe('ok');
+  });
+});
+
+test('signs in with a password, and not with a wrong one', async () => {
+  const { friends } = setup({ ...newServer(), account: null });
+  await friends.refresh();
+  expect(await friends.signInWithPassword('a@example.com', 'wrong')).toBe(false);
+  expect(friends.getSnapshot().accountID).toBeNull();
+  expect(await friends.signInWithPassword('a@example.com', 'secret')).toBe(true);
+  expect(friends.getSnapshot().overview?.username).toBe('me');
+});
 
 describe('sharing', () => {
   test('nothing is sent unless it was shared', async () => {

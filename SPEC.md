@@ -472,6 +472,8 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - A friend's profile lists what is shared with them by you: place name, number of memories and a map button, never the content. Sharing can be stopped there, per place or all at once, from anywhere. The friendship and what they shared stay. Until the server has been told, the place says it is still stopping.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
 - A friend can remove a place from their map or report a memory.
+- A username or bio with an offensive word is refused. In what a friend shares, such words in notes and place names are starred out on the phone that receives them, because the server's copy can also be the owner's backup. The user's own memories are never changed. The list is short and errs toward leaving words alone (`core/words.ts`). Pictures and drawings aren't checked: reporting and blocking are for those.
+- There is also a sign-in with a password, for accounts given one by hand in Supabase, such as the one for Apple's reviewer, who can't receive a code.
 - Arrival alerts cover only the user's own places.
 
 ## 12. Privacy

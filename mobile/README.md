@@ -55,6 +55,14 @@ These need a server, on [Supabase](https://supabase.com). There is one project f
 
 To use it with `npx expo start`, put the same two values in `mobile/.env.local`, which git ignores, as `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`.
 
+### An account for Apple's reviewer
+
+App Review can't receive a code by email, so give it an account with a password. Apple needs both when the app is submitted.
+
+1. In Supabase, open **Authentication → Users → Add user → Create new user**. Enter an email address and a long password of its own, and tick **Auto Confirm User**.
+2. In Linger, open **Friends → Sign in with a password**, sign in and choose a username.
+3. Add it as a friend from your own account and share a memory with it.
+
 Good to know:
 
 - Free projects pause after a week without use, and are started again from the Supabase dashboard. Free storage is 1 GB for everyone together, and 50 MB per file, so longer videos can't be shared or backed up. Backups fill it quickly: check **Storage** in the dashboard now and then.

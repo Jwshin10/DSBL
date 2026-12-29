@@ -75,7 +75,7 @@ function OwnProfile({ overview, username, looks }: { overview: Overview; usernam
           <Button
             kind="primary" label={strings.common.save} busy={busy}
             onPress={() => void run(async () => {
-              await friends.setAbout(about);
+              if ((await friends.setAbout(about)) === 'rude') return strings.friends.rude;
               setEditing(null);
             })}
           />

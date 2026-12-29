@@ -14,8 +14,11 @@ export function SignIn() {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
+  /** Null unless signing in with one. */
+  const [password, setPassword] = useState<string | null>(null);
   const { busy, message, run } = useTask();
   const address = email.trim();
+  const validAddress = /^\S+@\S+\.\S+$/.test(address);
 
   const send = () =>
     run(async () => {
@@ -26,6 +29,45 @@ export function SignIn() {
       setSentTo(address);
     });
 
+  if (password !== null) {
+    return (
+      <Screen>
+        <T variant="title">{s.usePassword}</T>
+        <T dim>{s.passwordBody}</T>
+        <Input
+          value={email}
+          onChangeText={setEmail}
+          placeholder={s.email}
+          accessibilityLabel={s.email}
+          keyboardType="email-address"
+          textContentType="username"
+          autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <Input
+          value={password}
+          onChangeText={setPassword}
+          placeholder={s.password}
+          accessibilityLabel={s.password}
+          secureTextEntry
+          textContentType="password"
+          autoComplete="current-password"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        {message && <T dim accessibilityLiveRegion="polite">{message}</T>}
+        <Button
+          kind="primary"
+          label={s.signIn}
+          busy={busy}
+          disabled={!validAddress || !password}
+          onPress={() => void run(async () => ((await friends.signInWithPassword(address, password)) ? null : s.wrongPassword))}
+        />
+        <Button kind="plain" label={s.useCode} disabled={busy} onPress={() => setPassword(null)} />
+      </Screen>
+    );
+  }
   if (sentTo === null) {
     return (
       <Screen>
@@ -43,7 +85,8 @@ export function SignIn() {
           autoCorrect={false}
         />
         {message && <T dim accessibilityLiveRegion="polite">{message}</T>}
-        <Button kind="primary" label={s.sendCode} busy={busy} disabled={!/^\S+@\S+\.\S+$/.test(address)} onPress={() => void send()} />
+        <Button kind="primary" label={s.sendCode} busy={busy} disabled={!validAddress} onPress={() => void send()} />
+        <Button kind="plain" label={s.usePassword} disabled={busy} onPress={() => setPassword('')} />
       </Screen>
     );
   }
