@@ -3,7 +3,8 @@ import { Alert, Modal, View } from 'react-native';
 
 import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
-import { useFriends } from '@/features/hooks';
+import { FriendsSee } from '@/features/friends/FriendsSee';
+import { useFriends, useGate } from '@/features/hooks';
 import { WhereStep } from '@/features/saving/WhereStep';
 import { friends, gate, placesChanged, shareMemory } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
@@ -49,6 +50,20 @@ function FriendsMemoryActions({ memory, onGone }: Props) {
     <View style={{ flexDirection: 'row' }}>
       <RoundButton {...look} icon="flag" label={strings.share.report} onPress={confirmReport} />
     </View>
+  );
+}
+
+function PlaceName({ placeID }: { placeID: string }) {
+  const place = useGate().places.find((p) => p.id === placeID);
+  if (!place) return null;
+  return (
+    <FriendsSee
+      places={[{ key: placeID, name: place.name }]}
+      onRename={(_, name) => {
+        gate.renamePlace(placeID, name);
+        placesChanged();
+      }}
+    />
   );
 }
 
@@ -129,6 +144,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
         <T variant="heading">{strings.share.edit}</T>
         <T dim>{strings.share.editBody}</T>
         <FriendPicker people={people} chosen={sharing ?? []} onChange={setSharing} />
+        {sharing && sharing.length > 0 && <PlaceName placeID={memory.placeID} />}
         <Button
           kind="primary"
           label={strings.common.save}

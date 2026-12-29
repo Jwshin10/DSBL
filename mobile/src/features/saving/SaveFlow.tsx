@@ -3,11 +3,13 @@ import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-na
 
 import { plausibleDate } from '@/core/dates';
 import type { Person } from '@/core/friends';
+import { groupByPlace } from '@/core/places';
 import { estimateBytes } from '@/core/scan';
 import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
+import { FriendsSee, type SharedAs } from '@/features/friends/FriendsSee';
 import { useFriends } from '@/features/hooks';
-import { clock, shareMemory } from '@/services/app';
+import { clock, gate, geocoder, shareMemory } from '@/services/app';
 import { CancelledError, StorageFullError } from '@/services/ports';
 import { strings } from '@/strings';
 import { Button, Message, Screen, space, T, TopBar, useTheme } from '@/ui';
@@ -146,7 +148,17 @@ export function SaveFlow({
       );
     }
     if (stage.name === 'asking' && askShare) {
-      return <AskShare people={people} count={items.length} onPick={setShareWith} onClose={onCancel} />;
+      return (
+        <AskShare
+          people={people}
+          drafts={items}
+          onPick={(friends, names) => {
+            setItems((all) => all.map((d) => ({ ...d, placeName: names.get(d.key) })));
+            setShareWith(friends);
+          }}
+          onClose={onCancel}
+        />
+      );
     }
     if (stage.name === 'asking' && confirmBig) {
       return (
@@ -191,14 +203,16 @@ export function SaveFlow({
 }
 
 function AskShare({
-  people, count, onPick, onClose,
+  people, drafts, onPick, onClose,
 }: {
   people: Person[];
-  count: number;
-  onPick: (people: string[]) => void;
+  drafts: Draft[];
+  /** `names` has the place name the user typed, for each draft that goes there. */
+  onPick: (people: string[], names: ReadonlyMap<string, string>) => void;
   onClose: () => void;
 }) {
   const [chosen, setChosen] = useState<string[]>([]);
+  const places = usePlaceNames(drafts);
   return (
     <View style={{ flex: 1 }}>
       <TopBar title={strings.share.title} onClose={onClose} />
@@ -207,15 +221,60 @@ function AskShare({
           <Button
             kind="primary"
             label={chosen.length > 0 ? strings.share.save(chosen.length) : strings.share.justMe}
-            onPress={() => onPick(chosen)}
+            // Nothing is renamed for a memory that stays private.
+            onPress={() => onPick(chosen, chosen.length > 0 ? places.typed : new Map())}
           />
         }
       >
-        <T dim>{strings.share.body(count)}</T>
+        <T dim>{strings.share.body(drafts.length)}</T>
         <FriendPicker people={people} chosen={chosen} onChange={setChosen} />
+        {chosen.length > 0 && <FriendsSee places={places.list} onRename={places.rename} />}
       </Screen>
     </View>
   );
+}
+
+/** The places these drafts will be saved to, by the names friends would see. */
+function usePlaceNames(drafts: Draft[]) {
+  const [spots] = useState(() => {
+    const own = gate.getSnapshot().places.filter((p) => !p.friend);
+    return groupByPlace(own.map((p) => ({ ...p.coordinate, name: p.name })), drafts);
+  });
+  /** Names of new spots, by their first draft. Missing while being looked up. */
+  const [found, setFound] = useState<ReadonlyMap<string, string | null>>(new Map());
+  const [typed, setTyped] = useState<ReadonlyMap<string, string>>(new Map());
+
+  useEffect(() => {
+    let current = true;
+    void (async () => {
+      // One at a time, as Apple limits how often we may ask.
+      for (const spot of spots) {
+        if (spot.place) continue;
+        const area = await geocoder.describe(spot.at);
+        if (!current) return;
+        setFound((all) => new Map(all).set(spot.drafts[0]!.key, area?.name ?? null));
+      }
+    })();
+    return () => {
+      current = false;
+    };
+  }, [spots]);
+
+  return {
+    typed,
+    list: spots.map((spot): SharedAs => {
+      const first = spot.drafts[0]!;
+      return {
+        key: first.key,
+        name: typed.get(first.key) ?? (spot.place ? spot.place.name : found.get(first.key)),
+        date: first.capturedAt!,
+      };
+    }),
+    rename(keys: string[], name: string) {
+      const renamed = spots.filter((s) => keys.includes(s.drafts[0]!.key)).flatMap((s) => s.drafts);
+      setTyped((all) => new Map([...all, ...renamed.map((d) => [d.key, name] as const)]));
+    },
+  };
 }
 
 function AskWhere({

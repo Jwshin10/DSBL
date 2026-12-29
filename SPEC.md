@@ -450,6 +450,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Friends also see each other's bio (160 characters) and since when they are friends. People with an open request, or in Nearby, see only the avatar and username. How many memories someone has is shown to nobody else.
 - **Nearby** works only while both people have it open. It shows usernames and avatars, never distances or positions, and the server forgets a position after 30 seconds.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
+- Once a friend is chosen, the app shows the place name they will see and offers to change it. The new name is the place's name for the owner too. A place saved offline says its name will be added later, and can be named there and then.
 - A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - A friend's profile lists what is shared with them by you: place name, number of memories and a map button, never the content. Sharing can be stopped there, per place or all at once, from anywhere. The friendship and what they shared stay. Until the server has been told, the place says it is still stopping.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
