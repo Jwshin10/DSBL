@@ -259,9 +259,10 @@ export const strings = {
     cancel: 'Cancel',
     undo: 'Undo',
     clear: 'Clear',
-    sizes: ['Small', 'Big'],
+    // Both lists are in the order drawings number them, not the order they are shown in.
+    sizes: ['Medium', 'Big', 'Small'],
     pen: 'Pen',
-    colours: ['Cream', 'Caramel', 'Blush', 'Sage', 'Sky', 'Cocoa'],
+    colours: ['White', 'Yellow', 'Red', 'Green', 'Blue', 'Black'],
     stickers: {
       heart: 'Heart', star: 'Star', arrow: 'Arrow', circle: 'Circle', smile: 'Smile',
       moustache: 'Moustache', crown: 'Crown', flower: 'Flower',

@@ -13,8 +13,11 @@ export type StickerName = (typeof stickers)[number];
 /** How many colours there are. `ui/theme.ts` says what they look like. */
 export const DOODLE_COLOURS = 6;
 
-/** Thin or thick; for a sticker, small or large. */
-export type Brush = 0 | 1;
+/**
+ * The pen's width, or a sticker's size: 0 medium, 1 big, 2 small. Small came last, and drawings
+ * already kept use the other two, so the numbers aren't in order of size.
+ */
+export type Brush = 0 | 1 | 2;
 export type Cell = { x: number; y: number };
 /** A line through these cells, in order. */
 export type Stroke = { kind: 'stroke'; colour: number; brush: Brush; points: readonly Cell[] };
@@ -49,10 +52,14 @@ export function addPoint(points: readonly Cell[], next: Cell): readonly Cell[] {
   return [...points, next];
 }
 
-/** The thick brush is a small plus, so lines look round rather than blocky. */
+/**
+ * The big brush is a small plus, so lines look round rather than blocky. The small one is a single
+ * cell too, on a grid twice as fine (`ui/pixel/DoodleLayer.tsx`).
+ */
 const TIPS: readonly (readonly (readonly [number, number])[])[] = [
   [[0, 0]],
   [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]],
+  [[0, 0]],
 ];
 
 /** The cells a stroke covers, each as `y * width + x`, in order and without repeats. */
@@ -131,7 +138,7 @@ function readCell(text: string, grid: Grid): Cell | null {
 
 function readMark(item: string, grid: Grid): Mark | null {
   const colourOf = (digit: string) => (Number(digit) < DOODLE_COLOURS ? Number(digit) : 0);
-  const brushOf = (digit: string): Brush => (digit === '1' ? 1 : 0);
+  const brushOf = (digit: string): Brush => (digit === '1' ? 1 : digit === '2' ? 2 : 0);
   const stroke = /^s(\d)(\d)((?:[0-9a-z]{4})+)$/.exec(item);
   if (stroke) {
     const points = stroke[3]!.match(/.{4}/g)!.map((text) => readCell(text, grid)).filter((p) => p !== null);

@@ -21,6 +21,12 @@ test('a drawing comes back from its text as it was', () => {
   expect(readDoodle(writeDoodle(drawing))).toEqual(drawing);
 });
 
+test('the small brush is kept, and is one cell wide like the medium one', () => {
+  const small: Doodle = { width: 96, height: 128, marks: [{ kind: 'stroke', colour: 0, brush: 2, points: [{ x: 1, y: 1 }] }] };
+  expect(readDoodle(writeDoodle(small))).toEqual(small);
+  expect(strokeCells({ points: [{ x: 0, y: 0 }, { x: 3, y: 0 }], brush: 2 }, { width: 10, height: 10 })).toEqual([0, 1, 2, 3]);
+});
+
 test('every sticker can be written and read', () => {
   const all: Doodle = {
     width: 128,

@@ -70,17 +70,17 @@ export const darkTheme = dark;
 export const paperTheme = light;
 
 /**
- * What can be drawn with, in the order `core/doodle.ts` numbers them: cream, caramel, blush, sage,
- * sky and cocoa. They look the same in both modes. Each has a shadow that sets it apart from a
+ * What can be drawn with, in the order `core/doodle.ts` numbers them: white, yellow, red, green,
+ * blue and black. They look the same in both modes. Each has a shadow that sets it apart from a
  * picture of its own colour.
  */
 export const doodlePalette = [
-  { value: '#FFF8EA', shadow: 'rgba(36,26,23,0.6)' },
-  { value: '#E9B384', shadow: 'rgba(36,26,23,0.6)' },
-  { value: '#E8A095', shadow: 'rgba(36,26,23,0.6)' },
-  { value: '#AFC49C', shadow: 'rgba(36,26,23,0.6)' },
-  { value: '#A6C3D1', shadow: 'rgba(36,26,23,0.6)' },
-  { value: '#4A2F27', shadow: 'rgba(255,248,234,0.75)' },
+  { value: '#FFFFFF', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#FFD60A', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#E5322D', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#22A447', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#1763D6', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#111111', shadow: 'rgba(255,248,234,0.75)' },
 ] as const;
 
 /** Brown paper, for a drawing that goes with a note. Every colour above shows on it. */

@@ -15,10 +15,15 @@ import { previews } from '@/services/native/previews';
 import { strings } from '@/strings';
 import { darkTheme, Icon, PixelFrame, RoundButton, space, T } from '@/ui';
 import { DoodleLayer } from '@/ui/pixel/DoodleLayer';
+import { isDarkColor } from '@/ui/pixel/shapes';
 import { stickerRows } from '@/ui/pixel/stickers';
 import { doodlePalette, kraft } from '@/ui/theme';
 
 const look = { theme: darkTheme, background: darkTheme.raised };
+/** The order to show them in, as drawings number them: white, red, yellow, blue, green, black. */
+const COLOUR_ORDER = [0, 2, 1, 4, 3, 5] as const;
+/** Smallest first, each with the width of the square that shows it. */
+const SIZES = [{ brush: 2, dot: 5 }, { brush: 0, dot: 10 }, { brush: 1, dot: 18 }] as const;
 
 type Props = {
   /** The picture to draw on: a file or a library address. Null for a sheet of paper. */
@@ -165,13 +170,16 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
               : `${strings.doodle.colours[colour]} · ${tool === 'pen' ? strings.doodle.pen : strings.doodle.stickers[tool]}`}
           </T>
           <View style={styles.row}>
-            {doodlePalette.map(({ value }, i) => (
-              <Choice key={value} label={strings.doodle.colours[i]!} selected={colour === i} onPress={() => setColour(i)}>
-                <PixelFrame fill={value} line={darkTheme.line} />
-                {/* A tick as well as the outline, dark on light colours and light on the dark one. */}
-                {colour === i && <Icon name="check" size={16} color={i === 5 ? darkTheme.text : '#4A2F27'} />}
-              </Choice>
-            ))}
+            {COLOUR_ORDER.map((i) => {
+              const { value } = doodlePalette[i];
+              return (
+                <Choice key={value} label={strings.doodle.colours[i]!} selected={colour === i} onPress={() => setColour(i)}>
+                  <PixelFrame fill={value} line={darkTheme.line} />
+                  {/* A tick as well as the outline, light on dark colours and dark on light ones. */}
+                  {colour === i && <Icon name="check" size={16} color={isDarkColor(value) ? darkTheme.text : '#111111'} />}
+                </Choice>
+              );
+            })}
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stickers}>
             <Choice label={strings.doodle.pen} selected={tool === 'pen'} onPress={() => setTool('pen')}>
@@ -179,15 +187,15 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
             </Choice>
             {stickers.map((name) => (
               <Choice key={name} label={strings.doodle.stickers[name]} selected={tool === name} onPress={() => setTool(name)}>
-                <Sticker name={name} colour={doodlePalette[colour]!.value} />
+                <Sticker name={name} {...doodlePalette[colour]!} />
               </Choice>
             ))}
           </ScrollView>
           <View style={styles.row}>
             <View style={{ flexDirection: 'row', gap: space.s }}>
-              {([0, 1] as const).map((size) => (
+              {SIZES.map(({ brush: size, dot }) => (
                 <Choice key={size} label={strings.doodle.sizes[size]!} selected={brush === size} onPress={() => setBrush(size)}>
-                  <View style={{ width: 6 + size * 12, height: 6 + size * 12, backgroundColor: darkTheme.text }} />
+                  <View style={{ width: dot, height: dot, backgroundColor: darkTheme.text }} />
                 </Choice>
               ))}
             </View>
@@ -225,7 +233,7 @@ function Choice({
   );
 }
 
-function Sticker({ name, colour }: { name: StickerName; colour: string }) {
+function Sticker({ name, value, shadow }: { name: StickerName; value: string; shadow: string }) {
   const rows = stickerRows[name];
   const size = Math.max(rows.length, rows[0]!.length);
   const path = rows
@@ -233,7 +241,9 @@ function Sticker({ name, colour }: { name: StickerName; colour: string }) {
     .join('');
   return (
     <Svg width={30} height={30} viewBox={`${(rows[0]!.length - size) / 2} ${(rows.length - size) / 2} ${size} ${size}`}>
-      <Path d={path} fill={colour} />
+      {/* As on the picture, so that black still shows on the dark tray. */}
+      <Path d={path} fill={shadow} transform="translate(0.6 0.6)" />
+      <Path d={path} fill={value} />
     </Svg>
   );
 }

@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { readDoodle, strokeCells, type Doodle, type Grid, type Mark, type Stamp } from '@/core/doodle';
+import { readDoodle, strokeCells, type Doodle, type Grid, type Mark, type Stamp, type Stroke } from '@/core/doodle';
 import { strings } from '@/strings';
 
 import { doodlePalette, kraft, useTheme } from '../theme';
@@ -12,7 +12,7 @@ import { stickerRows } from './stickers';
 const bar = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
 
 /** Runs of neighbouring cells become one bar each, so a long drawing stays quick to draw. */
-function cellsPath(cells: readonly number[], grid: Grid): string {
+function cellsPath(cells: readonly number[], grid: Grid, size = 1, inset = 0): string {
   let path = '';
   for (let i = 0; i < cells.length; i++) {
     const from = cells[i]!;
@@ -22,15 +22,30 @@ function cellsPath(cells: readonly number[], grid: Grid): string {
       length++;
       i++;
     }
-    path += bar(x, Math.floor(from / grid.width), length, 1);
+    path += bar(x * size + inset, Math.floor(from / grid.width) * size + inset, length * size, size);
   }
   return path;
 }
 
-/** A small sticker has one cell to each of its pixels, a large one two. */
+/**
+ * The small pen is half a cell wide: its line is worked out on a grid twice as fine, between the
+ * same points, and sits in the middle of the cells the finger passed.
+ */
+function strokePath(stroke: Stroke, grid: Grid): string {
+  if (stroke.brush !== 2) return cellsPath(strokeCells(stroke, grid), grid);
+  const fine = { width: grid.width * 2, height: grid.height * 2 };
+  const points = stroke.points.map(({ x, y }) => ({ x: x * 2, y: y * 2 }));
+  return cellsPath(strokeCells({ brush: stroke.brush, points }, fine), fine, 0.5, 0.25);
+}
+
+/** Cells to each pixel of a sticker, by brush. */
+const STICKER_SCALE = [1, 2, 0.5] as const;
+/** How far a mark's shadow falls, in cells, by brush. Less under the small ones, to keep them crisp. */
+const SHADOW = [0.6, 0.6, 0.3] as const;
+
 function stampPath({ sticker, brush, at }: Stamp): string {
   const rows = stickerRows[sticker];
-  const scale = brush + 1;
+  const scale = STICKER_SCALE[brush];
   const left = at.x - Math.floor((rows[0]!.length * scale) / 2);
   const top = at.y - Math.floor((rows.length * scale) / 2);
   let path = '';
@@ -45,13 +60,13 @@ function stampPath({ sticker, brush, at }: Stamp): string {
 /** Worked out once per mark, so only the line under the finger is redone while drawing. */
 const MarkPath = memo(function MarkPath({ mark, width, height }: { mark: Mark } & Grid) {
   const path = useMemo(
-    () => (mark.kind === 'sticker' ? stampPath(mark) : cellsPath(strokeCells(mark, { width, height }), { width, height })),
+    () => (mark.kind === 'sticker' ? stampPath(mark) : strokePath(mark, { width, height })),
     [mark, width, height],
   );
   const colour = doodlePalette[mark.colour] ?? doodlePalette[0];
   return (
     <>
-      <Path d={path} fill={colour.shadow} transform="translate(0.6 0.6)" />
+      <Path d={path} fill={colour.shadow} transform={`translate(${SHADOW[mark.brush]} ${SHADOW[mark.brush]})`} />
       <Path d={path} fill={colour.value} />
     </>
   );
