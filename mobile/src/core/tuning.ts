@@ -69,6 +69,13 @@ export const tuning = {
   /** How long a picture is held before it opens large (ms). Shorter than the usual half second. */
   holdToViewMs: 300,
   maxVideoSeconds: 180,
+  /** How far the camera zooms in, in times, on a phone whose own range is `cameraZoomRange`. */
+  cameraMaxZoom: 5,
+  /**
+   * The assumed range of an iPhone camera's own zoom, in times. The camera takes zoom as a fraction
+   * of its range, which differs by model and can't be read. A smaller real range zooms less far.
+   */
+  cameraZoomRange: 100,
   /** Ask before a batch needing more than this (bytes). */
   bigBatchBytes: 500 * 1024 * 1024,
 

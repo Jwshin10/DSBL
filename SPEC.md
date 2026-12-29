@@ -337,6 +337,8 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 - New captures use the current time, location and camera direction.
 - Videos can be up to 3 minutes.
+- Pinch the camera to zoom in, up to a few times. While zoomed a label says how far and a tap on it resets. VoiceOver adjusts the zoom on the picture. Switching cameras resets it.
+- On the back camera a button gives flash Off, Auto or On for photos, and a light On or Off for video, also while recording. The front camera has no button. Neither zoom nor flash is remembered after the screen is closed.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.
 - Cancel, Retake and close ask "Discard?" before throwing away a typed note or a video, including one still recording. A photo with no note is retaken at once.
 - Photos and videos made in the app are also saved to the Photos library by default, so they aren't lost if the app is deleted. This can be turned off. Ask for write-only access if full access wasn't granted, and record the new asset as `saved` so it's never suggested back. For photos, include the location in the EXIF data. Videos saved this way may have no location in Photos.

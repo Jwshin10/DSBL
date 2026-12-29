@@ -1,6 +1,11 @@
+import 'react-native-gesture-handler/jestSetup';
+
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
+import { zoomLimit } from '@/core/camera';
 import { strings } from '@/strings';
 import { formatDistance } from '@/ui/format';
 
@@ -14,6 +19,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ mode: mockMode }),
   useRouter: () => ({ back: mockBack }),
 }));
+let mockCamera: { zoom: number; flash: string; enableTorch: boolean };
 let mockFinishRecording: (video: { uri: string }) => void;
 jest.mock('expo-camera', () => {
   const { useImperativeHandle, useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -21,7 +27,9 @@ jest.mock('expo-camera', () => {
   return {
     useCameraPermissions: granted,
     useMicrophonePermissions: granted,
-    CameraView: ({ ref, onCameraReady }: { ref: import('react').Ref<object>; onCameraReady: () => void }) => {
+    CameraView: (props: { ref: import('react').Ref<object>; onCameraReady: () => void } & typeof mockCamera) => {
+      const { ref, onCameraReady } = props;
+      mockCamera = props;
       useImperativeHandle(ref, () => ({
         takePictureAsync: async () => ({ uri: 'file:///a.jpg', width: 3, height: 4 }),
         recordAsync: () => new Promise((resolve) => (mockFinishRecording = resolve)),
@@ -183,5 +191,69 @@ describe('a video', () => {
     expect(screen.getByRole('button', { name: strings.capture.retake })).toBeTruthy();
     await answer(strings.capture.discard);
     expect(mockBack).toHaveBeenCalled();
+  });
+});
+
+const pinch = (scale: number) =>
+  act(async () =>
+    fireGestureHandler(getByGestureTestId('camera-pinch'), [
+      { state: State.BEGAN, scale: 1 },
+      { state: State.ACTIVE, scale: 1 },
+      { state: State.ACTIVE, scale },
+      { state: State.END, scale },
+    ]),
+  );
+
+describe('zoom', () => {
+  beforeEach(() => (mockMode = 'photo'));
+
+  test('a pinch zooms up to the limit, and the label resets it', async () => {
+    await render(<CaptureScreen />);
+    expect(screen.queryByText(/^Zoom/)).toBeNull();
+    await pinch(2);
+    expect(mockCamera.zoom).toBeGreaterThan(0);
+    expect(mockCamera.zoom).toBeLessThan(zoomLimit);
+    await pinch(100);
+    expect(mockCamera.zoom).toBe(zoomLimit);
+    await tap(strings.capture.zoomed(100));
+    expect(mockCamera.zoom).toBe(0);
+  });
+
+  test('can be adjusted with VoiceOver, and goes back when the camera is switched', async () => {
+    await render(<CaptureScreen />);
+    await fireEvent(screen.getByLabelText(strings.capture.zoom), 'accessibilityAction', {
+      nativeEvent: { actionName: 'increment' },
+    });
+    expect(screen.getByText(strings.capture.zoomed(20))).toBeTruthy();
+    await tap(strings.capture.flip);
+    expect(mockCamera.zoom).toBe(0);
+  });
+});
+
+describe('the flash', () => {
+  test('cycles for a photo, is kept for a retake, and is not offered in front', async () => {
+    mockMode = 'photo';
+    await render(<CaptureScreen />);
+    expect(mockCamera.flash).toBe('off');
+    await tap(strings.capture.flash.off);
+    expect(mockCamera.flash).toBe('auto');
+    await tap(strings.capture.flash.auto);
+    expect(mockCamera).toMatchObject({ flash: 'on', enableTorch: false });
+    await tap(strings.capture.takePhoto);
+    await tap(strings.capture.retake);
+    expect(mockCamera.flash).toBe('on');
+    await tap(strings.capture.flip);
+    expect(mockCamera.flash).toBe('off');
+    expect(screen.queryByRole('button', { name: /^Flash/ })).toBeNull();
+  });
+
+  test('is a light for video, which can be switched while recording', async () => {
+    mockMode = 'video';
+    await render(<CaptureScreen />);
+    await tap(strings.capture.light.off);
+    expect(mockCamera.enableTorch).toBe(true);
+    await tap(strings.capture.record);
+    await tap(strings.capture.light.on);
+    expect(mockCamera.enableTorch).toBe(false);
   });
 });
