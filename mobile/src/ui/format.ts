@@ -20,14 +20,19 @@ const usesImperial = () => (imperialHere ??= IMPERIAL.test(Intl.DateTimeFormat()
 
 export function formatDistance(metres: number, imperial = usesImperial()): string {
   if (imperial) {
-    const feet = metres * 3.28084;
-    if (feet < 1000) return `${feet < 100 ? Math.round(feet) : roundTo(feet, 10)} ft`;
-    const miles = metres / 1609.344;
-    return `${miles < 10 ? miles.toFixed(1) : formatNumber(Math.round(miles))} mi`;
+    const feet = whole(metres * 3.28084);
+    return feet < 1000 ? `${feet} ft` : `${larger(metres / 1609.344)} mi`;
   }
-  if (metres < 1000) return `${metres < 100 ? Math.round(metres) : roundTo(metres, 10)} m`;
-  const km = metres / 1000;
-  return `${km < 10 ? km.toFixed(1) : formatNumber(Math.round(km))} km`;
+  const near = whole(metres);
+  return near < 1000 ? `${near} m` : `${larger(metres / 1000)} km`;
+}
+
+// The unit is chosen by the number as it will read, so there is no "1000 m" or "10.0 km".
+const whole = (n: number) => (n < 100 ? Math.round(n) : roundTo(n, 10));
+
+function larger(n: number): string {
+  const tenths = n.toFixed(1);
+  return Number(tenths) < 10 ? tenths : formatNumber(Math.round(n));
 }
 
 /** How much closer the user must get to open a place this far away. */
@@ -36,9 +41,10 @@ export const formatToGo = (metres: number) => formatDistance(Math.max(1, metres 
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 
 export function formatBytes(bytes: number): string {
+  const kb = Math.ceil(bytes / 1024);
+  if (kb < 1024) return `${kb} KB`;
   const mb = bytes / (1024 * 1024);
-  if (mb < 1) return `${Math.ceil(bytes / 1024)} KB`;
-  if (mb < 1000) return `${Math.round(mb)} MB`;
+  if (Math.round(mb) < 1000) return `${Math.round(mb)} MB`;
   return `${(mb / 1024).toFixed(1)} GB`;
 }
 

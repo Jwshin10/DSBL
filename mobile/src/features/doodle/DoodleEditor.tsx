@@ -1,29 +1,22 @@
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View,
+  ActivityIndicator, Alert, Modal, StyleSheet, View,
   type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import {
-  addPoint, fits, gridFor, readDoodle, stickers, writeDoodle,
+  addPoint, fits, gridFor, readDoodle, writeDoodle,
   type Brush, type Cell, type Grid, type Mark, type StickerName,
 } from '@/core/doodle';
 import { previews } from '@/services/native/previews';
 import { strings } from '@/strings';
-import { darkTheme, Icon, PixelFrame, RoundButton, space, T } from '@/ui';
+import { darkTheme, RoundButton, space, T } from '@/ui';
 import { DoodleLayer } from '@/ui/pixel/DoodleLayer';
-import { isDarkColor } from '@/ui/pixel/shapes';
-import { stickerRows } from '@/ui/pixel/stickers';
-import { doodlePalette, kraft } from '@/ui/theme';
+import { kraft } from '@/ui/theme';
 
-const look = { theme: darkTheme, background: darkTheme.raised };
-/** The order to show them in, as drawings number them: white, red, yellow, blue, green, black. */
-const COLOUR_ORDER = [0, 2, 1, 4, 3, 5] as const;
-/** Smallest first, each with the width of the square that shows it. */
-const SIZES = [{ brush: 2, dot: 5 }, { brush: 0, dot: 10 }, { brush: 1, dot: 18 }] as const;
+import { DoodleTray, look } from './DoodleTray';
 
 type Props = {
   /** The picture to draw on: a file or a library address. Null for a sheet of paper. */
@@ -57,7 +50,6 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
   const [brush, setBrush] = useState<Brush>(0);
   const [full, setFull] = useState(false);
   const grid: Grid | null = started ?? (picture.ratio === null ? null : gridFor(picture.ratio, 1));
-  const changed = grid !== null && writeDoodle({ ...grid, marks }) !== writeDoodle({ ...grid, marks: started?.marks ?? [] });
   const shown = grid && area && fitted(grid, area);
 
   function cellAt(e: GestureResponderEvent): Cell {
@@ -96,17 +88,9 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
     setHistory((all) => [...all, [...all[all.length - 1]!, mark]]);
   }
 
-  function undo() {
-    setFull(false);
-    setHistory((all) => (all.length > 1 ? all.slice(0, -1) : all));
-  }
-
-  function clear() {
-    setFull(false);
-    setHistory((all) => [...all, []]);
-  }
-
   function cancel() {
+    // Only worked out on leaving: writing out both drawings on every step of a finger is wasted.
+    const changed = grid !== null && writeDoodle({ ...grid, marks }) !== writeDoodle({ ...grid, marks: started?.marks ?? [] });
     if (!changed) return onCancel();
     Alert.alert(strings.doodle.discard, undefined, [
       { text: strings.doodle.keep, style: 'cancel' },
@@ -165,87 +149,13 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
           {picture.failed && <T center color={darkTheme.text} style={styles.waiting}>{strings.doodle.failed}</T>}
         </View>
 
-        <View style={[styles.tray, { paddingBottom: insets.bottom + space.s }]}>
-          <T variant="small" color={darkTheme.secondary} center accessibilityLiveRegion="polite">
-            {full ? strings.doodle.full
-              : `${strings.doodle.colours[colour]} · ${tool === 'pen' ? strings.doodle.pen : strings.doodle.stickers[tool]}`}
-          </T>
-          <View style={styles.row}>
-            {COLOUR_ORDER.map((i) => {
-              const { value } = doodlePalette[i];
-              return (
-                <Choice key={value} label={strings.doodle.colours[i]!} selected={colour === i} onPress={() => setColour(i)}>
-                  <PixelFrame fill={value} line={darkTheme.line} />
-                  {/* A tick as well as the outline, light on dark colours and dark on light ones. */}
-                  {colour === i && <Icon name="check" size={16} color={isDarkColor(value) ? darkTheme.text : '#111111'} />}
-                </Choice>
-              );
-            })}
-          </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stickers}>
-            <Choice label={strings.doodle.pen} selected={tool === 'pen'} onPress={() => setTool('pen')}>
-              <Icon name="draw" size={32} color={darkTheme.text} />
-            </Choice>
-            {stickers.map((name) => (
-              <Choice key={name} label={strings.doodle.stickers[name]} selected={tool === name} onPress={() => setTool(name)}>
-                <Sticker name={name} {...doodlePalette[colour]!} />
-              </Choice>
-            ))}
-          </ScrollView>
-          <View style={styles.row}>
-            <View style={{ flexDirection: 'row', gap: space.s }}>
-              {SIZES.map(({ brush: size, dot }) => (
-                <Choice key={size} label={strings.doodle.sizes[size]!} selected={brush === size} onPress={() => setBrush(size)}>
-                  <View style={{ width: dot, height: dot, backgroundColor: darkTheme.text }} />
-                </Choice>
-              ))}
-            </View>
-            <View style={{ flexDirection: 'row', gap: space.m }}>
-              <RoundButton {...look} size={46} icon="undo" label={strings.doodle.undo} disabled={history.length === 1} onPress={undo} />
-              <RoundButton {...look} size={46} icon="trash" label={strings.doodle.clear} disabled={marks.length === 0} onPress={clear} />
-            </View>
-          </View>
-        </View>
+        <DoodleTray
+          full={full} colour={colour} tool={tool} brush={brush}
+          canUndo={history.length > 1} canClear={marks.length > 0}
+          setColour={setColour} setTool={setTool} setBrush={setBrush} setFull={setFull} setHistory={setHistory}
+        />
       </View>
     </Modal>
-  );
-}
-
-/** One thing to pick. The chosen one has an outline around it. */
-function Choice({
-  label, selected, onPress, children,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={styles.choice}
-    >
-      {selected && <PixelFrame corner="large" fill={darkTheme.surface} line={darkTheme.text} />}
-      <View style={styles.inside}>{children}</View>
-    </Pressable>
-  );
-}
-
-function Sticker({ name, value, shadow }: { name: StickerName; value: string; shadow: string }) {
-  const rows = stickerRows[name];
-  const size = Math.max(rows.length, rows[0]!.length);
-  const path = rows
-    .flatMap((row, y) => [...row.matchAll(/#/g)].map((m) => `M${m.index} ${y}h1v1h-1z`))
-    .join('');
-  return (
-    <Svg width={30} height={30} viewBox={`${(rows[0]!.length - size) / 2} ${(rows.length - size) / 2} ${size} ${size}`}>
-      {/* As on the picture, so that black still shows on the dark tray. */}
-      <Path d={path} fill={shadow} transform="translate(0.6 0.6)" />
-      <Path d={path} fill={value} />
-    </Svg>
   );
 }
 
@@ -291,9 +201,4 @@ const styles = StyleSheet.create({
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', marginHorizontal: space.s },
   untouchable: { pointerEvents: 'none' },
   waiting: { position: 'absolute' },
-  tray: { paddingTop: space.s, paddingHorizontal: space.m, gap: space.s },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  stickers: { gap: space.xs },
-  choice: { width: 48, height: 48 },
-  inside: { position: 'absolute', top: 6, left: 6, right: 6, bottom: 6, alignItems: 'center', justifyContent: 'center' },
 });

@@ -8,10 +8,11 @@ import { DoodleStrip } from '@/features/doodle/DoodleButton';
 import { useAreaName } from '@/features/hooks';
 import { Preview } from '@/features/saving/Preview';
 import { strings } from '@/strings';
-import { Button, Card, Icon, Input, PixelFrame, space, T, useTheme } from '@/ui';
+import { Button, Card, Icon, Input, PixelFrame, space, T, useTheme, type Theme } from '@/ui';
 import { formatDateTime, formatDuration } from '@/ui/format';
 
 import { LargeView } from './LargeView';
+import { useSteady } from './useSteady';
 
 const COLLAPSED = 12;
 
@@ -34,20 +35,80 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   const [note, setNote] = useState('');
   const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(new Map());
   const { assets } = moment;
-  const shown = expanded ? assets : assets.slice(0, COLLAPSED);
   const picked = assets.filter((a) => chosen.has(a.assetID));
   const title = moment.coordinate ? (name ?? strings.common.unnamedPlace) : strings.suggestions.unknownPlace;
   const date = moment.startsAt === null ? strings.suggestions.unknownDate : formatDateTime(moment.startsAt);
+  const on = useSteady({
+    save: () => onSave(picked, note, doodles),
+    skip: onSkip,
+    notNow: onNotNow,
+    ignore: () => onIgnore?.(name),
+    changeDate: onChangeDate,
+  });
 
-  const missing = useMemo(() => new Set(moment.missingLocation), [moment.missingLocation]);
-  const toggle = useCallback((id: string) => setChosen((ids) => toggled(ids, id)), []);
+  return (
+    <CardBody
+      theme={theme} assets={assets} missingLocation={moment.missingLocation} title={title} date={date}
+      chosen={chosen} expanded={expanded} note={note} doodles={doodles} canIgnore={onIgnore !== undefined}
+      setChosen={setChosen} setExpanded={setExpanded} setNote={setNote} setDoodles={setDoodles} on={on}
+    />
+  );
+}
+
+type Setter<T> = (next: T | ((current: T) => T)) => void;
+
+type BodyProps = {
+  theme: Theme;
+  assets: FoundAsset[];
+  missingLocation: string[];
+  title: string;
+  date: string;
+  chosen: ReadonlySet<string>;
+  expanded: boolean;
+  note: string;
+  doodles: ReadonlyMap<string, string>;
+  canIgnore: boolean;
+  setChosen: Setter<ReadonlySet<string>>;
+  setExpanded: Setter<boolean>;
+  setNote: Setter<string>;
+  setDoodles: Setter<ReadonlyMap<string, string>>;
+  on: Record<'save' | 'skip' | 'notNow' | 'ignore' | 'changeDate', () => void>;
+};
+
+/**
+ * Moments are read afresh while a scan or a save runs, as new objects for the same photos. So the
+ * lists are compared by what the card shows of them, and everything else must be unchanged.
+ */
+function sameCard(a: BodyProps, b: BodyProps) {
+  return (Object.keys(a) as (keyof BodyProps)[]).every((key) => {
+    if (key === 'assets') {
+      return a.assets.length === b.assets.length && a.assets.every((x, i) => {
+        const y = b.assets[i]!;
+        return x.assetID === y.assetID && x.kind === y.kind && x.durationMs === y.durationMs;
+      });
+    }
+    if (key === 'missingLocation') return a.missingLocation.join() === b.missingLocation.join();
+    return a[key] === b[key];
+  });
+}
+
+/** What a card shows. Apart from it so that one is drawn again only when it changes, not whenever the screen is. */
+const CardBody = memo(function CardBody({
+  theme, assets, missingLocation, title, date, chosen, expanded, note, doodles, canIgnore,
+  setChosen, setExpanded, setNote, setDoodles, on,
+}: BodyProps) {
+  const shown = expanded ? assets : assets.slice(0, COLLAPSED);
+  const picked = assets.filter((a) => chosen.has(a.assetID));
+
+  const missing = useMemo(() => new Set(missingLocation), [missingLocation]);
+  const toggle = useCallback((id: string) => setChosen((ids) => toggled(ids, id)), [setChosen]);
 
   return (
     <Card>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <T variant="heading">{title}</T>
-          <Pressable accessibilityRole="button" accessibilityHint={strings.suggestions.changeDate} onPress={onChangeDate} hitSlop={{ top: 4, bottom: 10, left: 8, right: 8 }} style={styles.date}>
+          <Pressable accessibilityRole="button" accessibilityHint={strings.suggestions.changeDate} onPress={on.changeDate} hitSlop={{ top: 4, bottom: 10, left: 8, right: 8 }} style={styles.date}>
             <Icon name="calendar" size={16} color={theme.secondary} />
             <T dim variant="small">{date}</T>
           </Pressable>
@@ -101,18 +162,18 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
         kind="primary"
         label={strings.suggestions.save(picked.length)}
         disabled={picked.length === 0}
-        onPress={() => onSave(picked, note, doodles)}
+        onPress={on.save}
       />
       <View style={styles.row}>
-        <Button style={styles.half} label={strings.suggestions.skip} onPress={onSkip} />
-        <Button style={styles.half} label={strings.suggestions.notNow} onPress={onNotNow} />
+        <Button style={styles.half} label={strings.suggestions.skip} onPress={on.skip} />
+        <Button style={styles.half} label={strings.suggestions.notNow} onPress={on.notNow} />
       </View>
-      {onIgnore && (
-        <Button kind="plain" icon="eyeOff" label={strings.suggestions.ignoreHere} onPress={() => onIgnore(name)} />
+      {canIgnore && (
+        <Button kind="plain" icon="eyeOff" label={strings.suggestions.ignoreHere} onPress={on.ignore} />
       )}
     </Card>
   );
-}
+}, sameCard);
 
 /** The set with one more, or without it if it was there. */
 export function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {

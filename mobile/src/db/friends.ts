@@ -66,6 +66,18 @@ export const placedSharesOf = (db: Db, accountID: string) =>
     [accountID],
   );
 
+/** Only those that name this friend, now or as last sent: a backup has a row for every memory. */
+export const placedSharesWith = (db: Db, accountID: string, friendID: string) =>
+  db.all<ShareRow & { placeID: string | null }>(
+    `SELECT share.*, memory.placeID FROM share LEFT JOIN memory ON memory.id = share.memoryID
+     WHERE share.accountID = ? AND (instr(share.people, ?) OR instr(share.sent, ?))`,
+    [accountID, friendID, friendID],
+  );
+
+/** Who each shared memory is for, leaving out the ones that are only backed up. */
+export const sharedPeople = (db: Db, accountID: string) =>
+  db.all<{ people: string }>(`SELECT people FROM share WHERE accountID = ? AND people != '[]'`, [accountID]);
+
 export const getShare = (db: Db, accountID: string, memoryID: string) =>
   db.first<ShareRow>('SELECT * FROM share WHERE accountID = ? AND memoryID = ?', [accountID, memoryID]);
 

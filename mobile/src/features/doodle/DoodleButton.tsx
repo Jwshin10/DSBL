@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Preview } from '@/features/saving/Preview';
@@ -67,7 +67,6 @@ export function DoodleStrip({
   doodles: ReadonlyMap<string, string>;
   onChange: (key: string, doodle: string | null) => void;
 }) {
-  const theme = useTheme();
   const [open, setOpen] = useState<string | null>(null);
   if (items.length === 0) return null;
   const [first] = items;
@@ -88,25 +87,15 @@ export function DoodleStrip({
       <T dim variant="small">{items.length === 1 ? strings.doodle.tapToChange : strings.doodle.drawOnAny}</T>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }}>
         {items.map((item, i) => (
-          <Pressable
+          <StripTile
             key={item.key}
-            accessibilityRole="button"
-            accessibilityLabel={strings.doodle.drawOn(item.kind, i + 1)}
-            accessibilityState={{ selected: doodles.has(item.key) }}
-            onPress={() => {
-              Keyboard.dismiss();
-              setOpen(item.key);
-            }}
-            style={[styles.tile, { borderColor: theme.line }]}
-          >
-            <Preview uri={item.uri} kind={item.kind} style={StyleSheet.absoluteFill} />
-            <DoodleLayer doodle={doodles.get(item.key)} fit="cover" />
-            {/* A tick once it has been drawn on, a pencil until then. */}
-            <View style={styles.badge}>
-              <PixelFrame fill={theme.surface} line={theme.line} />
-              <Icon name={doodles.has(item.key) ? 'check' : 'draw'} size={16} />
-            </View>
-          </Pressable>
+            id={item.key}
+            uri={item.uri}
+            kind={item.kind}
+            number={i + 1}
+            doodle={doodles.get(item.key)}
+            onOpen={setOpen}
+          />
         ))}
       </ScrollView>
       {editing && (
@@ -124,6 +113,41 @@ export function DoodleStrip({
     </View>
   );
 }
+
+/** One picture in the row. Drawn again only when it changes, not with every letter of the note. */
+const StripTile = memo(function StripTile({
+  id, uri, kind, number, doodle, onOpen,
+}: {
+  id: string;
+  uri: string;
+  kind: Drawable['kind'];
+  number: number;
+  doodle: string | undefined;
+  onOpen: (key: string) => void;
+}) {
+  const theme = useTheme();
+  const drawn = doodle !== undefined;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={strings.doodle.drawOn(kind, number)}
+      accessibilityState={{ selected: drawn }}
+      onPress={() => {
+        Keyboard.dismiss();
+        onOpen(id);
+      }}
+      style={[styles.tile, { borderColor: theme.line }]}
+    >
+      <Preview uri={uri} kind={kind} style={StyleSheet.absoluteFill} />
+      <DoodleLayer doodle={doodle} fit="cover" />
+      {/* A tick once it has been drawn on, a pencil until then. */}
+      <View style={styles.badge}>
+        <PixelFrame fill={theme.surface} line={theme.line} />
+        <Icon name={drawn ? 'check' : 'draw'} size={16} />
+      </View>
+    </Pressable>
+  );
+});
 
 const styles = StyleSheet.create({
   tile: { width: 88, height: 88, borderWidth: 2, overflow: 'hidden' },

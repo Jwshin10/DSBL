@@ -66,7 +66,15 @@ export function howLongAgo(then: number, now: number): Ago {
   if (days < 7) return { unit: 'day', count: days };
   if (days < 30) return { unit: 'week', count: Math.floor(days / 7) };
   if (days < 365) return { unit: 'month', count: Math.floor(days / 30) };
-  return { unit: 'year', count: Math.floor(days / 365.25) || 1 };
+  return { unit: 'year', count: calendarYears(then, now) || 1 };
+}
+
+// By the calendar: two years can be 730 days, which is less than two of 365.25.
+function calendarYears(then: number, now: number): number {
+  const a = new Date(then);
+  const b = new Date(now);
+  const early = b.getMonth() - a.getMonth() || b.getDate() - a.getDate();
+  return b.getFullYear() - a.getFullYear() - (early < 0 ? 1 : 0);
 }
 
 /** A copy in the order things were captured, oldest first. */

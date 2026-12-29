@@ -148,3 +148,89 @@ test('stops if everything is deleted during a scan', async () => {
   expect(pending()).toEqual([]);
   expect(getSetting(f.db, 'lastScanAt')).toBeNull();
 });
+
+test('doesn’t ask again about a photo it has just listed', async () => {
+  const { f, scanner, add, pending } = setup();
+  f.photos.accessLevel = 'limited';
+  add('a');
+  add('b');
+  const exists = jest.spyOn(f.photos, 'exists');
+  await scanner.run();
+  expect(exists).not.toHaveBeenCalled();
+  // One no longer listed is still asked about.
+  f.photos.library.delete('a');
+  await scanner.run();
+  expect(exists.mock.calls).toEqual([['a']]);
+  expect(pending()).toEqual(['b']);
+});
+
+test('forgets a photo deleted while the scan was running', async () => {
+  const { f, scanner, add, pending } = setup();
+  add('a');
+  add('b');
+  let changed = () => undefined as void;
+  const unwatch = jest.fn();
+  f.photos.onChange = (listener) => {
+    changed = listener;
+    return unwatch;
+  };
+  const location = f.photos.location;
+  f.photos.location = async (id) => {
+    const at = await location(id);
+    if (id === 'b') {
+      f.photos.library.delete('a');
+      changed();
+    }
+    return at;
+  };
+  await scanner.run();
+  expect(pending()).toEqual(['b']);
+  expect(unwatch).toHaveBeenCalledTimes(1);
+});
+
+test.each([5, 90, 300])('skips no photo when %i are deleted between pages', async (gone) => {
+  const { f, scanner, add, pending } = setup();
+  for (let i = 0; i < 900; i++) add(`p${i}`);
+  const page = f.photos.page;
+  let calls = 0;
+  f.photos.page = async (query) => {
+    if (++calls === 3) for (const id of [...f.photos.library.keys()].slice(0, gone)) f.photos.library.delete(id);
+    return page(query);
+  };
+  await scanner.run();
+  const found = new Set(pending());
+  expect([...f.photos.library.keys()].filter((id) => !found.has(id))).toEqual([]);
+});
+
+test('carries on, not from the top again, when many photos arrive during a scan', async () => {
+  const { f, scanner, add, pending } = setup();
+  for (let i = 0; i < 3000; i++) add(`p${i}`);
+  const page = f.photos.page;
+  const offsets: number[] = [];
+  f.photos.page = async (query) => {
+    if (offsets.push(query.offset) === 10) {
+      const older = [...f.photos.library];
+      f.photos.library.clear();
+      for (let i = 0; i < 400; i++) add(`new${i}`);
+      for (const [id, asset] of older) f.photos.library.set(id, asset);
+    }
+    return page(query);
+  };
+  await scanner.run();
+  expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
+  expect(pending().filter((id) => id.startsWith('p'))).toHaveLength(3000);
+});
+
+test('ends even if a page never has anything in common with those before it', async () => {
+  const { f, scanner, add } = setup();
+  for (let i = 0; i < 400; i++) add(`p${i}`);
+  const page = f.photos.page;
+  let calls = 0;
+  // As if photos taken at the very same moment came in a different order each time they were asked for.
+  f.photos.page = async (query) => {
+    if (++calls > 1000) throw new Error('still going');
+    return page(query.offset === 180 ? { ...query, offset: 200 } : query);
+  };
+  await scanner.run();
+  expect(getSetting(f.db, 'lastScanAt')).toBe(START);
+});

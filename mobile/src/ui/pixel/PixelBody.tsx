@@ -3,8 +3,8 @@ import Svg, { Path } from 'react-native-svg';
 
 import { avatarCode, type Avatar } from '@/core/avatar';
 
-import { colorsOf, headDrawings, outline, stamp, type Cells, type Drawing } from './avatarParts';
-import { cellsToPath } from './shapes';
+import { colorsOf, headDrawings, outline, stamp, type AvatarPath, type Cells, type Drawing } from './avatarParts';
+import { bar } from './shapes';
 
 /** One pixel of the figure, in points. The head and the body are drawn on the same pixels. */
 export const CELL = 3;
@@ -105,19 +105,38 @@ export function bodyCells(avatar: Avatar, pose: BodyPose): Cells {
   return cells;
 }
 
-/** `cellsToPath` centres the drawing in a square, so this is where it starts in it. */
+/** The drawing is centred in a square as tall as it is, so this is where it starts in it. */
 const LEFT = Math.floor((ROWS - COLUMNS) / 2);
+
+const drawn = new Map<string, AvatarPath[]>();
+
+/** One path for each colour of the figure. Kept, as they appear while something else is moving. */
+export function bodyPaths(avatar: Avatar, pose: BodyPose): AvatarPath[] {
+  const key = `${avatarCode(avatar)} ${pose}`;
+  let paths = drawn.get(key);
+  if (!paths) {
+    const byColor = new Map<string, string>();
+    bodyCells(avatar, pose).forEach((row, y) => {
+      for (let x = 0; x < COLUMNS; x++) {
+        const color = row[x];
+        if (!color) continue;
+        const from = x;
+        while (x + 1 < COLUMNS && row[x + 1] === color) x++;
+        byColor.set(color, (byColor.get(color) ?? '') + bar(LEFT + from, y, x + 1 - from));
+      }
+    });
+    paths = [...byColor].map(([color, path]) => ({ color, path }));
+    if (drawn.size >= 90) drawn.clear();
+    drawn.set(key, paths);
+  }
+  return paths;
+}
 
 /** Someone's avatar from head to toe, in their clothes. */
 export const PixelBody = memo(function PixelBody({ avatar, pose }: { avatar: Avatar; pose: BodyPose }) {
-  const cells = bodyCells(avatar, pose);
-  const colors = [...new Set(cells.flat())].filter((color) => color !== null);
   return (
     <Svg width={BODY.width} height={BODY.height} viewBox={`${LEFT} 0 ${COLUMNS} ${ROWS}`}>
-      {colors.map((color) => {
-        const rows = cells.map((row) => row.map((cell) => (cell === color ? '#' : '.')).join(''));
-        return <Path key={color} d={cellsToPath(rows, '#', ROWS)} fill={color} />;
-      })}
+      {bodyPaths(avatar, pose).map(({ color, path }) => <Path key={color} d={path} fill={color} />)}
     </Svg>
   );
 }, (a, b) => a.pose === b.pose && avatarCode(a.avatar) === avatarCode(b.avatar));

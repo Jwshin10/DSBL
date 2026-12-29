@@ -54,8 +54,9 @@ export const Icon = memo(function Icon({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Path d={fill} fill={tones[tone]} />
-      <Path d={glint} fill={tones.glint} />
+      {/* Many have no inside or glint: an empty path would still be a native view. */}
+      {fill ? <Path d={fill} fill={tones[tone]} /> : null}
+      {glint ? <Path d={glint} fill={tones.glint} /> : null}
       <Path d={outline} fill={line} />
     </Svg>
   );

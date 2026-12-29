@@ -1,12 +1,12 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Alert, View } from 'react-native';
 
 import type { Avatar as Looks } from '@/core/avatar';
 import { ABOUT_LIMIT, type Friend } from '@/core/friends';
-import { useFriends, useGate } from '@/features/hooks';
+import { useFriends, useGate, useOwnMemoryCount } from '@/features/hooks';
 import { mapFocus } from '@/features/map/focus';
-import { friends } from '@/services/app';
+import { friends, gate } from '@/services/app';
 import type { Overview } from '@/services/friends';
 import { strings } from '@/strings';
 import { Avatar, Button, Input, RoundButton, Screen, Section, space, T, useTheme } from '@/ui';
@@ -17,6 +17,10 @@ import { ChooseUsername } from './SignIn';
 import { useTask } from './useTask';
 
 const s = strings.profile;
+
+/** Like `useOwnMemoryCount`: a number, so a new location doesn't redraw the profile. */
+const useOwnPlaceCount = () =>
+  useSyncExternalStore(gate.subscribe, () => gate.getSnapshot().places.filter((p) => !p.friend).length);
 
 /** The user's own profile or, with an ID, a friend's. Nobody else has one that can be opened. */
 export function ProfileScreen() {
@@ -51,14 +55,13 @@ function Header({ looks, name, about, children }: { looks: Looks; name: string; 
 
 function OwnProfile({ overview, username, looks }: { overview: Overview; username: string; looks: Looks }) {
   const router = useRouter();
-  const { places } = useGate();
+  const memories = useOwnMemoryCount();
+  const ownPlaces = useOwnPlaceCount();
   const [editing, setEditing] = useState<'name' | 'about' | null>(null);
   const [about, setAbout] = useState('');
   const { busy, message, run } = useTask();
   if (editing === 'name') return <ChooseUsername current={username} onDone={() => setEditing(null)} />;
 
-  const own = places.filter((p) => !p.friend);
-  const memories = own.reduce((n, p) => n + p.memoryCount, 0);
   // Missing until the server has had its update.
   const canEdit = overview.avatar !== undefined;
   return (
@@ -101,7 +104,7 @@ function OwnProfile({ overview, username, looks }: { overview: Overview; usernam
         </View>
       )}
       <Section title={s.yours}>
-        <T>{s.yourMemories(memories, own.length)}</T>
+        <T>{s.yourMemories(memories, ownPlaces)}</T>
         <T>{s.friends(overview.friends.length)}</T>
         <T dim variant="small">{s.whoSees}</T>
       </Section>

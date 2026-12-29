@@ -1,4 +1,4 @@
-import { addPoint, fits, gridFor, readDoodle, stickers, strokeCells, writeDoodle, type Doodle } from '../doodle';
+import { addPoint, fits, gridFor, readDoodle, stickers, strokeCells, writeDoodle, type Doodle, type Stamp } from '../doodle';
 import { tuning } from '../tuning';
 
 const drawing: Doodle = {
@@ -76,4 +76,13 @@ test('a stroke leaves no gaps, is wider with the big brush and stays on the grid
   const points = [{ x: 0, y: 0 }, { x: 3, y: 0 }];
   expect(strokeCells({ points, brush: 0 }, grid)).toEqual([0, 1, 2, 3]);
   expect(strokeCells({ points, brush: 1 }, grid)).toEqual([0, 1, 2, 3, 4, 10, 11, 12, 13]);
+});
+
+// Each mark's text is kept once written, so a changed copy must not get the old one.
+test('a moved copy of a mark is written where it now is', () => {
+  const before = writeDoodle(drawing);
+  const [line, flower] = drawing.marks;
+  const moved: Doodle = { ...drawing, marks: [line!, { ...(flower as Stamp), at: { x: 1, y: 2 } }] };
+  expect(readDoodle(writeDoodle(moved))).toEqual(moved);
+  expect(writeDoodle(drawing)).toBe(before);
 });

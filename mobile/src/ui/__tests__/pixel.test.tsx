@@ -3,7 +3,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { avatarOf, choicesOf } from '@/core/avatar';
 import { Button, Toggle } from '@/ui';
 import { icons } from '@/ui/pixel/icons';
-import { bodyCells, BODY_POSES } from '@/ui/pixel/PixelBody';
+import { LINE, outline } from '@/ui/pixel/avatarParts';
+import { bodyCells, bodyPaths, BODY_POSES } from '@/ui/pixel/PixelBody';
 import { cellsToPath, discRows, isDarkColor } from '@/ui/pixel/shapes';
 
 test.each(Object.entries(icons))('the drawing of %s fits its square and has straight sides', (_, { rows }) => {
@@ -56,3 +57,21 @@ test.each(Array.from({ length: choicesOf('top') }, (_, top) => top))(
     }
   },
 );
+
+test('outlines what is drawn, up to the edges of the grid', () => {
+  const cells = [['a', null, null], [null, null, null], [null, null, 'b']];
+  outline(cells);
+  expect(cells).toEqual([['a', LINE, null], [LINE, null, LINE], [null, LINE, 'b']]);
+});
+
+test.each(BODY_POSES)('the paths of the figure paint its pixels and no others (%s)', (pose) => {
+  const avatar = avatarOf({ id: 'a' });
+  const painted = bodyCells(avatar, pose).map((row) => row.map((): string | null => null));
+  for (const { color, path } of bodyPaths(avatar, pose)) {
+    for (const [, x, y, width] of path.matchAll(/M(\d+) (\d+)h(\d+)/g)) {
+      // The figure starts one pixel in, to sit in the middle of its square.
+      for (let i = 0; i < Number(width); i++) painted[Number(y)]![Number(x) - 1 + i] = color;
+    }
+  }
+  expect(painted).toEqual(bodyCells(avatar, pose));
+});

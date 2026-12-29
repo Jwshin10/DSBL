@@ -2,7 +2,7 @@ import { friendPlaceID, type Friend, type FriendPin, type Person } from '@/core/
 import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
 import { hasRude, maskRude, rudeUsername } from '@/core/words';
 import * as friendsDb from '@/db/friends';
-import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
+import { allMemories, getMemory, memoryCount, sharedMemories, type MemoryRow } from '@/db/memories';
 import { allPlaces, getPlace } from '@/db/places';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db, Table } from '@/db/types';
@@ -251,16 +251,18 @@ export function createFriends(deps: {
     return { on, total, todo: compared.todo, tooLarge: compared.tooLarge };
   }
 
-  /** Reads everything at once: there can be thousands. */
+  /** Reads at once what it needs: there can be thousands. */
   function compareAll(accountID: string, on: boolean) {
     const shares = new Map(friendsDb.sharesOf(db, accountID).map((s) => [s.memoryID, s]));
     const todo: Todo[] = [];
     const tooLarge: friendsDb.ShareRow[] = [];
     const found = { memories: 0, shared: new Set(shares.keys()), todo, tooLarge };
     if (!on && shares.size === 0) return found;
-    const memories = new Map(allMemories(db).map((m) => [m.id, m]));
+    // With backup off only the shared ones matter, and they are usually few of many.
+    const rows = on ? allMemories(db) : sharedMemories(db, accountID);
+    const memories = new Map(rows.map((m) => [m.id, m]));
     const places = new Map(allPlaces(db).map((p) => [p.id, p]));
-    found.memories = memories.size;
+    found.memories = on ? rows.length : memoryCount(db);
     for (const id of new Set([...shares.keys(), ...(on ? memories.keys() : [])])) {
       const row = memories.get(id) ?? null;
       consider(found, id, shares.get(id) ?? null, row, row && (places.get(row.placeID) ?? null), on);
@@ -523,7 +525,7 @@ export function createFriends(deps: {
         .filter((f) => since.get(f.id) === undefined || f.since === undefined || since.get(f.id) === f.since)
         .map((f) => f.id),
     );
-    const people = friendsDb.sharesOf(db, me).flatMap((share) => JSON.parse(share.people) as string[]);
+    const people = friendsDb.sharedPeople(db, me).flatMap((share) => JSON.parse(share.people) as string[]);
     return [...new Set(people)].filter((id) => !still.has(id));
   }
 
@@ -686,7 +688,7 @@ export function createFriends(deps: {
     sharedPlaces(friendID: string): SharedPlace[] {
       if (!accountID) return [];
       const places = new Map<string, SharedPlace>();
-      for (const share of friendsDb.placedSharesOf(db, accountID)) {
+      for (const share of friendsDb.placedSharesWith(db, accountID, friendID)) {
         const shared = (JSON.parse(share.people) as string[]).includes(friendID);
         // Too large to send, so the friend never gets it.
         if (shared ? share.problem && !share.sent : !sentPeople(share.sent).includes(friendID)) continue;

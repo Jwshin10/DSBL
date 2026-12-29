@@ -231,17 +231,30 @@ export type Cells = (string | null)[][];
 export function stamp(cells: Cells, drawing: Drawing | null, colors: Record<string, string>, left = 0) {
   if (!drawing) return;
   const [from, ...rows] = drawing;
-  rows.forEach((row, i) => [...row].forEach((mark, x) => {
-    if (mark !== '.') cells[from + i]![left + x] = colors[mark]!;
-  }));
+  // Plain loops: this runs for every pixel of every drawing, while a screen waits for it.
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i]!;
+    for (let x = 0; x < row.length; x++) {
+      const mark = row[x]!;
+      if (mark !== '.') cells[from + i]![left + x] = colors[mark]!;
+    }
+  }
 }
 
 /** A line around whatever is drawn. */
 export function outline(cells: Cells) {
-  const filled = (x: number, y: number) => Boolean(cells[y]?.[x]) && cells[y]![x] !== LINE;
-  cells.forEach((row, y) => row.forEach((cell, x) => {
-    if (!cell && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) row[x] = LINE;
-  }));
+  const filled = (cell: string | null) => Boolean(cell) && cell !== LINE;
+  // Stays inside the grid: reading past the edge of an array is far slower than reading from it.
+  for (let y = 0; y < cells.length; y++) {
+    const row = cells[y]!;
+    for (let x = 0; x < row.length; x++) {
+      if (row[x]) continue;
+      if (
+        (x > 0 && filled(row[x - 1]!)) || (x + 1 < row.length && filled(row[x + 1]!)) ||
+        (y > 0 && filled(cells[y - 1]![x]!)) || (y + 1 < cells.length && filled(cells[y + 1]![x]!))
+      ) row[x] = LINE;
+    }
+  }
 }
 
 /** A head in the order it is drawn: `back` goes behind the shoulders, `front` over them. */

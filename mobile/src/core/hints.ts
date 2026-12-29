@@ -1,6 +1,19 @@
 import { turnBetween } from './aim';
+import { project } from './mapFrame';
+import type { Coordinate } from './types';
 
 export type Area = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * Which way one place lies from another on a flat map with north up, in degrees clockwise from up.
+ * Far apart, that isn't the compass direction to set off in.
+ */
+export function mapAngle(from: Coordinate, to: Coordinate): number {
+  const a = project(from);
+  const b = project(to);
+  const across = b.x - a.x;
+  return (Math.atan2(across - Math.round(across), a.y - b.y) * 180) / Math.PI;
+}
 
 /** Where the edge of an area is met going from its middle at `angle` (degrees clockwise from up). */
 export function edgePoint(angle: number, area: Area): { x: number; y: number } {

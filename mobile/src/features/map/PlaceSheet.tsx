@@ -51,7 +51,11 @@ function Content({
   const [sealing, setSealing] = useState(false);
   const glowFar = useData(() => settings.get('glowFar'));
   const title = place.name ?? strings.common.unnamedPlace;
-  const fixable = gate.correctable().some((m) => m.placeID === place.id);
+  // Time only ever ends this, so a "no" holds until the memories change. Not asked again with every fix.
+  const [notFixableWith, setNotFixableWith] = useState<number | null>(null);
+  const ask = !place.friend && notFixableWith !== place.memoryCount;
+  const fixable = ask && gate.correctable().some((m) => m.placeID === place.id);
+  if (ask && !fixable) setNotFixableWith(place.memoryCount);
 
   function confirmDelete() {
     Alert.alert(strings.place.deleteTitle(title), strings.place.deleteBody(place.memoryCount), [

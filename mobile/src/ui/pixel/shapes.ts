@@ -14,7 +14,8 @@ export function cellsToPath(rows: readonly string[], mark: string, grid: number)
   return path;
 }
 
-const bar = (x: number, y: number, width: number) => `M${x} ${y}h${width}v1h${-width}z`;
+/** A path for cells side by side in one row. */
+export const bar = (x: number, y: number, width: number) => `M${x} ${y}h${width}v1h${-width}z`;
 
 /** Where each row of a round shape `size` cells across starts. It ends as far from the other side. */
 export function discRows(size: number): number[] {
