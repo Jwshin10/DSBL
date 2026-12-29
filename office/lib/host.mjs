@@ -76,18 +76,23 @@ export async function openOffice({ onState }) {
     },
   })
 
-  const timers = [
-    setInterval(() => office.pump(), 20_000),
-    setInterval(() => office.refreshPlan(), 5 * MINUTE),
-    setInterval(() => office.readOutcomes(), 3 * MINUTE),
-  ]
-  office.open().then(() => office.readOutcomes())
+  let timers = null
 
   return {
     office,
+    /** Work begins when the owner opens the office, not when the app starts. */
+    start() {
+      if (timers) return
+      timers = [
+        setInterval(() => office.pump(), 20_000),
+        setInterval(() => office.refreshPlan(), 5 * MINUTE),
+        setInterval(() => office.readOutcomes(), 3 * MINUTE),
+      ]
+      office.open().then(() => office.readOutcomes())
+    },
     /** Saves first, then stops everyone. Work under way is picked up again next time. */
     async close() {
-      timers.forEach(clearInterval)
+      timers?.forEach(clearInterval)
       await save()
       clearTimeout(stateTimer)
       office.onChange = () => {}

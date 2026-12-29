@@ -215,6 +215,10 @@ export function createScene(canvas, { onPick }) {
   const people = new Map()
   const sparks = []
   let state = null
+  // Nobody is in before the owner opens the office. Who still has to come in or go out, and when
+  let open = false
+  let turns = []
+  let empty = null
   const floor = new Image()
   floor.src = 'floor.webp'
   // The same picture after dark: rooms with their lamps off, and the city at night. Lobby light falls in through the doors.
@@ -293,7 +297,55 @@ export function createScene(canvas, { onPick }) {
     if (still.matches) Object.assign(actor, { x: place.x, y: place.y })
   }
 
-  function update(next) {
+  /** Someone new comes in at the front door, or is simply there if the office was open already. */
+  function appear(person, now, { quietSince = now, walks = true } = {}) {
+    const actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince, person, arriving: walks }
+    actor.seat = seatFor(person)
+    people.set(person.id, actor)
+    const place = placeFor(person, actor, now)
+    if (walks) go(actor, place)
+    else Object.assign(actor, { x: place.x, y: place.y, place })
+  }
+
+  function dismiss(actor) {
+    actor.leaving = true
+    actor.seat = actor.spot = null
+    go(actor, DOOR)
+  }
+
+  /** Lets whoever's turn it is through the door. */
+  function takeTurns(now) {
+    const due = turns.filter((t) => t.at <= now)
+    if (!due.length) return
+    turns = turns.filter((t) => t.at > now)
+    for (const { id } of due) {
+      const person = state.staff.find((p) => p.id === id)
+      if (!open) dismiss(people.get(id))
+      else if (person) appear(person, now, { quietSince: -Infinity })
+    }
+  }
+
+  /** Everyone comes in, one after another. Whoever has a desk in the lobby is first. */
+  function enter() {
+    const now = performance.now()
+    open = true
+    const order = [...state.staff].sort((a, b) => Boolean(HOME[b.id]) - Boolean(HOME[a.id]))
+    turns = order.map(({ id }, i) => ({ id, at: now + (still.matches ? 0 : i * 420) }))
+  }
+
+  /** Everyone goes home. Resolves when the last one is out and the lamps are off, or after a while if nobody can see it. */
+  function leave() {
+    const now = performance.now()
+    open = false
+    turns = [...people].filter(([, a]) => !a.leaving).map(([id]) => ({ id, at: now + (still.matches ? 0 : Math.random() * 1800) }))
+    return new Promise((resolve) => {
+      empty = () => setTimeout(resolve, still.matches ? 300 : 2300)
+      setTimeout(resolve, document.hidden ? 0 : 20_000)
+    })
+  }
+
+  /** `opened` is false until the owner opens the office. */
+  function update(next, opened) {
     const first = !state
     if (state) {
       if (next.stars > state.stars) celebrate()
@@ -301,29 +353,24 @@ export function createScene(canvas, { onPick }) {
     }
     state = next
     const now = performance.now()
+    if (first && opened) {
+      open = true
+      for (const person of next.staff) appear(person, now, { quietSince: -Infinity, walks: false })
+    }
+    if (!open) return
     for (const person of next.staff) {
-      let actor = people.get(person.id)
+      if (turns.some((t) => t.id === person.id)) continue
+      const actor = people.get(person.id)
       if (!actor) {
-        actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince: first ? -Infinity : now }
-        actor.seat = seatFor(person)
-        actor.person = person
-        if (first) {
-          const place = placeFor(person, actor, now)
-          Object.assign(actor, { x: place.x, y: place.y, place })
-        }
-        people.set(person.id, actor)
+        appear(person, now)
+        continue
       }
       if (person.status === 'idle' && actor.person.status !== 'idle') actor.quietSince = now
       actor.person = person
       go(actor, placeFor(person, actor, now))
     }
     const here = new Set(next.staff.map((p) => p.id))
-    for (const [id, actor] of people) {
-      if (here.has(id) || actor.leaving) continue
-      actor.leaving = true
-      actor.seat = actor.spot = null
-      go(actor, DOOR)
-    }
+    for (const [id, actor] of people) if (!here.has(id) && !actor.leaving) dismiss(actor)
   }
 
   function celebrate() {
@@ -667,8 +714,8 @@ export function createScene(canvas, { onPick }) {
 
   // ---- One frame ----------------------------------------------------------------
 
-  /** Whoever has no work strolls. Feet slow down with it. */
-  const strolls = ({ person, leaving }) => person.status === 'idle' && !leaving
+  /** Whoever has no work strolls, except on the way in and out. Feet slow down with it. */
+  const strolls = ({ person, leaving, arriving }) => person.status === 'idle' && !leaving && !arriving
 
   function move(actor, now, dt) {
     let left = dt * (strolls(actor) ? 34 : 82)
@@ -689,7 +736,8 @@ export function createScene(canvas, { onPick }) {
       }
     }
     // After a few quiet moments, whoever is free wanders off.
-    if (!actor.path.length && !actor.leaving) go(actor, placeFor(actor.person, actor, now))
+    if (!actor.path.length) actor.arriving = false
+    if (!actor.path.length && !actor.leaving && open) go(actor, placeFor(actor.person, actor, now))
   }
 
   function resize() {
@@ -721,11 +769,16 @@ export function createScene(canvas, { onPick }) {
     ctx.drawImage(ground, 0, 0, W, H)
     surroundings()
     if (now - cat.petted > 1600) cat.clock += dt * 1000
+    takeTurns(now)
     parcels(now, dt)
     const list = [...people.entries()]
     for (const [id, actor] of list) {
       move(actor, now, dt)
       if (actor.leaving && !actor.path.length) people.delete(id)
+    }
+    if (empty && !people.size) {
+      empty()
+      empty = null
     }
     // The front doors open for whoever walks through
     if (list.some(([, a]) => Math.abs(a.x - px(836)) < 3 && a.y > px(690) && a.y < px(850))) {
@@ -826,5 +879,5 @@ export function createScene(canvas, { onPick }) {
   })
 
   Promise.all([...[floor, dark, city, cityDark].map((p) => p.decode()), ...['7px "Jersey 10"', '600 7px "IBM Plex Sans"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
-  return { update }
+  return { update, enter, leave }
 }

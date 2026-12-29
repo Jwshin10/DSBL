@@ -8,6 +8,10 @@
   let nextId = 1
   let lastLine = null
   let awake = null
+  let opened = false
+  // The owner said yes to closing, or the page is only being loaded again
+  let leaves = false
+  let askFirst = null
 
   window.office = {
     act: (body) => new Promise((resolve) => {
@@ -18,6 +22,21 @@
       listen = next
       send(JSON.stringify({ ready: true }))
     },
+    /** Tells the office that the owner opened it. Until then nobody works. */
+    open() {
+      opened = true
+      send(JSON.stringify({ opens: true }))
+    },
+    /** `ask` runs when the owner closes the window. The window waits for `close`. */
+    onLeave(ask) {
+      askFirst = ask
+    },
+    /** Closes the window once `walk` is over. Closing it by hand meanwhile works at once. */
+    async close(walk) {
+      leaves = true
+      await walk
+      send(JSON.stringify({ close: true }))
+    },
   }
 
   window.officeAnswer = (id, answer) => {
@@ -27,9 +46,12 @@
 
   const working = (state) => Boolean(state?.jobs.some((j) => ['working', 'checking', 'shipping'].includes(j.status)))
 
-  window.officeState = (state) => {
+  window.officeLeave = () => askFirst()
+
+  window.officeState = (state, open) => {
     latest = state
-    listen(state)
+    opened ||= open
+    listen(state, opened)
     announce(state)
     stayAwake()
   }
@@ -56,8 +78,13 @@
   }
   document.addEventListener('visibilitychange', stayAwake)
 
-  // The browser asks "Leave?" before it closes a window in which someone is still working.
-  addEventListener('beforeunload', (event) => working(latest) && event.preventDefault())
+  // An open office asks before it closes. The app answers the browser's own question and calls officeLeave.
+  addEventListener('beforeunload', (event) => opened && askFirst && !leaves && event.preventDefault())
+  addEventListener('keydown', (event) => {
+    if (event.key !== 'F5' && !(event.ctrlKey && event.key.toLowerCase() === 'r')) return
+    leaves = true
+    setTimeout(() => (leaves = false), 1000)
+  })
 
   // Links open in the owner's own browser. The window itself never leaves the office.
   addEventListener('click', (event) => {
