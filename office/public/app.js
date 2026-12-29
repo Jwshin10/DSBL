@@ -229,7 +229,7 @@ function now() {
     el('span', {}, el('span', { class: 'between' }, el('b', {}, s.name), el('span', { class: `status ${s.status}` }, STATUS[s.status])),
       el('span', { class: 'what' }, s.step?.text ?? s.task ?? s.role),
       s.step && el('span', { class: 'steps', title: `Step ${s.step.at} of ${s.step.of}` }, Array.from({ length: Math.min(s.step.of, 12) }, (_, i) => el('i', { class: i < s.step.at ? 'on' : '' })))))))
-  if (!busy.length) $('now').append(el('p', { class: 'empty' }, state.settings.autopilot ? 'Everyone is free. Approve an idea and they start on it.' : 'Everyone is on a break. Turn on autopilot to open the office.'))
+  if (!busy.length) $('now').append(el('p', { class: 'empty' }, state.settings.autopilot ? 'Everyone is free. Approve an idea and they start on it.' : 'Everyone is on a break. Turn on autopilot to start work.'))
 }
 
 // ---- Chats: one with each person, just the two of you, and the groups ----
@@ -555,7 +555,7 @@ function welcome() {
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => {
       dialog.close()
       await send('setting', { autopilot: true })
-    } }, 'Open the office'), closer('Look around first')))
+    } }, 'Start working'), closer('Look around first')))
 }
 
 // ---- Keeping up ----------------------------------------------------------------
@@ -564,7 +564,17 @@ const scene = createScene($('scene'), { onPick: about })
 
 const waiting = (s) => s.pitches.filter((p) => p.status === 'open').length + s.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length
 
-function update(next) {
+let opened = null
+/** While the office is closed, only its button can be used. */
+function lock(closed) {
+  opened = !closed
+  $('closed').hidden = !closed
+  document.body.classList.toggle('shut', closed)
+  for (const part of document.querySelectorAll('header, aside, .desk')) part.inert = closed
+  if (closed) $('open').focus()
+}
+
+function update(next, isOpen) {
   const before = state
   state = next
   document.title = `${waiting(next) ? `(${waiting(next)}) ` : ''}${next.name}`
@@ -585,9 +595,43 @@ function update(next) {
   panel()
   recent()
   now()
-  scene.update(next)
-  welcome()
+  scene.update(next, isOpen)
+  if (opened === null) lock(!isOpen)
+  if (opened) welcome()
 }
+
+$('open').addEventListener('click', () => {
+  lock(false)
+  scene.enter()
+  window.office.open()
+})
+
+const listed = (people) => new Intl.ListFormat('en').format(people.map((s) => s.name))
+/** Asks before the window closes. It says what happens to work that isn't finished. */
+window.office.onLeave(() => {
+  const leave = $('leave')
+  if (leave.open) return
+  const onJob = (s) => state.jobs.some((j) => j.id === s.jobId && ['working', 'checking', 'shipping'].includes(j.status))
+  const busy = state.staff.filter((s) => s.status !== 'idle')
+  const [building, others] = [busy.filter(onJob), busy.filter((s) => !onJob(s) && s.task !== 'Getting the desk ready')]
+  const are = (people) => (people.length > 1 ? 'are' : 'is')
+  leave.replaceChildren(...[
+    el('h2', { id: 'leave-title' }, 'Close the Office?'),
+    building.length && el('p', {}, `${listed(building)} ${are(building)} still on a job. It is saved, and they carry on when you open the office again.`),
+    others.length && el('p', {}, `${listed(others)} ${are(others)} in the middle of a talk or a plan. That part would be lost.`),
+    !building.length && !others.length && el('p', {}, 'Everyone is free. They will walk out, and then the app closes.'),
+    el('div', { class: 'row' },
+      el('button', { type: 'button', class: 'main', onclick: () => {
+        leave.close()
+        dialog.close()
+        lock(true)
+        $('closed').hidden = true
+        window.office.close(scene.leave())
+      } }, 'Yes, close it'),
+      el('button', { type: 'button', onclick: () => leave.close() }, 'Not yet')),
+  ].filter(Boolean))
+  leave.showModal()
+})
 
 $('autopilot').addEventListener('click', () => send('setting', { autopilot: !state.settings.autopilot }))
 $('settings').addEventListener('click', settings)

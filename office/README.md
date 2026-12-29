@@ -18,7 +18,7 @@ The app lives in `.agent-office/linger` in your user folder, with its own copy o
 
 The window is Edge or Chrome showing only the office, with its own settings folder, so it doesn't mix with your normal browsing. The office talks to it over private pipes. There is no localhost, and the window can't load any other site. We don't ship our own program file because Smart App Control in Windows 11 blocks programs without a paid signature.
 
-Closing the window closes the office. It asks first if someone is still working. The computer stays awake while someone works and the window is on screen; if you minimise it, your normal sleep settings apply. If something goes wrong, `office.log` in `.agent-office/linger` says more.
+The app starts with an empty office. Press **Open the Office** and everyone walks in; nobody works before that. When you close the window it asks "Close the Office?". After a yes everyone walks out and the app closes. A job under way is saved and goes on when you open the office again, but a talk or a plan in the middle is lost. Closing the window a second time, while they walk, closes it at once. The computer stays awake while someone works and the window is on screen; if you minimise it, your normal sleep settings apply. If something goes wrong, `office.log` in `.agent-office/linger` says more.
 
 ## How work moves
 
@@ -36,7 +36,7 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 
 | Room | What you see there |
 | --- | --- |
-| Lobby | Mina's desk, new employees arriving, and one parcel for each finished piece waiting for you |
+| Lobby | Mina's desk, new employees arriving, and one parcel for each idea (pink ribbon) or finished piece of work (cream ribbon) waiting for you. Gus carries them in, and out again once you have dealt with them |
 | Coding Department | Builders at work, and reviewers checking it. Sonnet writes and Opus reviews, unless you change that in Settings |
 | Design | Work on how the app looks and moves |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |

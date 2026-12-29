@@ -66,9 +66,10 @@ export function createPipe(input, output, { onEvent, onClose }) {
 
 /**
  * Opens the window. `files(pathname)` gives { type, body } or null, and `onMessage` hears what the page sends
- * with `officeSend`. The page's side of this is public/bridge.js.
+ * with `officeSend`. When the owner closes the window and the page wants to ask first, the window stays and
+ * `onLeave` hears it. The page's side of this is public/bridge.js.
  */
-export async function openWindow({ profile, files, onMessage, onClose }) {
+export async function openWindow({ profile, files, onMessage, onLeave, onClose }) {
   const child = spawn(findBrowser(), [
     `--app=${ORIGIN}/`, `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--window-size=1440,900',
     '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--disable-extensions', '--disable-sync', '--hide-crash-restore-bubble',
@@ -90,6 +91,8 @@ export async function openWindow({ profile, files, onMessage, onClose }) {
       if (method === 'Target.targetDestroyed' && params.targetId === target) finish()
       if (sessionId !== session) return
       if (method === 'Runtime.bindingCalled' && params.name === 'officeSend') onMessage(JSON.parse(params.payload))
+      // The browser's own "Leave?" box is answered with no at once. The page asks in its own words.
+      if (method === 'Page.javascriptDialogOpening' && params.type === 'beforeunload') page('Page.handleJavaScriptDialog', { accept: false }).then(onLeave, () => {})
       if (method === 'Fetch.requestPaused') answer(params).catch(() => {}) // the page was reloaded or closed meanwhile
     },
   })
@@ -125,14 +128,15 @@ export async function openWindow({ profile, files, onMessage, onClose }) {
   await Promise.all([
     page('Fetch.enable', { patterns: [{ urlPattern: '*' }] }),
     page('Runtime.enable'),
+    page('Page.enable'),
     page('Runtime.addBinding', { name: 'officeSend' }),
     send('Browser.grantPermissions', { origin: ORIGIN, permissions: ['notifications'] }).catch(() => {}),
   ])
   await page('Page.navigate', { url: `${ORIGIN}/` })
 
   return {
-    /** Calls one of bridge.js's functions in the page. */
-    call: (name, ...args) => page('Runtime.evaluate', { expression: `window.${name}?.(${args.map((a) => JSON.stringify(a ?? null)).join(',')})` }).catch(() => {}),
+    /** Calls one of bridge.js's functions in the page. It counts as a click, because a browser lets only a page that was clicked ask before it closes. */
+    call: (name, ...args) => page('Runtime.evaluate', { expression: `window.${name}?.(${args.map((a) => JSON.stringify(a ?? null)).join(',')})`, userGesture: true }).catch(() => {}),
     async show() {
       const { windowId, bounds } = await send('Browser.getWindowForTarget', { targetId: target })
       if (bounds.windowState === 'minimized') await send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } })

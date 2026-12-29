@@ -19,13 +19,13 @@ const WAYS = {
   conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], studio: [1199, 300], studioDoor: [1199, 442],
   west: [413, 442], designDoor: [413, 594], design: [413, 748], designLane: [413, 822],
   left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], cross: [1199, 474], east: [1366, 474], breakDoor: [1366, 597], breakRoom: [1366, 768], breakMid: [1230, 782], breakLow: [1230, 824],
-  entrance: [836, 640], outside: [836, 862],
+  entrance: [836, 640], outside: [836, 862], gusSide: [413, 494],
 }
 const LINKS = [
   ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'], ['codingDoor', 'left'],
   ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['cross', 'studioDoor'], ['studio', 'studioDoor'], ['cross', 'east'], ['east', 'breakDoor'],
   ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['breakRoom', 'breakMid'], ['breakMid', 'breakLow'], ['west', 'designDoor'], ['designDoor', 'design'], ['design', 'designLane'],
-  ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'],
+  ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'], ['west', 'gusSide'],
 ]
 
 /** A place to be. `way` is the walking point it hangs on, and `out` leads from the place to that point. */
@@ -59,7 +59,7 @@ export const SEATS = {
 const ROOM = { coding: 'coding', board: 'coding', design: 'design', research: 'studio', marketing: 'studio', ideas: 'studio' }
 const HOME = {
   mina: at('middle', 868, 432, [], { label: 436 }),
-  gus: at('west', 298, 494, [[392, 494]], { label: 520 }),
+  gus: at('gusSide', 298, 494, [[392, 494]], { label: 520 }),
 }
 export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
 /** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
@@ -99,6 +99,9 @@ export const BREAK = [
   at('breakMid', 1262, 812, [], { dance: true, stay: [12, 25] }), at('breakRoom', 1326, 814, [], { dance: true, stay: [12, 25] }),
 ]
 const DOOR = at('outside', 836, 862)
+/** Beside the parcels that wait for the owner. Gus carries at most two at a time. */
+const STACK = at('gusSide', 262, 586, [[413, 586]])
+const ARMFUL = 2
 const OVERFLOW = [[1250, 484], [1298, 484], [1344, 484]].map(([x, y]) => at('aisle', x, y, [[1199, y]]))
 
 /** The parts of the picture that stand in front of someone: [left, top, right, bottom], and the line that decides who is in front. */
@@ -120,10 +123,12 @@ const FRONT = [
   { line: 422, parts: [[112, 309, 1562, 343], [112, 343, 440, 423], [492, 343, 629, 423], [681, 343, 1173, 423], [1225, 343, 1566, 423]] },
   { line: 718, parts: [[94, 600, 692, 642], [92, 642, 387, 722], [439, 642, 692, 722]] },
   { line: 730, parts: [[987, 600, 1582, 650], [987, 650, 1340, 734], [1392, 650, 1588, 734]] },
+  // Above the front doors. It reaches past the wall, so a head comes out from under the frame.
+  { line: 792, parts: [[783, 677, 890, 717]] },
 ]
 
 /** The openings in the walls: [middle, top, bottom]. Whoever is in one shows only below its top, not above the wall as well. */
-const DOORS = [[466, 343, 423], [655, 343, 423], [1199, 343, 423], [413, 642, 722], [1366, 650, 734]].map((door) => door.map(px))
+const DOORS = [[466, 343, 423], [655, 343, 423], [1199, 343, 423], [413, 642, 722], [1366, 650, 734], [836, 717, 792]].map((door) => door.map(px))
 
 /** The outline of each room with a light switch, and of its doorway where that shows in the lobby. The lobby is always lit. */
 const LIGHTS = {
@@ -215,6 +220,10 @@ export function createScene(canvas, { onPick }) {
   const people = new Map()
   const sparks = []
   let state = null
+  // Nobody is in before the owner opens the office. Who still has to come in or go out, and when
+  let open = false
+  let turns = []
+  let empty = null
   const floor = new Image()
   floor.src = 'floor.webp'
   // The same picture after dark: rooms with their lamps off, and the city at night. Lobby light falls in through the doors.
@@ -229,7 +238,9 @@ export function createScene(canvas, { onPick }) {
   let scale = 0
   // How much city shows on each side of the floor
   let beside = 0
-  let sending = 0
+  // The parcels beside Gus's desk, and what he is doing about the others: { out, ids, step, until }
+  let stack = []
+  let errand = null
   let picked = null
   let last = performance.now()
   // The cat has its own clock, which stands still while it is being petted
@@ -257,6 +268,7 @@ export function createScene(canvas, { onPick }) {
 
   /** Planning and talks with the owner happen in the Conference Room. Whoever is free picks a place. */
   function placeFor(person, actor, now) {
+    if (person.id === 'gus' && errand) return errand.step === (errand.out ? 1 : 0) ? DOOR : STACK
     if (HOME[person.id]) return actor.seat
     if (person.status !== 'idle') actor.holds = null
     const meeting = ['scouting', 'meeting'].includes(person.status) || (person.status !== 'idle' && person.task === 'Talking with you')
@@ -293,37 +305,84 @@ export function createScene(canvas, { onPick }) {
     if (still.matches) Object.assign(actor, { x: place.x, y: place.y })
   }
 
-  function update(next) {
+  /** Someone new comes in at the front door, or is simply there if the office was open already. */
+  function appear(person, now, { quietSince = now, walks = true } = {}) {
+    const actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince, person, arriving: walks }
+    actor.seat = seatFor(person)
+    people.set(person.id, actor)
+    const place = placeFor(person, actor, now)
+    if (walks) go(actor, place)
+    else Object.assign(actor, { x: place.x, y: place.y, place })
+  }
+
+  function dismiss(actor) {
+    if (actor.person.id === 'gus') {
+      if (errand && !errand.out) stack.push(...errand.ids)
+      errand = null
+    }
+    actor.leaving = true
+    actor.seat = actor.spot = null
+    go(actor, DOOR)
+  }
+
+  /** Lets whoever's turn it is through the door. */
+  function takeTurns(now) {
+    const due = turns.filter((t) => t.at <= now)
+    if (!due.length) return
+    turns = turns.filter((t) => t.at > now)
+    for (const { id } of due) {
+      const person = state.staff.find((p) => p.id === id)
+      if (!open) dismiss(people.get(id))
+      else if (person) appear(person, now, { quietSince: -Infinity })
+    }
+  }
+
+  /** Everyone comes in, one after another. Whoever has a desk in the lobby is first. */
+  function enter() {
+    const now = performance.now()
+    open = true
+    const order = [...state.staff].sort((a, b) => Boolean(HOME[b.id]) - Boolean(HOME[a.id]))
+    turns = order.map(({ id }, i) => ({ id, at: now + (still.matches ? 0 : i * 420) }))
+  }
+
+  /** Everyone goes home. Resolves when the last one is out and the lamps are off, or after a while if nobody can see it. */
+  function leave() {
+    const now = performance.now()
+    open = false
+    turns = [...people].filter(([, a]) => !a.leaving).map(([id]) => ({ id, at: now + (still.matches ? 0 : Math.random() * 1800) }))
+    return new Promise((resolve) => {
+      empty = () => setTimeout(resolve, still.matches ? 300 : 2300)
+      setTimeout(resolve, document.hidden ? 0 : 20_000)
+    })
+  }
+
+  /** `opened` is false until the owner opens the office. */
+  function update(next, opened) {
     const first = !state
     if (state) {
       if (next.stars > state.stars) celebrate()
-      if (next.jobs.some((j) => j.status === 'shipping' && state.jobs.find((o) => o.id === j.id)?.status !== 'shipping')) sending = 1
     }
     state = next
+    if (still.matches || (!open && !people.size)) stack = wanted()
     const now = performance.now()
+    if (first && opened) {
+      open = true
+      for (const person of next.staff) appear(person, now, { quietSince: -Infinity, walks: false })
+    }
+    if (!open) return
     for (const person of next.staff) {
-      let actor = people.get(person.id)
+      if (turns.some((t) => t.id === person.id)) continue
+      const actor = people.get(person.id)
       if (!actor) {
-        actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince: first ? -Infinity : now }
-        actor.seat = seatFor(person)
-        actor.person = person
-        if (first) {
-          const place = placeFor(person, actor, now)
-          Object.assign(actor, { x: place.x, y: place.y, place })
-        }
-        people.set(person.id, actor)
+        appear(person, now)
+        continue
       }
       if (person.status === 'idle' && actor.person.status !== 'idle') actor.quietSince = now
       actor.person = person
       go(actor, placeFor(person, actor, now))
     }
     const here = new Set(next.staff.map((p) => p.id))
-    for (const [id, actor] of people) {
-      if (here.has(id) || actor.leaving) continue
-      actor.leaving = true
-      actor.seat = actor.spot = null
-      go(actor, DOOR)
-    }
+    for (const [id, actor] of people) if (!here.has(id) && !actor.leaving) dismiss(actor)
   }
 
   function celebrate() {
@@ -551,24 +610,62 @@ export function createScene(canvas, { onPick }) {
     ctx.globalAlpha = 1
   }
 
-  /** One parcel in the lobby for each finished piece of work waiting for the owner. */
-  function parcels(t, dt) {
-    const box = (x, y) => {
-      r(INK, x - 0.8, y - 0.8, 15.6, 14.6)
-      r('#d9a066', x, y, 14, 13)
-      r('#efc08a', x, y, 14, 3.4)
-      r('#b47a46', x, y + 11, 14, 2)
-      r('#b47a46', x + 12.4, y + 3.4, 1.6, 9)
-      r('#fff0c8', x + 5.6, y, 2.6, 13)
-      r('#cc5c50', x + 9.4, y + 6, 2, 2)
+  /** A parcel with work has a cream ribbon, and one with an idea a pink one. */
+  function box(id, x, y, h = 13) {
+    r(INK, x - 0.8, y - 0.8, 15.6, h + 1.6)
+    r('#d9a066', x, y, 14, h)
+    r('#efc08a', x, y, 14, 3.4)
+    r('#b47a46', x, y + h - 2, 14, 2)
+    r('#b47a46', x + 12.4, y + 3.4, 1.6, h - 4)
+    r(id.startsWith('p') ? '#e4577e' : '#fff0c8', x + 5.6, y, 2.6, h)
+    if (h > 10) r('#cc5c50', x + 9.4, y + 6, 2, 2)
+  }
+
+  /** Everything that waits for the owner: ideas to answer, and finished work. */
+  const wanted = () => [...state.pitches.filter((p) => p.status === 'open'), ...state.jobs.filter((j) => ['ready', 'held'].includes(j.status))].map(({ id }) => id)
+  const toBring = () => wanted().filter((id) => !stack.includes(id) && !(errand && !errand.out && errand.ids.includes(id)))
+  const toTake = () => stack.filter((id) => !wanted().includes(id))
+
+  /** The parcels beside Gus's desk, and those outside that he still has to fetch. */
+  function parcels(t) {
+    stack.slice(0, 9).forEach((id, i) => box(id, px(112) + (i % 3) * 17, px(548) - Math.floor(i / 3) * 14 - (still.matches ? 0 : Math.abs(Math.sin(t / 420 + i)) * 1.5)))
+    const waiting = stack.length - toTake().length
+    if (waiting) tag(`${waiting} for you`, px(170), px(506) - Math.floor((Math.min(stack.length, 9) - 1) / 3) * 14, '#f5c851', INK)
+    if (open) toBring().slice(0, 4).forEach((id, i) => box(id, px(746) + (i % 2) * 17, px(828) - Math.floor(i / 2) * 14))
+  }
+
+  /** Gus fetches new parcels from the front door, and takes out the ones the owner has dealt with. */
+  function fetchAndCarry(now) {
+    const gus = people.get('gus')
+    if (!open || !gus || gus.leaving || gus.arriving || gus.path.length) return
+    if (errand) {
+      // A short stop to bend down or let go
+      errand.until ??= now + 450
+      if (now < errand.until) return
+      if (errand.step === 0) {
+        const ids = (errand.out ? toTake() : toBring()).slice(0, ARMFUL)
+        if (errand.out) stack = stack.filter((id) => !ids.includes(id))
+        errand = ids.length ? { out: errand.out, ids, step: 1 } : null
+      } else {
+        if (!errand.out) stack.push(...errand.ids)
+        errand = null
+      }
+      if (errand) return go(gus, placeFor(gus.person, gus, now))
     }
-    const waiting = state.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length
-    for (let i = 0; i < Math.min(waiting, 6); i++) box(px(112) + (i % 3) * 17, px(548) - Math.floor(i / 3) * 14 - (still.matches ? 0 : Math.abs(Math.sin(t / 420 + i)) * 1.5))
-    if (waiting) tag(`${waiting} for you`, px(170), px(506) - (waiting > 3 ? 14 : 0), '#f5c851', INK)
-    if (sending <= 0) return
-    // A parcel on its way out of the front door
-    sending = still.matches ? 0 : Math.max(0, sending - dt / 3)
-    box(px(818), px(850 - sending * 250))
+    const [bring, take] = [toBring().length, toTake().length]
+    // Whoever goes out anyway can bring something back.
+    if (bring || take) errand = { out: Boolean(take) && !(bring && gus.place === DOOR), ids: [], step: 0 }
+    go(gus, placeFor(gus.person, gus, now))
+  }
+
+  /** What Gus has in his arms. Outside, what he took out is picked up. */
+  function load(actor, view, now) {
+    if (actor.person.id !== 'gus' || !errand?.ids.length) return
+    ctx.save()
+    if (errand.out && errand.until) ctx.globalAlpha = Math.max(0, (errand.until - now) / 450)
+    const x = actor.x - 7 + (view === 'side' ? actor.facing * 5 : 0)
+    errand.ids.forEach((id, i) => box(id, x, actor.y - 12 - i * 8.6, 7.4))
+    ctx.restore()
   }
 
   function tag(text, x, y, back, color) {
@@ -667,11 +764,11 @@ export function createScene(canvas, { onPick }) {
 
   // ---- One frame ----------------------------------------------------------------
 
-  /** Whoever has no work strolls. Feet slow down with it. */
-  const strolls = ({ person, leaving }) => person.status === 'idle' && !leaving
+  /** Whoever has no work strolls, except on the way in and out. Feet slow down with it. */
+  const strolls = ({ person, leaving, arriving }) => person.status === 'idle' && !HOME[person.id] && !leaving && !arriving
 
-  function move(actor, now, dt) {
-    let left = dt * (strolls(actor) ? 34 : 82)
+  /** Goes `left` further along its path. */
+  function walk(actor, left) {
     while (left > 0 && actor.path.length) {
       const goal = actor.path[0]
       const [dx, dy] = [goal.x - actor.x, goal.y - actor.y]
@@ -688,8 +785,27 @@ export function createScene(canvas, { onPick }) {
         left = 0
       }
     }
+  }
+
+  const doorAt = ({ x, y }) => DOORS.find(([middle, top, bottom]) => Math.abs(x - middle) < 8 && y > top + 4 && y < bottom)
+  /** Whatever is in a doorway shows only inside the opening. */
+  function inDoorway(place, paint) {
+    const door = doorAt(place)
+    ctx.save()
+    if (door) {
+      ctx.beginPath()
+      ctx.rect(door[0] - 20, door[1], 40, 60)
+      ctx.clip()
+    }
+    paint()
+    ctx.restore()
+  }
+
+  function move(actor, now, dt) {
+    walk(actor, dt * (strolls(actor) ? 34 : 82))
     // After a few quiet moments, whoever is free wanders off.
-    if (!actor.path.length && !actor.leaving) go(actor, placeFor(actor.person, actor, now))
+    if (!actor.path.length) actor.arriving = false
+    if (!actor.path.length && !actor.leaving && open) go(actor, placeFor(actor.person, actor, now))
   }
 
   function resize() {
@@ -721,11 +837,17 @@ export function createScene(canvas, { onPick }) {
     ctx.drawImage(ground, 0, 0, W, H)
     surroundings()
     if (now - cat.petted > 1600) cat.clock += dt * 1000
-    parcels(now, dt)
+    takeTurns(now)
+    fetchAndCarry(now)
+    parcels(now)
     const list = [...people.entries()]
     for (const [id, actor] of list) {
       move(actor, now, dt)
       if (actor.leaving && !actor.path.length) people.delete(id)
+    }
+    if (empty && !people.size) {
+      empty()
+      empty = null
     }
     // The front doors open for whoever walks through
     if (list.some(([, a]) => Math.abs(a.x - px(836)) < 3 && a.y > px(690) && a.y < px(850))) {
@@ -748,26 +870,22 @@ export function createScene(canvas, { onPick }) {
       const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || resting) && actor.place.back && !speaking(actor) ? 'back' : 'front'
       const pastime = resting ? actor.place : {}
       const asleep = pastime.nap && !actor.holds && !speaking(actor)
-      const door = DOORS.find(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top + 4 && actor.y < bottom)
       layers.push([actor.y, () => {
-        ctx.save()
-        if (door) {
-          ctx.beginPath()
-          ctx.rect(door[0] - 20, door[1], 40, 60)
-          ctx.clip()
-        }
-        drawPerson(ctx, actor.x, actor.y, actor.look, {
-          view,
-          step: pastime.dance && !still.matches ? Math.floor(now / 230 + actor.phase) % 4 : sitting ? (actor.place.sit ? 'sit' : 0) : Math.floor(now / (strolls(actor) ? 210 : 115) + actor.phase) % 4,
-          facing: view !== 'side' ? 1 : sitting ? actor.place.faces : actor.facing,
-          eyes: speaking(actor) && Math.floor(now / 170) % 2 ? 'talk' : asleep || (now / 1000 + actor.phase) % 4 < 0.14 ? 'shut' : 'open',
-          bob: !still.matches && sitting && (now / 900 + actor.phase) % 2 < 1 ? 0.6 : 0,
-          reach: (busy || pastime.busy) && !still.matches ? (Math.floor(now / 150 + actor.phase) % 2 ? 1 : -1) : 0,
-          lit: id === picked,
-          holds: actor.holds,
-          sips: sitting && !still.matches && (now / 1000 + actor.phase * 3) % 5 < 0.9,
+        inDoorway(actor, () => {
+          if (view === 'back') load(actor, view, now)
+          drawPerson(ctx, actor.x, actor.y, actor.look, {
+            view,
+            step: pastime.dance && !still.matches ? Math.floor(now / 230 + actor.phase) % 4 : sitting ? (actor.place.sit ? 'sit' : 0) : Math.floor(now / (strolls(actor) ? 210 : 115) + actor.phase) % 4,
+            facing: view !== 'side' ? 1 : sitting ? actor.place.faces : actor.facing,
+            eyes: speaking(actor) && Math.floor(now / 170) % 2 ? 'talk' : asleep || (now / 1000 + actor.phase) % 4 < 0.14 ? 'shut' : 'open',
+            bob: !still.matches && sitting && (now / 900 + actor.phase) % 2 < 1 ? 0.6 : 0,
+            reach: (busy || pastime.busy) && !still.matches ? (Math.floor(now / 150 + actor.phase) % 2 ? 1 : -1) : 0,
+            lit: id === picked,
+            holds: actor.holds,
+            sips: sitting && !still.matches && (now / 1000 + actor.phase * 3) % 5 < 0.9,
+          })
+          if (view !== 'back') load(actor, view, now)
         })
-        ctx.restore()
         if (asleep) snore(actor.x + actor.place.faces * 5, actor.y - TALL - 1, now + actor.phase * 900)
         if (pastime.dance) music(actor.x, actor.y, now + actor.phase * 900)
       }])
@@ -826,5 +944,5 @@ export function createScene(canvas, { onPick }) {
   })
 
   Promise.all([...[floor, dark, city, cityDark].map((p) => p.decode()), ...['7px "Jersey 10"', '600 7px "IBM Plex Sans"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))
-  return { update }
+  return { update, enter, leave }
 }

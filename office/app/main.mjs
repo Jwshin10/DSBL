@@ -20,6 +20,8 @@ let window = null
 let host = null
 let latest = null
 let closing = false
+/** The owner has pressed "Open the Office" */
+let opened = false
 
 /** What start.mjs waits for: the window is open, or why it isn't. */
 const report = (message) => process.connected && process.send(message, () => process.connected && process.disconnect())
@@ -39,9 +41,16 @@ function openLink(link) {
   spawn(command, [...args, url.href], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
 }
 
-async function onMessage({ id, act, ready, show, open }) {
-  if (ready && latest) window?.call('officeState', latest)
-  if (show) window?.show().catch((error) => console.error('The window did not come forward:', error.message))
+const comeForward = () => window?.show().catch((error) => console.error('The window did not come forward:', error.message))
+
+async function onMessage({ id, act, ready, show, open, opens, close: closes }) {
+  if (opens) {
+    opened = true
+    host?.start()
+  }
+  if (ready && latest) window?.call('officeState', latest, opened)
+  if (show) comeForward()
+  if (closes) return close()
   if (open) openLink(open)
   if (!act) return
   let answer = {}
@@ -63,12 +72,12 @@ async function close() {
   setTimeout(() => process.exit(0), 500)
 }
 
-if (!(await claim(home, (word) => word === 'show' && window?.show().catch((error) => console.error('The window did not come forward:', error.message))))) {
+if (!(await claim(home, (word) => word === 'show' && comeForward()))) {
   report({ open: true })
   setTimeout(() => process.exit(0), 200)
 } else {
   try {
-    window = await openWindow({ profile: path.join(home, 'window'), files, onMessage, onClose: close })
+    window = await openWindow({ profile: path.join(home, 'window'), files, onMessage, onLeave: () => { comeForward(); window?.call('officeLeave') }, onClose: close })
     report({ open: true })
   } catch (error) {
     console.error(error.message)
@@ -80,11 +89,11 @@ if (!(await claim(home, (word) => word === 'show' && window?.show().catch((error
       host = await openOffice({
         onState: (state) => {
           latest = state
-          window.call('officeState', state)
+          window.call('officeState', state, opened)
         },
       })
       latest ??= host.office.state
-      window.call('officeState', latest)
+      window.call('officeState', latest, opened)
     } catch (error) {
       console.error(error)
       window.call('officeProblem', error.message)

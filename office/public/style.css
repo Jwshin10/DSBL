@@ -64,6 +64,12 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 canvas#scene, aside, dialog { box-shadow: 0 0 0 3px var(--wood), 0 -5px 0 var(--ink), 0 5px 0 var(--ink), -5px 0 0 var(--ink), 5px 0 0 var(--ink); }
 /* The office gets as big as it can while the strip below it keeps its room. In a wide window the city fills the sides, up to 3.14 times the height. */
 canvas#scene { --high: min(56.25cqw, 100cqh - clamp(113px, 18cqh, 174px)); display: block; flex: none; height: var(--high); width: min(100cqw, var(--high) * 3.14); }
+/* Before opening: a lit sign over the front of the building, and everything else waits. */
+.floor { position: relative; }
+.closed { position: absolute; inset: 5px 5px auto; height: min(56.25cqw, 100cqh - clamp(113px, 18cqh, 174px)); display: grid; place-items: center; background: rgba(29, 24, 40, .45); }
+.closed[hidden] { display: none; }
+.closed button { font-size: clamp(30px, 4.4cqw, 52px); padding: .35em .8em .42em; }
+.shut header, .shut aside, .shut .desk { opacity: .45; }
 .desk { flex: 1 1 0; align-self: stretch; container-type: size; position: relative; }
 .staffed { inset: 0 38% 0 0; } .heard { inset: 0 0 0 calc(62% + 18px); }
 .staffed, .heard { position: absolute; display: flex; flex-direction: column; gap: 5px; }
