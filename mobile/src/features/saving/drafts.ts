@@ -1,7 +1,7 @@
 import { plausibleDate } from '@/core/dates';
 import { assetCoordinate } from '@/core/moments';
 import type { Coordinate, FoundAsset, LocationSource, MemoryKind } from '@/core/types';
-import { clock, geocoder, photos, save, settings, suggestions } from '@/services/app';
+import { clock, gate, geocoder, photos, placesChanged, save, settings, suggestions } from '@/services/app';
 import { orCancelled } from '@/services/ports';
 
 /** Something the user chose to keep, before it has everything a memory needs. */
@@ -23,6 +23,8 @@ export type Draft = {
   pixelHeight: number | null;
   /** Taken in the app, so it should also go to Photos. */
   isCapture: boolean;
+  /** What the user chose to call the place, if they did. */
+  placeName?: string;
 };
 
 export function draftFromAsset(asset: FoundAsset, note: string): Draft {
@@ -70,7 +72,7 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
       // The memory matters more than the extra copy.
     }
   }
-  return save(
+  const saved = await save(
     {
       kind: draft.kind,
       capturedAt: draft.capturedAt,
@@ -87,4 +89,10 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
     },
     signal,
   );
+  // Only now, so that giving up before saving renames nothing.
+  if (draft.placeName) {
+    gate.renamePlace(saved.placeID, draft.placeName);
+    placesChanged();
+  }
+  return saved;
 }

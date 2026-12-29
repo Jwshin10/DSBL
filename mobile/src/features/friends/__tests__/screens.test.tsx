@@ -37,10 +37,11 @@ const mockFriends = {
   getSnapshot: () => mockFriends.state,
 };
 const mockGate = { places: [] as unknown[] };
+const mockDescribe = jest.fn(async (): Promise<{ name: string | null } | null> => null);
 const mockSet = jest.fn();
 const mockShare = jest.fn();
 const mockSetBackup = jest.fn();
-const mockSave = jest.fn(async () => ({ memoryID: 'm1', placeID: 'p1' }));
+const mockSave = jest.fn(async (_draft?: unknown) => ({ memoryID: 'm1', placeID: 'p1' }));
 jest.mock('@/services/app', () => ({
   get friends() { return mockFriends; },
   setBackup: (on: boolean) => mockSetBackup(on),
@@ -50,7 +51,7 @@ jest.mock('@/services/app', () => ({
   dataVersion: () => 0,
   clock: { now: () => 1_750_000_000_000 },
   gate: { getSnapshot: () => mockGate, subscribe: () => () => undefined },
-  geocoder: {}, suggestions: {}, refreshArrivals: () => undefined,
+  geocoder: { describe: () => mockDescribe() }, suggestions: {}, refreshArrivals: () => undefined,
 }));
 jest.mock('@/services/native/location', () => ({
   location: {
@@ -59,7 +60,8 @@ jest.mock('@/services/native/location', () => ({
   },
 }));
 jest.mock('../../saving/drafts', () => ({
-  needsPlace: () => false, needsDate: () => false, previewUri: () => null, saveDraft: () => mockSave(),
+  needsPlace: () => false, needsDate: () => false, previewUri: () => null,
+  saveDraft: (draft: unknown) => mockSave(draft),
 }));
 jest.mock('../../saving/Sealed', () => ({ Sealed: () => null }));
 jest.mock('../../saving/WhereStep', () => ({ WhereStep: () => null }));
@@ -268,6 +270,64 @@ describe('saving', () => {
     await press(strings.share.save(1));
     expect(mockSave).toHaveBeenCalledTimes(1);
     expect(mockShare).toHaveBeenCalledWith('m1', ['ben']);
+  });
+
+  const here = { latitude: 51, longitude: 0 };
+  const there = { latitude: 52, longitude: 0 };
+  const at = (key: string, spot: typeof here) =>
+    ({ key, kind: 'note', at: spot, capturedAt: 1_700_000_000_000 }) as Draft;
+  const save = (list: Draft[]) =>
+    render(<SaveFlow inline drafts={list} onFinish={() => undefined} onCancel={() => undefined} />);
+  const rename = async (name: string, button: string = strings.share.changeName) => {
+    await press(button);
+    await type(strings.place.renameLabel, name);
+    await press(strings.share.useName);
+  };
+
+  test('shows the name friends will see, and saves the one typed instead', async () => {
+    mockFriends.state = signedIn({ friends: [ANA] });
+    mockDescribe.mockResolvedValue({ name: '12 Elm Street' });
+    await save([at('a', here)]);
+    expect(screen.queryByText(strings.share.seeNamed('12 Elm Street'))).toBeNull();
+    await press('ana');
+    expect(screen.getByText(strings.share.seeNamed('12 Elm Street'))).toBeTruthy();
+    await rename(' Home ');
+    expect(screen.getByText(strings.share.seeNamed('Home'))).toBeTruthy();
+    expect(mockSave).not.toHaveBeenCalled();
+    await press(strings.share.save(1));
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ placeName: 'Home' }));
+  });
+
+  test('lets a place without a name yet be named', async () => {
+    mockFriends.state = signedIn({ friends: [ANA] });
+    mockDescribe.mockResolvedValue(null);
+    await save([at('a', here)]);
+    await press('ana');
+    expect(screen.getByText(strings.share.seeLater)).toBeTruthy();
+    await rename('Home', strings.share.nameNow);
+    expect(screen.getByText(strings.share.seeNamed('Home'))).toBeTruthy();
+  });
+
+  test('lists each name once, including a place already saved', async () => {
+    mockFriends.state = signedIn({ friends: [ANA] });
+    mockGate.places = [{ id: 'p', name: 'The pier', coordinate: here, friend: null }];
+    mockDescribe.mockResolvedValue({ name: 'Elm Park' });
+    await save([at('a', here), at('b', there), at('c', there)]);
+    await press('ana');
+    expect(screen.getByText(strings.share.placesNamed('The pier', 1))).toBeTruthy();
+    expect(screen.getByText(strings.share.placesNamed('Elm Park', 1))).toBeTruthy();
+    expect(mockDescribe).toHaveBeenCalledTimes(1);
+  });
+
+  test('renames nothing for a memory kept private', async () => {
+    mockFriends.state = signedIn({ friends: [ANA] });
+    mockDescribe.mockResolvedValue({ name: 'Elm Park' });
+    await save([at('a', here)]);
+    await press('ana');
+    await rename('Home');
+    await press('ana');
+    await press(strings.share.justMe);
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ placeName: undefined }));
   });
 
   test('keeps it private if nobody is chosen', async () => {
