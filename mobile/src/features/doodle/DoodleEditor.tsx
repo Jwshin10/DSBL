@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View,
@@ -52,6 +53,8 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
   /** What is under the finger. */
   const [live, setLive] = useState<Mark | null>(null);
   const drawing = useRef<Mark | null>(null);
+  /** The one drawing it. */
+  const finger = useRef<number | undefined>(undefined);
   const [tool, setTool] = useState<'pen' | StickerName>('pen');
   const [colour, setColour] = useState(0);
   const [brush, setBrush] = useState<Brush>(0);
@@ -74,15 +77,17 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
     setLive(mark);
   }
 
-  function start(at: Cell) {
+  function start(at: Cell, from?: number) {
+    finger.current = from;
     hold(tool === 'pen'
       ? { kind: 'stroke', colour, brush, points: [at] }
       : { kind: 'sticker', sticker: tool, colour, brush, at });
   }
 
-  function move(at: Cell) {
+  function move(at: Cell, from: number) {
     const mark = drawing.current;
-    if (!mark) return;
+    // Another finger resting on the picture mustn't pull the line over to it.
+    if (!mark || from !== finger.current) return;
     if (mark.kind === 'sticker') return hold({ ...mark, at });
     const points = addPoint(mark.points, at);
     if (points !== mark.points) hold({ ...mark, points });
@@ -117,6 +122,8 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
   return (
     <Modal visible animationType="slide" onRequestClose={cancel}>
       <View style={styles.page} accessibilityViewIsModal>
+        {/* The page is black in light mode too. */}
+        <StatusBar style="light" />
         <View style={[styles.top, { paddingTop: insets.top + space.s }]}>
           <RoundButton {...look} size={44} icon="close" label={strings.doodle.cancel} onPress={cancel} />
           <T variant="heading" color={darkTheme.text} center style={{ flex: 1 }}>{strings.doodle.title}</T>
@@ -141,8 +148,8 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
             style={[shown ?? StyleSheet.absoluteFill, uri === null && { backgroundColor: kraft }]}
             onStartShouldSetResponder={() => Boolean(shown)}
             onResponderTerminationRequest={() => false}
-            onResponderGrant={(e) => start(cellAt(e))}
-            onResponderMove={(e) => move(cellAt(e))}
+            onResponderGrant={(e) => start(cellAt(e), e.nativeEvent.identifier)}
+            onResponderMove={(e) => move(cellAt(e), e.nativeEvent.identifier)}
             onResponderRelease={lift}
             onResponderTerminate={lift}
           >

@@ -950,3 +950,80 @@ describe('drawings', () => {
     expect(gate.memories(PIN_ID)[0]!.doodle).toBe(expected);
   });
 });
+
+describe('when the server can only be half reached', () => {
+  const offlinePlaces = (backend: Backend) =>
+    jest.spyOn(backend, 'friendPlaces').mockRejectedValue(new Error('offline'));
+  const shown = (gate: ReturnType<typeof setup>['gate']) => gate.getSnapshot().places.map((p) => p.id);
+
+  async function withPin() {
+    const phone = setup();
+    phone.server.pins = [PIN];
+    phone.gate.begin();
+    await phone.friends.refresh();
+    expect(shown(phone.gate)).toEqual([PIN_ID]);
+    return phone;
+  }
+
+  test.each(['removeFriend', 'block'] as const)('%s takes their places off the map anyway', async (how) => {
+    const { friends, backend, gate } = await withPin();
+    offlinePlaces(backend);
+    await friends[how]('ana');
+    expect(shown(gate)).toEqual([]);
+    expect(friends.isBehind()).toBe(true);
+  });
+
+  test('a hidden place stays hidden, and is not an error', async () => {
+    const { friends, backend, gate } = await withPin();
+    offlinePlaces(backend);
+    await friends.hidePlace(PIN_ID);
+    expect(shown(gate)).toEqual([]);
+    expect(friends.isBehind()).toBe(true);
+  });
+
+  test('a report that went through is not an error, and the memory goes', async () => {
+    const { friends, backend, goTo } = await withPin();
+    goTo(HERE);
+    await settle();
+    const [memory] = friends.friendContent.memories(PIN_ID);
+    offlinePlaces(backend);
+    await friends.report({ ...memory!, placeID: PIN_ID });
+    expect(friends.friendContent.memories(PIN_ID)).toEqual([]);
+    expect(friends.isBehind()).toBe(true);
+  });
+
+  test('a slow answer doesn’t bring back a place hidden meanwhile', async () => {
+    const { friends, backend, gate } = await withPin();
+    let answer: (pins: FriendPin[]) => void = () => undefined;
+    jest.spyOn(backend, 'friendPlaces').mockImplementationOnce(() => new Promise((resolve) => void (answer = resolve)));
+    const slow = friends.refresh();
+    await settle();
+    await friends.hidePlace(PIN_ID);
+    answer([PIN]);
+    await slow;
+    expect(shown(gate)).toEqual([]);
+  });
+});
+
+test('what was fetched for an account that has since signed out is dropped', async () => {
+  const { friends, backend, server, gate } = setup();
+  server.pins = [PIN];
+  gate.begin();
+  await friends.refresh();
+  let answer: (rows: FriendMemory[]) => void = () => undefined;
+  jest.spyOn(backend, 'openFriendPlace').mockImplementationOnce(() => new Promise((resolve) => void (answer = resolve)));
+  const loading = friends.load(PIN_ID, HERE);
+  await friends.signOut();
+  answer([LEFT]);
+  await loading;
+  expect(friends.friendContent.memories(PIN_ID)).toEqual([]);
+});
+
+test('a bio is sent without blank lines around it', async () => {
+  const { friends, backend } = setup();
+  await friends.refresh();
+  const about = jest.spyOn(backend, 'setAbout');
+  await friends.setAbout('\n\n');
+  await friends.setAbout(' Likes piers\n');
+  expect(about.mock.calls).toEqual([[''], ['Likes piers']]);
+});

@@ -4,9 +4,10 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { avatarOf } from '@/core/avatar';
 import type { Person } from '@/core/friends';
-import { useAppActive, useAskForLocation, useFriends } from '@/features/hooks';
+import { useAppActive, useAskForLocation, useFriends, useLocationState } from '@/features/hooks';
 import { friends } from '@/services/app';
 import { location } from '@/services/native/location';
+import { openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Avatar, Button, Card, Screen, space, T } from '@/ui';
 
@@ -24,6 +25,7 @@ export function NearbyScreen() {
   const [people, setPeople] = useState<Person[]>([]);
   const [state, setState] = useState<'looking' | 'noLocation' | 'failed'>('looking');
   const { busy, message, run } = useTask();
+  const where = useLocationState();
 
   useAskForLocation();
 
@@ -61,6 +63,12 @@ export function NearbyScreen() {
   const asked = new Set(overview?.outgoing.map((p) => p.id));
   const already = new Set(overview?.friends.map((p) => p.id));
   const shown = people.filter((p) => !already.has(p.id));
+  // Waiting won't help with these: they are changed in iPhone Settings.
+  const blocked =
+    where.fake ? null
+    : where.permission === 'denied' || !where.servicesOn ? s.nearbyLocationOff
+    : !where.precise ? s.nearbyImprecise
+    : null;
   return (
     <Screen>
       <T dim>{s.nearbyBody}</T>
@@ -81,7 +89,12 @@ export function NearbyScreen() {
           </View>
         </Card>
       ))}
-      {state === 'failed' ? (
+      {blocked ? (
+        <View style={{ gap: space.m }}>
+          <T center>{blocked}</T>
+          <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
+        </View>
+      ) : state === 'failed' ? (
         <T center>{s.failed}</T>
       ) : (
         <View style={{ alignItems: 'center', gap: space.m, padding: space.l }}>

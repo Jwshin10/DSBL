@@ -54,7 +54,7 @@ function OwnProfile({ overview, username, looks }: { overview: Overview; usernam
   const { places } = useGate();
   const [editing, setEditing] = useState<'name' | 'about' | null>(null);
   const [about, setAbout] = useState('');
-  const { busy, message, run } = useTask();
+  const { busy, message, run, clear } = useTask();
   if (editing === 'name') return <ChooseUsername current={username} onDone={() => setEditing(null)} />;
 
   const own = places.filter((p) => !p.friend);
@@ -89,6 +89,7 @@ function OwnProfile({ overview, username, looks }: { overview: Overview; usernam
               <Button
                 icon="pencil" label={overview.about ? s.editAbout : s.addAbout}
                 onPress={() => {
+                  clear();
                   setAbout(overview.about ?? '');
                   setEditing('about');
                 }}

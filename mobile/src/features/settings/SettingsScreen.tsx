@@ -39,6 +39,7 @@ export function SettingsScreen() {
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [noFix, setNoFix] = useState(false);
+  const [adding, setAdding] = useState(false);
   // Goes through every file, so it is counted again only when there are more or fewer memories.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const used = useMemo(() => storageUsed(), [memoryCount]);
@@ -48,8 +49,11 @@ export function SettingsScreen() {
     setNoFix(!fix);
     if (!fix) return;
     const at = { latitude: fix.latitude, longitude: fix.longitude };
+    // Looking up the name takes a moment, and another tap would add the place twice.
+    setAdding(true);
     const area = await geocoder.describe(at);
     ignored.add({ ...at, name: area?.name ?? null, radius: tuning.ignoredAreaRadius });
+    setAdding(false);
   }
 
   function confirmErase() {
@@ -126,7 +130,7 @@ export function SettingsScreen() {
             <Button kind="plain" label={s.remove} onPress={() => ignored.remove(area.id)} />
           </View>
         ))}
-        <Button icon="here" label={s.addHere} onPress={() => void addHere()} />
+        <Button icon="here" label={s.addHere} busy={adding} onPress={() => void addHere()} />
         {noFix && <T dim variant="small">{s.addHereFailed}</T>}
       </Section>
 
@@ -229,8 +233,8 @@ function Permissions() {
 function Row({ label, value, onPress }: { label: string; value?: string; onPress?: () => void }) {
   const theme = useTheme();
   return (
+    // Not `disabled` when there's nothing to tap: VoiceOver would call it dimmed.
     <Pressable
-      disabled={!onPress}
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={value ? `${label}, ${value}` : label}
       onPress={onPress}

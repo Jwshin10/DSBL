@@ -19,5 +19,7 @@ export function useTask() {
       setBusy(false);
     }
   }
-  return { busy, message, run };
+  /** For moving on to something the last answer isn't about. */
+  const clear = () => setMessage(null);
+  return { busy, message, run, clear };
 }

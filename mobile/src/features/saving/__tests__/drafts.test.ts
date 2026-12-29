@@ -3,13 +3,17 @@ import { saveDraft, type Draft } from '../drafts';
 const mockRename = jest.fn();
 const mockChanged = jest.fn();
 const mockSave = jest.fn(async (_input: object) => ({ memoryID: 'm1', placeID: 'p1' }));
+const mockAdd = jest.fn(async (_uri: string) => 'ph://copy');
+let mockCopies = false;
 jest.mock('@/services/app', () => ({
   clock: { now: () => 1_750_000_000_000 },
   gate: { renamePlace: (...args: unknown[]) => mockRename(...args) },
   geocoder: { describe: async () => null },
   placesChanged: () => mockChanged(),
   save: (input: object) => mockSave(input),
-  photos: {}, settings: { get: () => false }, suggestions: {},
+  photos: { add: (uri: string) => mockAdd(uri) },
+  settings: { get: () => mockCopies },
+  suggestions: { markSaved: jest.fn() },
 }));
 
 const draft = {
@@ -18,7 +22,21 @@ const draft = {
 } as Draft;
 const signal = new AbortController().signal;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockCopies = false;
+});
+
+test('copies a capture to Photos only once, however often saving it is tried', async () => {
+  mockCopies = true;
+  mockSave.mockRejectedValueOnce(new Error('full'));
+  const capture: Draft = { ...draft, kind: 'photo', fileUri: 'file:///once.jpg', isCapture: true };
+  // Copies, as the save screens make: what one try learns isn't on the next one's draft.
+  await expect(saveDraft({ ...capture }, signal)).rejects.toThrow('full');
+  await saveDraft({ ...capture }, signal);
+  expect(mockAdd).toHaveBeenCalledTimes(1);
+  expect(mockSave.mock.lastCall![0]).toMatchObject({ sourceAssetID: 'ph://copy' });
+});
 
 test('gives the place the chosen name once it is saved', async () => {
   await saveDraft({ ...draft, placeName: 'Home' }, signal);

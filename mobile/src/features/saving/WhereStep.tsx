@@ -47,6 +47,8 @@ export function WhereStep({
   >({ state: 'idle' });
   const [pinning, setPinning] = useState(false);
   const [noFix, setNoFix] = useState(false);
+  /** The latest search asked for, as answers can arrive out of order. */
+  const searches = useRef(0);
 
   const hint = useMemo(
     () =>
@@ -65,17 +67,25 @@ export function WhereStep({
     if (!query) return;
     Keyboard.dismiss();
     setSearch({ state: 'busy' });
+    const mine = ++searches.current;
+    let next: typeof search;
     try {
-      setSearch({ state: 'done', results: await geocoder.search(query) });
+      next = { state: 'done', results: await geocoder.search(query) };
     } catch {
-      setSearch({ state: 'failed' });
+      next = { state: 'failed' };
     }
+    if (mine === searches.current) setSearch(next);
   }
 
   async function hereNow() {
     if (!location.usable()) {
-      await location.request();
-      await location.start();
+      try {
+        await location.request();
+        await location.start();
+      } catch {
+        // Such as with Location Services off for the whole phone.
+        return setNoFix(true);
+      }
     }
     const fix = location.currentFix();
     if (!fix) return setNoFix(true);

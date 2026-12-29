@@ -13,8 +13,6 @@ const PARALLEL = 6;
 /** Pending photos checked for deletion on each scan, newest first. */
 const RECHECK = 1000;
 
-export type Scanner = ReturnType<typeof createScanner>;
-
 export function createScanner(deps: {
   db: Db;
   photos: PhotoLibrary;

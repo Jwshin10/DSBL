@@ -5,7 +5,7 @@ import type { Moment } from '@/core/moments';
 import type { FoundAsset } from '@/core/types';
 import { strings } from '@/strings';
 
-import { MomentCard, Tile } from '../MomentCard';
+import { MomentCard, Tile, type CardState } from '../MomentCard';
 
 const mockMake = jest.fn(async (uri: string) => `file:///small/${uri.slice(5)}.jpg`);
 jest.mock('@/services/native/previews', () => {
@@ -77,6 +77,21 @@ test('keeps a drawing with the photo it was made on', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'drawn' }));
   await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(2) }));
   expect(onSave.mock.lastCall![2]).toEqual(new Map([['ph://two', '1.1c.1c;s000000']]));
+});
+
+test('keeps what was chosen when the list drops the card and draws it again', async () => {
+  const assets = [asset('one', 'photo')];
+  const moment = { key: 'k', assets, coordinate: null, startsAt: null, missingLocation: [] } as unknown as Moment;
+  const kept = new Map<string, CardState>();
+  const nothing = () => undefined;
+  const card = <MomentCard moment={moment} kept={kept} onSave={nothing} onSkip={nothing} onNotNow={nothing} onChangeDate={nothing} />;
+  const first = await render(card);
+  await fireEvent.press(screen.getByText(strings.suggestions.selectAll));
+  await fireEvent.changeText(screen.getByLabelText(strings.suggestions.notePlaceholder), 'low tide');
+  await first.unmount();
+  await render(card);
+  expect(screen.getByRole('button', { name: strings.suggestions.save(1) })).toBeTruthy();
+  expect(screen.getByDisplayValue('low tide')).toBeTruthy();
 });
 
 describe('holding a tile', () => {

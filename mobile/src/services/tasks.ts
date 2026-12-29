@@ -3,7 +3,7 @@ import { GeofencingEventType, type LocationRegion } from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 
-import { arrivals, fillNames, isOnScreen, refreshArrivals, scanner } from './app';
+import { arrivals, fillNames, isOnScreen, scanner } from './app';
 import { GEOFENCE_TASK } from './native/arrivals';
 import { inExpoGo } from './native/system';
 
@@ -33,7 +33,8 @@ if (!inExpoGo) {
     try {
       await scanner.run();
       await fillNames();
-      refreshArrivals();
+      // Waited for: iOS may suspend the app once this returns. A failure only delays alerts.
+      await arrivals.refresh().catch(() => undefined);
       return BackgroundTask.BackgroundTaskResult.Success;
     } catch {
       return BackgroundTask.BackgroundTaskResult.Failed;

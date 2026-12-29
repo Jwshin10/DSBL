@@ -38,6 +38,9 @@ const mockFriends = {
   getSnapshot: () => mockFriends.state,
 };
 const mockGate = { places: [] as unknown[] };
+const GRANTED = { permission: 'granted', precise: true, servicesOn: true, fake: null };
+let mockWhere: object = GRANTED;
+const mockOpenSettings = jest.fn();
 const mockDescribe = jest.fn(async (): Promise<{ name: string | null } | null> => null);
 const mockSet = jest.fn();
 const mockShare = jest.fn();
@@ -56,9 +59,12 @@ jest.mock('@/services/app', () => ({
 }));
 jest.mock('@/services/native/location', () => ({
   location: {
-    getSnapshot: () => ({ permission: 'granted' }), subscribe: () => () => undefined,
+    getSnapshot: () => mockWhere, subscribe: () => () => undefined,
     currentFix: () => ({ latitude: 51, longitude: 0, accuracy: 5, timestamp: 0 }),
   },
+}));
+jest.mock('@/services/native/system', () => ({
+  ...jest.requireActual('@/services/native/system'), openPhoneSettings: () => mockOpenSettings(),
 }));
 jest.mock('../../saving/drafts', () => ({
   needsPlace: () => false, needsDate: () => false, previewUri: () => null,
@@ -88,6 +94,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockParams = {};
   mockGate.places = [];
+  mockWhere = GRANTED;
   // Jest has no phone to say the app is on screen.
   AppState.currentState = 'active';
 });
@@ -122,6 +129,8 @@ describe('friends screen', () => {
     expect(screen.getByText(s.wrongPassword)).toBeTruthy();
     await press(s.useCode);
     expect(screen.getByRole('button', { name: s.sendCode })).toBeTruthy();
+    // What was said about the password isn't about the code.
+    expect(screen.queryByText(s.wrongPassword)).toBeNull();
   });
 
   test('says why a rude username is refused', async () => {
@@ -271,6 +280,19 @@ test('nearby lists people, adds them, and stops when it closes', async () => {
   await screen.unmount();
   await act(async () => undefined);
   expect(mockFriends.stopNearby).toHaveBeenCalled();
+});
+
+test.each([
+  [{ permission: 'denied' }, s.nearbyLocationOff],
+  [{ servicesOn: false }, s.nearbyLocationOff],
+  [{ precise: false }, s.nearbyImprecise],
+])('nearby says when waiting for the location won’t help (%o)', async (change, said) => {
+  mockWhere = { ...GRANTED, ...change };
+  mockFriends.state = signedIn();
+  await render(<NearbyScreen />);
+  expect(screen.getByText(said)).toBeTruthy();
+  await press(strings.common.openSettings);
+  expect(mockOpenSettings).toHaveBeenCalled();
 });
 
 test('the map offers four choices', async () => {

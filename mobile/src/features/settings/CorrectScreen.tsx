@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Modal } from 'react-native';
+import { Alert, Modal } from 'react-native';
 
 import { useGate } from '@/features/hooks';
 import { WhereStep } from '@/features/saving/WhereStep';
 import { gate, moveMemories } from '@/services/app';
-import type { Correctable } from '@/services/unlockGate';
+import { LockedError, type Correctable } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, Message, Screen, T } from '@/ui';
 import { formatTime } from '@/ui/format';
@@ -38,7 +38,13 @@ export function CorrectScreen() {
             start={moving.coordinate}
             onClose={() => setMoving(null)}
             onPick={(spot) => {
-              moveMemories(moving.ids, spot);
+              try {
+                moveMemories(moving.ids, spot);
+              } catch (error) {
+                // The 24 hours ran out while the spot was being chosen.
+                if (!(error instanceof LockedError)) throw error;
+                Alert.alert(strings.common.somethingWrong, strings.correct.body);
+              }
               setMoving(null);
             }}
           />

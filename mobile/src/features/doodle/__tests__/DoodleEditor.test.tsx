@@ -56,6 +56,17 @@ test('the pen starts medium, and can be made smaller', async () => {
   expect((await done())!.marks.map((mark) => mark.brush)).toEqual([0, 2]);
 });
 
+test('a second finger on the picture doesn’t pull the line over to it', async () => {
+  const { done } = await open();
+  const by = (identifier: number, event: string, locationX: number, locationY: number) =>
+    act(async () => void fireEvent(canvas(), event, { nativeEvent: { identifier, locationX, locationY } }));
+  await by(1, 'responderGrant', 10, 10);
+  await by(2, 'responderMove', 100, 100);
+  await by(1, 'responderMove', 20, 10);
+  await by(1, 'responderRelease', 20, 10);
+  expect((await done())!.marks).toMatchObject([{ points: [{ x: 10, y: 10 }, { x: 20, y: 10 }] }]);
+});
+
 test('a sticker goes where the finger lifts', async () => {
   const { done } = await open();
   await press(strings.doodle.stickers.heart);

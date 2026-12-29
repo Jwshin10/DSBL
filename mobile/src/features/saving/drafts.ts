@@ -53,6 +53,9 @@ export const previewUri = (draft: Draft) => draft.fileUri ?? draft.assetID;
 export const needsPlace = (draft: Draft) => draft.at === null;
 export const needsDate = (draft: Draft) => !plausibleDate(draft.capturedAt, clock.now());
 
+/** Captures already copied to Photos, by file, so trying again doesn't add a second copy. */
+const copiedToPhotos = new Map<string, string>();
+
 /** Saves one draft that has a place and a date. */
 export async function saveDraft(draft: Draft, signal: AbortSignal) {
   if (!draft.at || draft.capturedAt === null) throw new Error('Draft is incomplete');
@@ -65,10 +68,12 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
     uri = await orCancelled(photos.file(draft.assetID!), signal);
     if (draft.kind === 'photo') heading = await orCancelled(photos.heading(draft.assetID!), signal);
   }
+  if (draft.isCapture && uri) draft.assetID ??= copiedToPhotos.get(uri) ?? null;
   if (draft.isCapture && uri && !draft.assetID && settings.get('saveCapturesToPhotos')) {
     try {
       draft.assetID = await photos.add(uri);
       if (draft.assetID) {
+        copiedToPhotos.set(uri, draft.assetID);
         suggestions.markSaved(draft.assetID, draft.kind === 'video' ? 'video' : 'photo');
       }
     } catch {

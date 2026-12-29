@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import { plausibleDate } from '@/core/dates';
 import type { Person } from '@/core/friends';
@@ -70,6 +70,9 @@ export function SaveFlow({
   const ready = withoutPlace.length === 0 && withoutDate.length === 0 && !askShare && !confirmBig;
 
   const finish = useCallback(() => onFinish(outcome.current), [onFinish]);
+
+  // A note is saved from its open keyboard, which would cover the seals and buttons here.
+  useEffect(() => Keyboard.dismiss(), []);
 
   const run = useCallback(async (list: Draft[], friends: string[]) => {
     let full = false;
@@ -196,7 +199,12 @@ export function SaveFlow({
   }
 
   if (inline) {
-    return <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]}>{content()}</View>;
+    return (
+      // VoiceOver mustn't reach Save or Retake underneath.
+      <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]}>
+        {content()}
+      </View>
+    );
   }
   return (
     <Modal visible animationType="slide" onRequestClose={stage.name === 'asking' ? onCancel : undefined}>

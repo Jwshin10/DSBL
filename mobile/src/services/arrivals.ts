@@ -16,8 +16,6 @@ import type { Clock, Notifier, RegionMonitor } from './ports';
 /** Reports this soon after we start monitoring describe where the user already is. */
 const SETTLING = 10_000;
 
-export type Arrivals = ReturnType<typeof createArrivals>;
-
 /** Arrival alerts. Must work with no screen open. See SPEC.md section 10. */
 export function createArrivals(deps: {
   db: Db;

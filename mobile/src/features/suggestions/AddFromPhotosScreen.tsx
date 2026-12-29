@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Modal, View } from 'react-native';
 
 import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
 import { tuning } from '@/core/tuning';
@@ -64,10 +64,14 @@ export function AddFromPhotosScreen() {
   }, [router]);
 
   useEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
     // iOS refuses to show the picker while this screen is still sliding in.
-    setTimeout(() => void pick(), 450);
+    const timer = setTimeout(() => {
+      if (opened.current) return;
+      opened.current = true;
+      void pick();
+    }, 450);
+    // Left before then, the picker must not open over another screen.
+    return () => clearTimeout(timer);
   }, [pick]);
 
   const onFinish = useCallback(
@@ -102,25 +106,6 @@ export function AddFromPhotosScreen() {
     return uri ? [{ key: d.key, uri, kind: d.kind === 'video' ? 'video' : 'photo' }] : [];
   });
   const first = drafts.find((d) => d.capturedAt !== null)?.capturedAt ?? null;
-  if (dating) {
-    return (
-      <WhenStep
-        body={drafts.length > 1 ? strings.when.change : ''}
-        initial={first}
-        onPick={(at) => {
-          setDrafts(
-            drafts.map((d) => ({
-              ...d,
-              capturedAt: first === null || d.capturedAt === null ? at : at + (d.capturedAt - first),
-            })),
-          );
-          setDating(false);
-        }}
-        onClose={() => setDating(false)}
-      />
-    );
-  }
-
   return (
     <Screen
       headerHeight={headerHeight}
@@ -166,6 +151,25 @@ export function AddFromPhotosScreen() {
         accessibilityLabel={strings.suggestions.notePlaceholder}
       />
       {saving && <SaveFlow drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}
+      {/* It has its own title bar, so it covers this screen's. */}
+      <Modal visible={dating} animationType="slide" onRequestClose={() => setDating(false)}>
+        {dating && (
+          <WhenStep
+            body={drafts.length > 1 ? strings.when.change : ''}
+            initial={first}
+            onPick={(at) => {
+              setDrafts(
+                drafts.map((d) => ({
+                  ...d,
+                  capturedAt: first === null || d.capturedAt === null ? at : at + (d.capturedAt - first),
+                })),
+              );
+              setDating(false);
+            }}
+            onClose={() => setDating(false)}
+          />
+        )}
+      </Modal>
     </Screen>
   );
 }

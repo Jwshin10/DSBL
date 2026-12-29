@@ -16,9 +16,14 @@ let mockMode = 'note';
 let mockAccuracy: number | null = null;
 let mockFixArrived: () => void = () => undefined;
 const mockBack = jest.fn();
+const mockDismiss = jest.fn();
+const mockDiscardFile = jest.fn();
+jest.mock('@/services/native/media', () => ({
+  mediaFiles: { discard: (source: object) => mockDiscardFile(source) },
+}));
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ mode: mockMode }),
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, dismissAll: mockDismiss }),
 }));
 let mockActive = true;
 let mockCamera: { zoom: number; flash: string; enableTorch: boolean };
@@ -247,6 +252,53 @@ describe('a drawing', () => {
     await type(strings.capture.noteTitle, 'hello');
     await tap(strings.common.save);
     expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ note: 'hello', doodle: drawn }]);
+  });
+});
+
+describe('leaving a capture unsaved', () => {
+  const finish = (outcome: object) =>
+    act(async () => mockSaving.mock.lastCall![0].onFinish({ saved: [], skipped: [], left: [], ...outcome }));
+
+  async function filmed() {
+    mockMode = 'video';
+    await render(<CaptureScreen />);
+    await tap(strings.capture.record);
+    await act(async () => mockFinishRecording({ uri: 'file:///a.mov' }));
+  }
+
+  test('"Skip this one" asks before a video is lost, and can keep it', async () => {
+    await filmed();
+    await tap(strings.common.save);
+    await finish({ skipped: ['id'] });
+    expect(alert.mock.lastCall![0]).toBe(strings.capture.discardVideo);
+    await answer(strings.capture.keep);
+    expect(mockDismiss).not.toHaveBeenCalled();
+    expect(mockDiscardFile).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: strings.capture.retake })).toBeTruthy();
+    await tap(strings.common.save);
+    await finish({ skipped: ['id'] });
+    await answer(strings.capture.discard);
+    expect(mockDismiss).toHaveBeenCalled();
+    expect(mockDiscardFile).toHaveBeenCalledWith(expect.objectContaining({ uri: 'file:///a.mov' }));
+  });
+
+  test('a retake removes the camera’s file', async () => {
+    await filmed();
+    await tap(strings.capture.retake);
+    await answer(strings.capture.discard);
+    expect(mockDiscardFile).toHaveBeenCalledWith({ kind: 'video', uri: 'file:///a.mov', temporary: true });
+  });
+
+  test('a save that failed keeps it, and one that worked closes', async () => {
+    await filmed();
+    await tap(strings.common.save);
+    await finish({ left: ['id'] });
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: strings.capture.retake })).toBeTruthy();
+    await tap(strings.common.save);
+    await finish({ saved: ['id'] });
+    expect(mockDismiss).toHaveBeenCalled();
+    expect(mockDiscardFile).not.toHaveBeenCalled();
   });
 });
 

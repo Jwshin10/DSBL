@@ -39,6 +39,14 @@ export function setFriendPins(db: Db, pins: readonly FriendPin[]): void {
   });
 }
 
+export function deleteFriendPlace(db: Db, id: string): void {
+  db.run('DELETE FROM friendPlace WHERE id = ?', [id]);
+}
+
+export function deleteFriendPlacesOf(db: Db, ownerID: string): void {
+  db.run('DELETE FROM friendPlace WHERE ownerID = ?', [ownerID]);
+}
+
 export function setFriendPlaceOpened(db: Db, id: string, at: number): void {
   db.run('UPDATE friendPlace SET openedAt = ? WHERE id = ?', [at, id]);
 }

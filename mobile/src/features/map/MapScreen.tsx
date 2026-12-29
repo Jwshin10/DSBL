@@ -92,6 +92,8 @@ export function MapScreen() {
   const hinted = useMemo(() => pins.map((p) => ({ ...p, coordinate: shownAt(p, glowFar) })), [glowFar, pins]);
   const [around, setAround] = useState<readonly string[]>([]);
   const inArea = useMemo(() => beyond.filter((p) => around.includes(p.id)), [around, beyond]);
+  // Its sheet closes once all of them are in sight, and mustn't open by itself on walking away again.
+  if (around.length > 0 && inArea.length === 0) setAround([]);
   const [adding, setAdding] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [returnedTo, setReturnedTo] = useState<{ title: string; name: string } | null>(null);
@@ -170,7 +172,9 @@ export function MapScreen() {
   // The user's dot can cover the pin of the place you're at, so it opens that pin. Nearest comes first.
   const selectHere = () => {
     const here = places.find((p) => p.open || isShown(filter, p.friend !== null));
-    if (here && here.distance !== null && here.distance <= tuning.unlockRadius) setSelected(here.id);
+    if (!here || here.distance === null || here.distance > tuning.unlockRadius) return false;
+    setSelected(here.id);
+    return true;
   };
   const press = (event: MapPressEvent) => {
     const frame = state.frame.get();
@@ -178,7 +182,8 @@ export function MapScreen() {
     if (!frame || !point) return;
     const pin = nearestOnScreen(frame, point, drawn, TAP);
     if (pin) return select(pin.id);
-    if (fix && !phoneMarker && nearestOnScreen(frame, point, [{ coordinate: fix }], TAP)) return selectHere();
+    // With no place here, the tap is for whatever glows under the dot.
+    if (fix && !phoneMarker && nearestOnScreen(frame, point, [{ coordinate: fix }], TAP) && selectHere()) return;
     const reach = Math.max(TAP, TAP_GLOW * iconScale(pointsPerMetre(frame, event.nativeEvent.coordinate.latitude), GLOW_LEAST));
     const glow = nearestOnScreen(frame, point, glows, reach);
     if (glow) selectArea(glow.placeIDs);

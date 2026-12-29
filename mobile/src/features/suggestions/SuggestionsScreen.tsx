@@ -4,18 +4,20 @@ import { ActivityIndicator, Alert, FlatList, Modal, StyleSheet, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Moment } from '@/core/moments';
+import { lookBackStart, type LookBack } from '@/core/scan';
 import type { FoundAsset } from '@/core/types';
 import { useAppActive, useAreaName, useData } from '@/features/hooks';
+import { LookBackChoice } from '@/features/onboarding/LookBackChoice';
 import { draftFromAsset, type Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
 import { WhenStep } from '@/features/saving/WhenStep';
-import { isScanning, photos, scan, settings, suggestions } from '@/services/app';
+import { clock, isScanning, photos, scan, settings, suggestions } from '@/services/app';
 import { openPhoneSettings } from '@/services/native/system';
 import type { PhotoAccess } from '@/services/ports';
 import { strings } from '@/strings';
 import { Button, Card, Message, PixelFrame, space, T, useTheme } from '@/ui';
 
-import { MomentCard } from './MomentCard';
+import { MomentCard, type CardState } from './MomentCard';
 import { ignoreAround, putOff, skipMoment, skippedOftenAt, useMoments } from './moments';
 
 const UNDO_FOR = 6000;
@@ -28,6 +30,8 @@ export function SuggestionsScreen() {
   const moments = useMoments();
   const scanning = useData(isScanning);
   const skippedAt = useData(() => settings.get('skippedAt'));
+  const lookBackFrom = useData(() => settings.get('lookBackFrom'));
+  const [cards] = useState(() => new Map<string, CardState>());
   const [access, setAccess] = useState<PhotoAccess | null>(null);
   const [saving, setSaving] = useState<{ moment: Moment; drafts: Draft[] } | null>(null);
   const [dating, setDating] = useState<Moment | null>(null);
@@ -83,8 +87,14 @@ export function SuggestionsScreen() {
   async function askForPhotos() {
     const next = await photos.requestAccess();
     setAccess(next);
+    if (next !== 'full' && next !== 'limited') return;
     if (settings.get('lookBackFrom') === null) router.push('/onboarding?step=photos');
     else scan();
+  }
+
+  function lookBack(choice: LookBack) {
+    settings.set('lookBackFrom', lookBackStart(choice, clock.now()));
+    scan();
   }
 
   const busy = scanning && moments.length > 0;
@@ -123,6 +133,15 @@ export function SuggestionsScreen() {
         </Message>
       );
     }
+    // Access was given in iPhone Settings, so how far back to look was never asked.
+    if (lookBackFrom === null) {
+      return (
+        <Message title={strings.onboarding.lookBackTitle}>
+          <LookBackChoice value={null} onChange={lookBack} />
+          <Button label={strings.add.fromPhotos} onPress={() => router.push('/add')} />
+        </Message>
+      );
+    }
     if (scanning) {
       return (
         <Message title={strings.suggestions.scanning}>
@@ -152,6 +171,7 @@ export function SuggestionsScreen() {
         automaticallyAdjustKeyboardInsets
         renderItem={({ item }) => (
           <MomentCard
+            kept={cards}
             moment={
               shifts[item.key] === undefined ? item : { ...item, startsAt: shifts[item.key]! }
             }

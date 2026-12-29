@@ -83,8 +83,6 @@ export class LockedError extends Error {
   }
 }
 
-export type UnlockGate = ReturnType<typeof createUnlockGate>;
-
 /**
  * Decides which places are open, and is the only thing that hands memory content to screens.
  * See SPEC.md section 6.

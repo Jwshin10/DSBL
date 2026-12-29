@@ -1,4 +1,9 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { getPlace, setPlaceName } from '@/db/places';
+import { memoryDb } from '@/db/testing';
 
 import { saveMemory, type SaveInput } from '../saveMemory';
 import { fakes, START } from '../testing';
@@ -74,4 +79,23 @@ test('a name typed while the address is being looked up stays', async () => {
   answer({ name: '12 Elm Street', timeZoneID: null });
   expect(await filling).toBe(false);
   expect(getPlace(f.db, placeID)!.name).toBe('Home');
+});
+
+test('delete everything leaves no deleted text in the database files', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'linger-'));
+  const db = memoryDb({ file: join(folder, 'app.db') });
+  const holding = () =>
+    readdirSync(folder).filter((name) => readFileSync(join(folder, name)).includes('TOPSECRETNOTE'));
+  try {
+    db.exec('PRAGMA journal_mode = WAL');
+    const f = fakes();
+    await saveMemory({ ...f, db }, { ...photo, kind: 'note', media: undefined, note: 'TOPSECRETNOTE' });
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+    expect(holding()).not.toEqual([]);
+    await deleteEverything({ ...f, db });
+    expect(holding()).toEqual([]);
+  } finally {
+    db.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
 });

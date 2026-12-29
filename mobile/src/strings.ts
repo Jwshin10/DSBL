@@ -465,6 +465,8 @@ export const strings = {
     nearbyBody: 'Shows people within about 150 metres who have this screen open. They can see your username and avatar too, but not where you are. It stops when you leave this screen.',
     nearbyNone: 'Looking. Ask your friend to open this screen too.',
     nearbyNoLocation: 'Waiting for an accurate location.',
+    nearbyLocationOff: 'Location is off, so Linger can’t tell who is nearby.',
+    nearbyImprecise: 'Precise Location is off, so Linger can’t tell who is nearby.',
     requests: 'Wants to be friends',
     accept: 'Accept',
     decline: 'Decline',

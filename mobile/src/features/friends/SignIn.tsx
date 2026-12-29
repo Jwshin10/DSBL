@@ -16,7 +16,7 @@ export function SignIn() {
   const [code, setCode] = useState('');
   /** Null unless signing in with one. */
   const [password, setPassword] = useState<string | null>(null);
-  const { busy, message, run } = useTask();
+  const { busy, message, run, clear } = useTask();
   const address = email.trim();
   const validAddress = /^\S+@\S+\.\S+$/.test(address);
 
@@ -64,7 +64,13 @@ export function SignIn() {
           disabled={!validAddress || !password}
           onPress={() => void run(async () => ((await friends.signInWithPassword(address, password)) ? null : s.wrongPassword))}
         />
-        <Button kind="plain" label={s.useCode} disabled={busy} onPress={() => setPassword(null)} />
+        <Button
+          kind="plain" label={s.useCode} disabled={busy}
+          onPress={() => {
+            clear();
+            setPassword(null);
+          }}
+        />
       </Screen>
     );
   }
@@ -86,7 +92,13 @@ export function SignIn() {
         />
         {message && <T dim accessibilityLiveRegion="polite">{message}</T>}
         <Button kind="primary" label={s.sendCode} busy={busy} disabled={!validAddress} onPress={() => void send()} />
-        <Button kind="plain" label={s.usePassword} disabled={busy} onPress={() => setPassword('')} />
+        <Button
+          kind="plain" label={s.usePassword} disabled={busy}
+          onPress={() => {
+            clear();
+            setPassword('');
+          }}
+        />
       </Screen>
     );
   }
@@ -113,7 +125,13 @@ export function SignIn() {
         disabled={code.length < 6}
         onPress={() => void run(async () => ((await friends.verifyCode(sentTo, code)) ? null : s.wrongCode))}
       />
-      <Button kind="plain" label={s.otherEmail} onPress={() => setSentTo(null)} />
+      <Button
+        kind="plain" label={s.otherEmail}
+        onPress={() => {
+          clear();
+          setSentTo(null);
+        }}
+      />
     </Screen>
   );
 }

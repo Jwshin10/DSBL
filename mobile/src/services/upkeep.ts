@@ -38,8 +38,10 @@ export async function deleteEverything(deps: {
       deps.db.run(`DELETE FROM ${table}`);
     }
   });
-  // Don't leave deleted text behind in the database file.
+  // Don't leave deleted text behind in the database file. With write-ahead logging the rewritten
+  // database only replaces the old one at a checkpoint.
   deps.db.exec('VACUUM');
+  deps.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
   deps.media.removeAll();
   await Promise.allSettled([deps.monitor.stop(), deps.notifier.cancelAll()]);
 }

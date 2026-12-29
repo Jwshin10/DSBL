@@ -19,6 +19,8 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
   const [current, setCurrent] = useState(0);
   const [zoomed, setZoomed] = useState<string | null>(null);
   const pages = useMemo(() => oldestFirst(memories), [memories]);
+  // Deleting or moving the last one leaves `current` past the end until the list is scrolled.
+  const at = Math.min(current, pages.length - 1);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const index = viewableItems[0]?.index;
     if (typeof index === 'number') setCurrent(index);
@@ -31,7 +33,7 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
         horizontal
         pagingEnabled
         // Dragging a zoomed photo moves around it instead of turning the page.
-        scrollEnabled={zoomed === null || zoomed !== pages[current]?.id}
+        scrollEnabled={zoomed === null || zoomed !== pages[at]?.id}
         showsHorizontalScrollIndicator={false}
         keyExtractor={(m) => m.id}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
@@ -43,7 +45,7 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
           <View style={{ width, height }}>
             <MemoryPage
               memory={item}
-              active={index === current}
+              active={index === at}
               onZoom={(next) => setZoomed(next ? item.id : null)}
             >
               <MemoryActions memory={item} onGone={() => undefined} />
@@ -58,7 +60,7 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
           center
           style={{ position: 'absolute', top: insets.top + space.m + 4, left: 70, right: 70 }}
         >
-          {strings.look.page(Math.min(current, memories.length - 1) + 1, memories.length)}
+          {strings.look.page(at + 1, memories.length)}
         </T>
       )}
     </View>

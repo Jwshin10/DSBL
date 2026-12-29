@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 
+import { HoldPage } from '../holdPage';
 import { MemoryActions } from '../MemoryActions';
 
 const mockRename = jest.fn();
@@ -31,8 +32,28 @@ jest.mock('@/services/app', () => ({
   placesChanged: () => mockChanged(),
   shareMemory: () => undefined,
 }));
+// Like iOS, says when it is gone. The usual stand-in never does.
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const { useEffect, useRef } = jest.requireActual<typeof import('react')>('react');
+  function Modal({ visible = true, onDismiss, children }: { visible?: boolean; onDismiss?: () => void; children: React.ReactNode }) {
+    const was = useRef(visible);
+    useEffect(() => {
+      if (was.current && !visible) onDismiss?.();
+      was.current = visible;
+    });
+    return visible ? children : null;
+  }
+  return { __esModule: true, default: Modal };
+});
 jest.mock('@/services/native/location', () => ({ location: {} }));
-jest.mock('@/features/saving/WhereStep', () => ({ WhereStep: () => null }));
+jest.mock('@/features/saving/WhereStep', () => {
+  const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    WhereStep: ({ onClose }: { onClose: () => void }) => (
+      <Pressable accessibilityRole="button" accessibilityLabel="leave the map" onPress={onClose} />
+    ),
+  };
+});
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
@@ -93,4 +114,15 @@ test('a friend’s memory can’t be drawn on', async () => {
   const memory = { id: 'm1', placeID: 'p1', kind: 'photo', doodle: null, from: { id: 'ana', username: 'ana' } } as OpenMemory;
   await render(<MemoryActions memory={memory} onGone={() => undefined} />);
   expect(screen.queryByRole('button', { name: strings.doodle.draw })).toBeNull();
+});
+
+test('the video behind waits while the map for moving a memory covers it', async () => {
+  const hold = jest.fn();
+  const memory = { id: 'm1', placeID: 'p1', kind: 'video', note: null, from: null } as OpenMemory;
+  await render(<HoldPage.Provider value={hold}><MemoryActions memory={memory} onGone={() => undefined} /></HoldPage.Provider>);
+  await press(strings.memory.place);
+  await press(strings.place.moveMemory);
+  expect(hold).toHaveBeenLastCalledWith(true);
+  await press('leave the map');
+  expect(hold).toHaveBeenLastCalledWith(false);
 });

@@ -1,5 +1,6 @@
 import { useEvent } from 'expo';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
@@ -69,6 +70,8 @@ export function LargeView({
   return (
     <Modal visible onRequestClose={onClose}>
       <View style={styles.page} accessibilityViewIsModal onAccessibilityEscape={onClose}>
+        {/* The page is black in light mode too. */}
+        <StatusBar style="light" />
         {still && (failed || (kind === 'video' && !loaded)) && (
           <Image source={still} contentFit="contain" style={StyleSheet.absoluteFill} />
         )}

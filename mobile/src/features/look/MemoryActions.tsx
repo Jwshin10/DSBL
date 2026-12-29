@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { useContext, useRef, useState } from 'react';
 import { Alert, Modal, View } from 'react-native';
 
@@ -118,6 +119,12 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
     holdPage(open);
   }
 
+  /** The map covers the page too. */
+  function showMove(open: boolean) {
+    setMoving(open);
+    holdPage(open);
+  }
+
   function saveDrawing(doodle: string | null) {
     draw(false);
     if (doodle === memory.doodle) return;
@@ -228,7 +235,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
         visible={placing}
         onClose={() => setPlacing(false)}
         onClosed={() => {
-          if (moveNext.current) setMoving(true);
+          if (moveNext.current) showMove(true);
           moveNext.current = false;
         }}
       >
@@ -241,13 +248,15 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
           }}
         />
       </Sheet>
-      <Modal visible={moving} animationType="slide" onRequestClose={() => setMoving(false)}>
+      <Modal visible={moving} animationType="slide" onRequestClose={() => showMove(false)}>
+        {/* This page is paper in light mode, over a black one. */}
+        <StatusBar style="auto" />
         <WhereStep
           title={strings.memory.moveTitle}
           start={gate.getSnapshot().places.find((p) => p.id === memory.placeID)?.coordinate}
-          onClose={() => setMoving(false)}
+          onClose={() => showMove(false)}
           onPick={(spot) => {
-            setMoving(false);
+            showMove(false);
             whileOpen(() => {
               moveMemories([memory.id], spot);
               onGone();

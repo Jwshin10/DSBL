@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Moment } from '@/core/moments';
@@ -25,14 +25,32 @@ export type MomentActions = {
   onChangeDate: () => void;
 };
 
-export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChangeDate }: { moment: Moment } & MomentActions) {
+/** What was chosen and typed on a card. */
+export type CardState = {
+  chosen: ReadonlySet<string>;
+  expanded: boolean;
+  note: string;
+  doodles: ReadonlyMap<string, string>;
+};
+
+export function MomentCard({
+  moment, kept, onSave, onSkip, onNotNow, onIgnore, onChangeDate,
+}: {
+  moment: Moment;
+  /** By moment. The list drops cards scrolled far away, and this outlives them. */
+  kept?: Map<string, CardState>;
+} & MomentActions) {
   const theme = useTheme();
   const name = useAreaName(moment.coordinate);
+  const [before] = useState(() => kept?.get(moment.key));
   // Nothing is preselected.
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [expanded, setExpanded] = useState(false);
-  const [note, setNote] = useState('');
-  const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(new Map());
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(before?.chosen ?? new Set());
+  const [expanded, setExpanded] = useState(before?.expanded ?? false);
+  const [note, setNote] = useState(before?.note ?? '');
+  const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(before?.doodles ?? new Map());
+  useEffect(() => {
+    kept?.set(moment.key, { chosen, expanded, note, doodles });
+  }, [kept, moment.key, chosen, expanded, note, doodles]);
   const { assets } = moment;
   const shown = expanded ? assets : assets.slice(0, COLLAPSED);
   const picked = assets.filter((a) => chosen.has(a.assetID));

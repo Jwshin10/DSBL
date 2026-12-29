@@ -190,6 +190,9 @@ export function createFriends(deps: {
   /** Counts questions about friends, and the latest one answered, as answers can arrive out of order. */
   let overviewsAsked = 0;
   let overviewAnswered = 0;
+  /** The same for friends' places. */
+  let placesAsked = 0;
+  let placesAnswered = 0;
   // Known before the server answers, so friends are there when the app opens offline.
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
   /** Memories in the backup that aren't on this phone; null until counted. */
@@ -535,8 +538,24 @@ export function createFriends(deps: {
   async function refreshPlaces() {
     const me = accountID;
     if (!me || !snapshot.overview?.username) return;
+    const asked = ++placesAsked;
     const pins = await backend.friendPlaces();
-    if (accountID === me) setPins(pins.map((pin) => ({ ...pin, name: pin.name && maskRude(pin.name) })));
+    // An answer from before the one already shown could bring back a place that has just gone.
+    if (accountID !== me || asked < placesAnswered) return;
+    placesAnswered = asked;
+    setPins(pins.map((pin) => ({ ...pin, name: pin.name && maskRude(pin.name) })));
+  }
+
+  /**
+   * For after a change the server has made, with what it took away already off this phone. Failing
+   * to read the rest back isn't the change failing: it is asked for again with `refresh`.
+   */
+  async function refreshPlacesAfter(remove: () => void) {
+    remove();
+    // What was asked before the change is out of date.
+    placesAnswered = ++placesAsked;
+    deps.onPlaces();
+    await refreshPlaces().catch(() => void (behind = true));
   }
 
   async function refresh() {
@@ -636,7 +655,8 @@ export function createFriends(deps: {
     setAvatar: (code: string) => change(() => backend.setAvatar(code)),
     async setAbout(text: string): Promise<'ok' | 'rude'> {
       if (hasRude(text)) return 'rude';
-      await change(() => backend.setAbout(text));
+      // The server only trims spaces, so blank lines would be kept as a bio.
+      await change(() => backend.setAbout(text.trim()));
       return 'ok';
     },
     async signOut() {
@@ -666,12 +686,12 @@ export function createFriends(deps: {
     async removeFriend(id: string) {
       await change(() => backend.removeFriend(id));
       dropPeople([id]);
-      await refreshPlaces();
+      await refreshPlacesAfter(() => friendsDb.deleteFriendPlacesOf(db, id));
     },
     async block(id: string) {
       await change(() => backend.block(id));
       dropPeople([id]);
-      await refreshPlaces();
+      await refreshPlacesAfter(() => friendsDb.deleteFriendPlacesOf(db, id));
     },
     unblock: (id: string) => change(() => backend.unblock(id)),
     nearby: backend.nearby,
@@ -744,6 +764,7 @@ export function createFriends(deps: {
       // Asked for during a quiet retry, it now shows as loading and that retry finishes it.
       if (fetching.has(id)) return;
       fetching.add(id);
+      const me = accountID;
       try {
         const rows = await backend.openFriendPlace(place.ownerID, place.placeID, at);
         const from = { id: place.ownerID, username: place.ownerName };
@@ -765,10 +786,13 @@ export function createFriends(deps: {
             from,
           };
         });
-        content.set(id, { status: 'ready', memories });
+        // Signed out on the way: what was fetched is not for whoever is here now.
+        if (accountID === me) content.set(id, { status: 'ready', memories });
+        else content.delete(id);
       } catch (error) {
         if (__DEV__) console.warn('Could not open a friend’s place', error);
-        if (before.length === 0) content.set(id, { status: 'failed', memories: [] });
+        if (accountID !== me) content.delete(id);
+        else if (before.length === 0) content.set(id, { status: 'failed', memories: [] });
       } finally {
         fetching.delete(id);
       }
@@ -778,14 +802,15 @@ export function createFriends(deps: {
       const place = friendsDb.getFriendPlace(db, id);
       if (!place) return;
       await backend.hideFriendPlace(place.ownerID, place.placeID);
-      await refreshPlaces();
+      await refreshPlacesAfter(() => friendsDb.deleteFriendPlace(db, id));
     },
     /** Reports a friend's memory and removes it from the map. */
     async report(memory: OpenMemory) {
       await backend.report(memory.id);
       const at = content.get(memory.placeID);
-      if (at) content.set(memory.placeID, { ...at, memories: at.memories.filter((m) => m.id !== memory.id) });
-      await refreshPlaces();
+      await refreshPlacesAfter(() => {
+        if (at) content.set(memory.placeID, { ...at, memories: at.memories.filter((m) => m.id !== memory.id) });
+      });
     },
   };
 

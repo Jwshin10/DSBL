@@ -17,6 +17,8 @@ const BADGE = 22;
 
 type Props = { place: PlaceView; selected: boolean; onPress: (id: string) => void };
 
+const said = (metres: number | null) => (metres === null ? null : formatDistance(metres));
+
 /** A place on the map. Shows only what a locked place may show. */
 export const Pin = memo(
   function Pin({ place, selected, onPress }: Props) {
@@ -36,7 +38,7 @@ export const Pin = memo(
           place.name ?? strings.common.unnamedPlace,
           memoryCount,
           open,
-          place.distance === null ? null : formatDistance(place.distance),
+          said(place.distance),
           friend?.username,
           place.seal ? strings.seal.names[place.seal] : undefined,
         )}
@@ -82,6 +84,9 @@ export const Pin = memo(
     a.place.name === b.place.name &&
     a.place.seal === b.place.seal &&
     a.place.memoryCount === b.place.memoryCount &&
+    a.place.friend?.username === b.place.friend?.username &&
+    // VoiceOver reads it, so it counts as a change once it would be said differently.
+    said(a.place.distance) === said(b.place.distance) &&
     a.place.coordinate.latitude === b.place.coordinate.latitude &&
     a.place.coordinate.longitude === b.place.coordinate.longitude,
 );

@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePinchGesture } from 'react-native-gesture-handler';
@@ -18,6 +19,7 @@ import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
 import { clock } from '@/services/app';
 import { aimAvailable, trueHeading, watchAim, type AimReading } from '@/services/native/aim';
 import { location } from '@/services/native/location';
+import { mediaFiles } from '@/services/native/media';
 import { makeID, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, darkTheme, Input, Message, PixelBox, PixelDisc, PixelFrame, paperTheme, RoundButton, Screen, space, T, useTheme } from '@/ui';
@@ -48,10 +50,12 @@ export function CaptureScreen() {
   const onFinish = useCallback(
     ({ saved, skipped }: SaveOutcome) => {
       setSaving(null);
-      // After a failure the capture is still here to try again.
-      if (saved.length > 0 || skipped.length > 0) router.dismissAll();
+      if (saved.length > 0) return router.dismissAll();
+      // After a failure the capture is still here to try again. "Skip this one" would leave it
+      // behind, so that asks first, as Retake and Cancel do.
+      if (skipped.length > 0 && saving) discardCapture(saving[0]!, () => router.dismissAll());
     },
-    [router],
+    [router, saving],
   );
 
   return (
@@ -100,6 +104,21 @@ function askToDiscard(title: string, discard: () => void) {
     { text: strings.capture.keep, style: 'cancel' },
     { text: strings.capture.discard, style: 'destructive', onPress: discard },
   ]);
+}
+
+/** Throws away what was made but not saved, asking first if there is something to lose. */
+function discardCapture(draft: Draft, then: () => void) {
+  const discard = () => {
+    if (draft.kind !== 'note' && draft.fileUri) {
+      // The camera's file would otherwise stay on the phone, and a video's can be large.
+      mediaFiles.discard({ kind: draft.kind, uri: draft.fileUri, temporary: true });
+    }
+    then();
+  };
+  if (draft.kind === 'video') askToDiscard(strings.capture.discardVideo, discard);
+  else if (draft.doodle) askToDiscard(strings.doodle.discard, discard);
+  else if (draft.note) askToDiscard(strings.capture.discardNote, discard);
+  else discard();
 }
 
 function Camera({
@@ -249,6 +268,8 @@ function Camera({
 
   return (
     <GestureHandlerRootView style={styles.camera}>
+      {/* The page is black in light mode too. */}
+      <StatusBar style="light" />
       <CameraView
         ref={view}
         style={StyleSheet.absoluteFill}
@@ -381,12 +402,7 @@ function Review({
         <>
           <Button kind="primary" label={strings.common.save} onPress={() => onSave({ ...draft, note: note.trim() || null, doodle })} />
           <Button kind="plain" label={strings.capture.retake}
-            onPress={() => {
-              if (draft.kind === 'video') askToDiscard(strings.capture.discardVideo, onRetake);
-              else if (doodle) askToDiscard(strings.doodle.discard, onRetake);
-              else if (note.trim()) askToDiscard(strings.capture.discardNote, onRetake);
-              else onRetake();
-            }}
+            onPress={() => discardCapture({ ...draft, note: note.trim() || null, doodle }, onRetake)}
           />
         </>
       }

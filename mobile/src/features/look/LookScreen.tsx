@@ -1,5 +1,6 @@
 import { useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, AppState, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -147,6 +148,8 @@ export function LookScreen() {
   const isMessage = empty && (gallery || friendPlaces.some((p) => p.fetched === 'failed'));
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
+      {/* What shows then is black, in light mode too. */}
+      {!asking && !isMessage && <StatusBar style="light" />}
       {body()}
       {!asking && !isMessage && (
         <View style={[styles.top, { top: insets.top + space.s }]} pointerEvents="box-none">

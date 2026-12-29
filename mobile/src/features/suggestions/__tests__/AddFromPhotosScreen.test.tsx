@@ -79,3 +79,10 @@ test('saves a drawing with the photo it was made on', async () => {
   await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(1) }));
   expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ doodle: '1.1c.1c;s000000' }]);
 });
+
+test('does not open the picker over another screen when left straight away', async () => {
+  const screenShown = await render(<AddFromPhotosScreen />);
+  await screenShown.unmount();
+  await act(async () => void (await jest.advanceTimersByTimeAsync(500)));
+  expect(mockPick).not.toHaveBeenCalled();
+});

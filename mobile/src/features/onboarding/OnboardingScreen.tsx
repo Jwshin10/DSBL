@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,6 +25,7 @@ export function OnboardingScreen() {
   const [busy, setBusy] = useState(false);
 
   const [askFriends, setAskFriends] = useState(false);
+  const left = useRef(false);
 
   /** Friends come last, and only the first time. */
   function finish() {
@@ -33,10 +34,14 @@ export function OnboardingScreen() {
     else leave();
   }
 
-  function leave() {
+  function leave(then?: '/friends') {
+    // A second tap while the screen slides away would go back twice, or open Friends twice.
+    if (left.current) return;
+    left.current = true;
     settings.set('onboarded', true);
     if (router.canGoBack()) router.back();
     else router.replace('/');
+    if (then) router.push(then);
   }
 
   async function allowPhotos() {
@@ -58,12 +63,9 @@ export function OnboardingScreen() {
               kind="primary"
               icon="friends"
               label={strings.friends.onboardingYes}
-              onPress={() => {
-                leave();
-                router.push('/friends');
-              }}
+              onPress={() => leave('/friends')}
             />
-            <Button kind="plain" label={strings.friends.onboardingNo} onPress={leave} />
+            <Button kind="plain" label={strings.friends.onboardingNo} onPress={() => leave()} />
           </>
         }
       >
