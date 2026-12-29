@@ -225,7 +225,7 @@ A pin on the map with the place name, how many memories are there and how far aw
 ### Edits and deletion
 
 - A memory can be edited, moved or deleted while its place is open.
-- For 24 hours after saving, its location can also be corrected from anywhere, in case the pin was wrong. This screen doesn't show the content.
+- For 24 hours after saving, its location can also be corrected from anywhere, in case the pin was wrong. This screen doesn't show the content. A name the user typed stays when the whole place moves.
 - A locked place can be deleted from the map, with a confirmation stating how many memories will be removed. It is never previewed.
 - Deleting a memory removes the app's copy only. Say so in the confirmation.
 - A place with no memories left is removed.
@@ -250,7 +250,7 @@ After permission is granted, ask how far back to look: **only new photos from no
 
 ### Later scans
 
-Each time the app opens or returns to the foreground, ask the library for photos **modified** since the last successful scan, minus one day of overlap. Skip any that are already recorded, and any taken before the look-back date the user chose. Store new finds as `pending`, then save the new scan time. Suggestions are built from pending photos, so a moment left for later is still there next time. Drop pending photos that have since been deleted from the library.
+Each time the app opens or returns to the foreground, ask the library for photos **modified** since the last successful scan, minus one day of overlap. While access is limited, and the first time it is full, go through everything since the look-back date instead, because allowing the app to see a photo doesn't change the photo. Skip any that are already recorded, and any taken before the look-back date the user chose. Store new finds as `pending`, then save the new scan time. Suggestions are built from pending photos, so a moment left for later is still there next time. Drop pending photos that have since been deleted from the library.
 
 While the app is open, also listen for library changes and scan again shortly after one.
 
@@ -258,7 +258,7 @@ While the app is open, also listen for library changes and scan again shortly af
 
 - Screenshots, hidden photos, and anything not in the user's own library (shared albums, synced items). Check which of these `expo-media-library` already leaves out
 - Photos already saved or skipped
-- Photos taken inside an ignored area
+- Photos taken inside an ignored area. They are recorded but hidden, so removing the area brings them back. The same goes for photos from before the look-back date when it is made later
 - Screen recordings
 - Extra shots in a burst; use the one iOS picked
 
@@ -341,6 +341,7 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 - Cancel, Retake and close ask "Discard?" before throwing away a typed note or a video, including one still recording. A photo with no note is retaken at once.
 - Photos and videos made in the app are also saved to the Photos library by default, so they aren't lost if the app is deleted. This can be turned off. Ask for write-only access if full access wasn't granted, and record the new asset as `saved` so it's never suggested back. For photos, include the location in the EXIF data. Videos saved this way may have no location in Photos.
 - If no accurate location is available, use the "Where was this?" screen.
+- If the location is usable but rougher than 25 m, say before saving about how far off the memory may be, and again after saving, with how to move it within 24 hours. This never stops or delays the save.
 
 ## 10. Arriving at a place
 

@@ -13,6 +13,8 @@ export type Settings = {
   lookBackFrom: number | null;
   /** Time of the last scan that finished. */
   lastScanAt: number | null;
+  /** How much of the library that scan could see. Null for scans from before this was kept. */
+  scannedWith: 'full' | 'limited' | null;
   saveCapturesToPhotos: boolean;
   /** Use the gallery instead of the camera view. */
   preferGallery: boolean;
@@ -34,12 +36,15 @@ export type Settings = {
   geofences: { registeredAt: number; presence: Record<string, Presence> };
   /** Where recent moments were skipped, to know when to offer an ignored area. */
   skippedAt: Coordinate[];
+  /** Places whose name the user typed, so correcting where one is keeps it. */
+  namedPlaces: string[];
 };
 
 export const defaultSettings: Settings = {
   onboarded: false,
   lookBackFrom: null,
   lastScanAt: null,
+  scannedWith: null,
   saveCapturesToPhotos: true,
   preferGallery: false,
   appearance: 'auto',
@@ -52,6 +57,7 @@ export const defaultSettings: Settings = {
   arrivalsSentAt: [],
   geofences: { registeredAt: 0, presence: {} },
   skippedAt: [],
+  namedPlaces: [],
 };
 
 export function getSetting<K extends keyof Settings>(db: Db, key: K): Settings[K] {

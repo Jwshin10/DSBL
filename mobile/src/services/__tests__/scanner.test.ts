@@ -1,7 +1,8 @@
-import { addIgnoredArea } from '@/db/areas';
+import { addIgnoredArea, removeIgnoredArea } from '@/db/areas';
 import { decide, pendingAssets } from '@/db/decisions';
 import { getSetting, setSetting } from '@/db/settings';
 
+import { createPending } from '../pending';
 import { createScanner } from '../scanner';
 import { fakes, START } from '../testing';
 
@@ -45,7 +46,12 @@ test('finds photos and videos, and leaves the rest out', async () => {
   add('at-home', { at: { latitude: 10, longitude: 10.0005 } });
   add('old', { capturedAt: START - 31 * DAY });
   await scanner.run();
-  expect(pending()).toEqual(['nowhere', 'photo', 'video', 'zero']);
+  // Only hidden, so it can come back.
+  expect(pending()).toEqual(['at-home', 'nowhere', 'photo', 'video', 'zero']);
+  const shown = createPending(f.db);
+  expect(shown().map((a) => a.assetID)).not.toContain('at-home');
+  removeIgnoredArea(f.db, 'home');
+  expect(shown().map((a) => a.assetID)).toContain('at-home');
   expect(pendingAssets(f.db).find((a) => a.assetID === 'zero')!.latitude).toBeNull();
 });
 
@@ -76,6 +82,40 @@ test('later scans use the modified date, minus a day', async () => {
   add('too-old', { capturedAt: START - 40 * DAY, modifiedAt: START });
   await scanner.run();
   expect(pending()).toEqual(['late']);
+});
+
+test('finds old photos the user only now lets it see', async () => {
+  const { f, scanner, add, pending } = setup();
+  f.photos.accessLevel = 'limited';
+  add('first');
+  await scanner.run();
+  f.clock.at += 5 * DAY;
+  add('shared-later', { capturedAt: START - 10 * DAY, modifiedAt: START - 10 * DAY });
+  await scanner.run();
+  expect(pending()).toEqual(['first', 'shared-later']);
+  f.photos.accessLevel = 'full';
+  add('older', { capturedAt: START - 20 * DAY, modifiedAt: START - 20 * DAY });
+  await scanner.run();
+  expect(pending()).toEqual(['first', 'older', 'shared-later']);
+});
+
+test('looking less far back hides older photos, and further back shows them again', async () => {
+  const { f, scanner, add } = setup();
+  add('new');
+  add('old', { capturedAt: START - 20 * DAY });
+  await scanner.run();
+  add('undated', { capturedAt: null });
+  await scanner.run();
+  const shown = createPending(f.db);
+  const ids = () => shown().map((a) => a.assetID).sort();
+  setSetting(f.db, 'lookBackFrom', START - 7 * DAY);
+  expect(ids()).toEqual(['new', 'undated']);
+  // The same list while nothing changes, whatever else is written.
+  const before = shown();
+  setSetting(f.db, 'preferGallery', true);
+  expect(shown()).toBe(before);
+  setSetting(f.db, 'lookBackFrom', START - 30 * DAY);
+  expect(ids()).toEqual(['new', 'old', 'undated']);
 });
 
 test('forgets pending photos deleted from the library', async () => {

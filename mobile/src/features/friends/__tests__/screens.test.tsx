@@ -63,7 +63,8 @@ jest.mock('../../saving/drafts', () => ({
   needsPlace: () => false, needsDate: () => false, previewUri: () => null,
   saveDraft: (draft: unknown) => mockSave(draft),
 }));
-jest.mock('../../saving/Sealed', () => ({ Sealed: () => null }));
+const mockSealed = jest.fn();
+jest.mock('../../saving/Sealed', () => ({ Sealed: (props: object) => (mockSealed(props), null) }));
 jest.mock('../../saving/WhereStep', () => ({ WhereStep: () => null }));
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -278,6 +279,16 @@ describe('saving', () => {
     ({ key, kind: 'note', at: spot, capturedAt: 1_700_000_000_000 }) as Draft;
   const save = (list: Draft[]) =>
     render(<SaveFlow inline drafts={list} onFinish={() => undefined} onCancel={() => undefined} />);
+  test('finishes with how far off the roughest location may be, only for the phone’s own', async () => {
+    mockFriends.state = signedIn({ friends: [] });
+    const from = (key: string, locationSource: Draft['locationSource'], accuracy: number | null) =>
+      ({ ...at(key, here), locationSource, accuracy }) as Draft;
+    await save([from('a', 'currentLocation', 40), from('b', 'currentLocation', 60), from('c', 'photoMetadata', 90)]);
+    expect(mockSealed).toHaveBeenLastCalledWith(expect.objectContaining({ rough: 60 }));
+    await save([from('d', 'currentLocation', 25)]);
+    expect(mockSealed).toHaveBeenLastCalledWith(expect.objectContaining({ rough: null }));
+  });
+
   const rename = async (name: string, button: string = strings.share.changeName) => {
     await press(button);
     await type(strings.place.renameLabel, name);

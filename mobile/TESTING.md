@@ -16,6 +16,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Holding a picture in Suggestions and in "Add from Photos" shows it large without choosing it. Try a photo, a video, and one of each that is only in iCloud; close while one is still loading. Close must not cover the video controls. With VoiceOver, "View larger" is offered and Close works.
 - [ ] Hidden photos, screenshots, screen recordings, extra burst shots and **shared albums** are not suggested.
 - [ ] With "Limited" access, only shared photos appear and "Share more" works.
+- [ ] After sharing more photos in "Limited", or changing to full access, older photos within the chosen period are suggested too.
+- [ ] Removing an ignored area brings the photos taken there back. Choosing a shorter period in Settings hides older suggestions, and a longer one shows them again.
+- [ ] After "Delete everything" and choosing photos again, without closing Linger, every suggestion shows its picture.
 - [ ] A photo that is only in iCloud saves. In flight mode, "Carry on without it" appears and works.
 - [ ] A Live Photo saves as a photo. A long video and a slow-motion video save and play.
 - [ ] "Add from Photos" works with Photos access denied, and finds the photo's date and location.
@@ -85,6 +88,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] While saving, the place name shows and can be changed, with a friend ticked or with "Keep to myself". Your map has the new name, and so does the friend's pin if you shared it.
 - [ ] In flight mode at a new place, "Name it now" works while saving. The name you typed is still there after turning flight mode off and reopening Linger.
 - [ ] The pin button on an open memory of yours renames its place, or moves the memory. The move map opens after the sheet has closed.
+- [ ] After renaming a place with one memory, moving that memory, also with "Fix a recent location", keeps the name.
+- [ ] After one removes the other and they become friends again, nothing shared before comes back until it is shared again.
 - [ ] Sharing an existing memory shows the place name too, and "Use this name" renames the place right away.
 - [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.
 - [ ] A video over 50 MB saves, and Friends says it couldn't be shared.
@@ -101,6 +106,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 **Capture**
 - [ ] In Photo and Video, the switch-camera button sits just right of the shutter and is easy to reach. It dims while recording.
 - [ ] A photo taken in the app shows up in Photos **with its location**, once, and is never suggested back.
+- [ ] Indoors or between tall buildings, a photo, video or note says that GPS is weak and about how far off it may be. Save still works. The seal then says it can be moved within 24 hours, and stays long enough to read; a tap closes it. Outside with good GPS, neither shows.
 - [ ] A video records with sound, and without it when the microphone is denied. It stops at 3 minutes.
 
 **Screens closing onto each other** (iOS is strict about this)

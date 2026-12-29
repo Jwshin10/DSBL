@@ -225,6 +225,8 @@ export const strings = {
     sealedMany: (n: number) => `Sealed in ${n} places`,
     sealedBody: 'It will be here when you come back.',
     sealedOpen: 'It stays open until you leave.',
+    sealedRough: (distance: string) =>
+      `GPS was weak, so it may be about ${distance} off. You have 24 hours to move it: Settings, then “Fix a recent location”.`,
   },
 
   capture: {
@@ -246,6 +248,7 @@ export const strings = {
     notePlaceholder: 'What do you want to find when you come back?',
     noteOptional: 'Add a note (optional)',
     failed: 'That didn’t work. Try again.',
+    rough: (distance: string) => `GPS is weak here, so this may be saved about ${distance} off. You can still save it.`,
   },
 
   look: {

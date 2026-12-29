@@ -7,7 +7,7 @@ import { useFriends, useGate } from '@/features/hooks';
 import { PlaceNames } from '@/features/saving/PlaceNames';
 import { RenamePlace } from '@/features/saving/RenamePlace';
 import { WhereStep } from '@/features/saving/WhereStep';
-import { friends, gate, placesChanged, shareMemory } from '@/services/app';
+import { friends, gate, moveMemories, placesChanged, shareMemory } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, darkTheme, Input, RoundButton, Sheet, space, T } from '@/ui';
@@ -213,8 +213,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
           onPick={(spot) => {
             setMoving(false);
             whileOpen(() => {
-              gate.moveMemories([memory.id], spot.at, spot.name);
-              placesChanged();
+              moveMemories([memory.id], spot);
               onGone();
             });
           }}

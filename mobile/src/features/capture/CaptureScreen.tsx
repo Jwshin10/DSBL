@@ -2,10 +2,11 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { roughBy } from '@/core/places';
 import { tuning } from '@/core/tuning';
 import type { Fix } from '@/core/types';
 import { useAppActive, useAskForLocation } from '@/features/hooks';
@@ -17,7 +18,7 @@ import { location } from '@/services/native/location';
 import { makeID, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, darkTheme, Input, Message, PixelBox, PixelDisc, PixelFrame, paperTheme, RoundButton, Screen, space, T, useTheme } from '@/ui';
-import { formatDuration } from '@/ui/format';
+import { formatDistance, formatDuration } from '@/ui/format';
 
 import { VideoPreview } from './VideoPreview';
 
@@ -80,6 +81,12 @@ function draftHere(kind: Mode, fix: Fix | null, extra: Partial<Draft>): Draft {
     isCapture: true,
     ...extra,
   };
+}
+
+/** Says that the memory may end up off the spot. Saving still works. */
+function roughWarning(accuracy: number | null): string | null {
+  const metres = roughBy('currentLocation', accuracy);
+  return metres === null ? null : strings.capture.rough(formatDistance(metres));
 }
 
 function askToDiscard(title: string, discard: () => void) {
@@ -283,6 +290,7 @@ function Review({
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState(draft.note ?? '');
+  const rough = roughWarning(draft.accuracy);
   return (
     <Screen
       footer={
@@ -314,6 +322,7 @@ function Review({
         placeholder={strings.capture.noteOptional}
         accessibilityLabel={strings.capture.noteOptional}
       />
+      {rough && <T variant="small" dim>{rough}</T>}
     </Screen>
   );
 }
@@ -321,6 +330,8 @@ function Review({
 function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const [note, setNote] = useState('');
+  // A note is placed when it is saved, so this follows the location until then.
+  const rough = useSyncExternalStore(location.onFix, () => roughWarning(location.currentFix()?.accuracy ?? null));
   return (
     <Screen
       footer={
@@ -349,6 +360,7 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
         placeholder={strings.capture.notePlaceholder}
         accessibilityLabel={strings.capture.noteTitle}
       />
+      {rough && <T variant="small" dim>{rough}</T>}
     </Screen>
   );
 }

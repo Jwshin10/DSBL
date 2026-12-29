@@ -29,6 +29,18 @@ test('names places saved offline once there is a connection', async () => {
   expect(f.db.first('SELECT name FROM place')).toMatchObject({ name: 'Riverside Park' });
 });
 
+test('somewhere without an address does not hold up the other places', async () => {
+  const f = fakes();
+  f.geocoder.online = false;
+  const sea = await saveMemory(f, { ...photo, at: { latitude: 0.5, longitude: -30 } });
+  const pier = await saveMemory(f, photo);
+  const describe = async ({ latitude }: { latitude: number }) =>
+    ({ name: latitude === 0.5 ? null : 'Pier', timeZoneID: null });
+  expect(await fillPlaceNames(f.db, { ...f.geocoder, describe })).toBe(true);
+  expect(getPlace(f.db, sea.placeID)!.name).toBeNull();
+  expect(getPlace(f.db, pier.placeID)!.name).toBe('Pier');
+});
+
 test('delete everything leaves no records, files, geofences or notifications', async () => {
   const f = fakes();
   await saveMemory(f, photo);

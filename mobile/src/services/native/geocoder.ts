@@ -22,7 +22,8 @@ function nameOf(address: Location.LocationGeocodedAddress): string | null {
 async function lookUp(at: Coordinate): Promise<AreaDescription | null> {
   try {
     const [address] = await Location.reverseGeocodeAsync(at);
-    return address ? { name: nameOf(address), timeZoneID: address.timezone } : null;
+    // Nothing there, such as at sea. Failing to ask throws instead.
+    return address ? { name: nameOf(address), timeZoneID: address.timezone } : { name: null, timeZoneID: null };
   } catch {
     return null;
   }

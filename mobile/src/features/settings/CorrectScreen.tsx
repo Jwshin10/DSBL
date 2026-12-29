@@ -3,7 +3,7 @@ import { Modal } from 'react-native';
 
 import { useGate } from '@/features/hooks';
 import { WhereStep } from '@/features/saving/WhereStep';
-import { gate, placesChanged } from '@/services/app';
+import { gate, moveMemories } from '@/services/app';
 import type { Correctable } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, Message, Screen, T } from '@/ui';
@@ -38,8 +38,7 @@ export function CorrectScreen() {
             start={moving.coordinate}
             onClose={() => setMoving(null)}
             onPick={(spot) => {
-              gate.moveMemories(moving.ids, spot.at, spot.name);
-              placesChanged();
+              moveMemories(moving.ids, spot);
               setMoving(null);
             }}
           />

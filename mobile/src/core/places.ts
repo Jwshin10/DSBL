@@ -1,6 +1,6 @@
 import { nearestWithin } from './geo';
 import { tuning } from './tuning';
-import type { Coordinate } from './types';
+import type { Coordinate, LocationSource } from './types';
 
 /** The existing place a new memory should join, or null when it needs a new one. */
 export function matchPlace<T extends Coordinate>(places: readonly T[], at: Coordinate): T | null {
@@ -30,4 +30,13 @@ export function groupByPlace<P extends Coordinate, D extends { at: Coordinate | 
   return spots
     .filter((s) => s.drafts.length > 0)
     .map(({ latitude, longitude, place, drafts }) => ({ place, at: { latitude, longitude }, drafts }));
+}
+
+/**
+ * How far off a memory may be (metres), if it was placed with a location too rough to open a
+ * place with. Null if that isn't known or it is good enough.
+ */
+export function roughBy(source: LocationSource, accuracy: number | null): number | null {
+  if (source !== 'currentLocation' || accuracy === null) return null;
+  return accuracy > tuning.fallbackAccuracy ? accuracy : null;
 }

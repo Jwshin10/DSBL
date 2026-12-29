@@ -31,6 +31,10 @@ export type RawAsset = {
   capturedAt: number | null;
 };
 
+/** From before the date the user chose to look back to. One without a date never is. */
+export const tooOld = (asset: { capturedAt: number | null }, notBefore: number) =>
+  asset.capturedAt !== null && asset.capturedAt < notBefore;
+
 const LEFT_OUT = new Set(['screenshot', 'screenRecording']);
 
 /**
@@ -40,8 +44,7 @@ const LEFT_OUT = new Set(['screenshot', 'screenRecording']);
 export function worthSuggesting(asset: RawAsset, notBefore: number): boolean {
   if (asset.mediaType !== 'image' && asset.mediaType !== 'video') return false;
   if (asset.mediaSubtypes.some((s) => LEFT_OUT.has(s))) return false;
-  if (asset.capturedAt !== null && asset.capturedAt < notBefore) return false;
-  return true;
+  return !tooOld(asset, notBefore);
 }
 
 export function inIgnoredArea(

@@ -57,3 +57,20 @@ test('one that fails or gets stuck lets the rest through, and can be tried again
   previews.request('broken', 'photo', () => undefined);
   expect(started.at(-1)).toBe('broken');
 });
+
+test('after clearing, pictures are made again, including ones that were being made', async () => {
+  const { previews, started, finish } = setup();
+  previews.request('a', 'photo', () => undefined);
+  finish.get('a')!('small-a');
+  await settle();
+  previews.request('b', 'photo', () => undefined);
+  previews.clear();
+  finish.get('b')!('small-b');
+  await settle();
+  expect([previews.ready('a'), previews.ready('b')]).toEqual([null, null]);
+  previews.request('a', 'photo', () => undefined);
+  finish.get('a')!('new-a');
+  await settle();
+  expect(started).toEqual(['a', 'b', 'a']);
+  expect(previews.ready('a')).toBe('new-a');
+});

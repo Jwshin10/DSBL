@@ -1,4 +1,4 @@
-import type { FriendPin } from '@/core/friends';
+import type { Friend, FriendPin } from '@/core/friends';
 import { friendPlaceID } from '@/core/friends';
 import { migrate, migrations } from '@/db/migrations';
 import { getSetting } from '@/db/settings';
@@ -24,7 +24,7 @@ function newServer() {
   return {
     online: true, account: 'me' as string | null, pins: [] as FriendPin[], tooLarge: false, opened: 0,
     files: new Set<string>(), shared: new Map<string, { memory: BackedUpMemory; people: string[]; backup: boolean }>(),
-    refuse: null as string | null, uploads: 0,
+    refuse: null as string | null, uploads: 0, friends: [ANA, BEN] as Friend[],
     /** Replace to hold an upload open. */
     gate: () => Promise.resolve(),
   };
@@ -47,7 +47,7 @@ function setup(server = newServer()) {
     overview: async () => {
       reach();
       const backup = [...server.shared.values()].filter((m) => m.backup).length;
-      return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [], backup };
+      return { username: 'me', friends: server.friends, incoming: [], outgoing: [], blocked: [], backup };
     },
     setUsername: async () => 'ok',
     setAvatar: nothing, setAbout: nothing,
@@ -216,6 +216,75 @@ describe('sharing', () => {
     await friends.removeFriend('ana');
     await settle();
     expect(server.shared.get(memoryID)!.people).toEqual(['ben']);
+  });
+});
+
+describe('a friendship that ended without this phone', () => {
+  /** A memory shared with ben, sent. */
+  async function sharing() {
+    const phone = setup();
+    phone.server.friends = [{ ...ANA, since: 1 }, { ...BEN, since: 1 }];
+    await phone.friends.refresh();
+    const saved = await phone.save();
+    phone.friends.share(saved.memoryID, ['ana', 'ben']);
+    await phone.friends.sync();
+    return { ...phone, ...saved };
+  }
+  const people = (server: ReturnType<typeof newServer>, id: string) => server.shared.get(id)!.people;
+
+  test('stays ended for what was shared, also after becoming friends again', async () => {
+    const { friends, gate, server, memoryID, placeID } = await sharing();
+    server.friends = [{ ...ANA, since: 1 }];
+    await friends.refresh();
+    server.friends = [{ ...ANA, since: 1 }, { ...BEN, since: 2 }];
+    await friends.refresh();
+    gate.renamePlace(placeID, 'Our bench');
+    await friends.sync();
+    expect(friends.sharedPlaces('ben')).toEqual([]);
+    expect(people(server, memoryID)).toEqual(['ana']);
+  });
+
+  test('is noticed even if they were friends again by the next look', async () => {
+    const { friends, server, memoryID } = await sharing();
+    server.friends = [{ ...ANA, since: 1 }, { ...BEN, since: 2 }];
+    await friends.refresh();
+    expect(friends.sharedWith(memoryID)).toEqual(['ana']);
+    expect(people(server, memoryID)).toEqual(['ana']);
+    // Sharing with them anew is kept.
+    friends.share(memoryID, ['ana', 'ben']);
+    await friends.refresh();
+    expect(people(server, memoryID)).toEqual(['ana', 'ben']);
+  });
+
+  test('a server that never said since when changes nothing', async () => {
+    const { friends, server, memoryID } = await sharing();
+    server.friends = [ANA, BEN];
+    await friends.refresh();
+    server.friends = [{ ...ANA, since: 1 }, { ...BEN, since: 1 }];
+    await friends.refresh();
+    expect(friends.sharedWith(memoryID)).toEqual(['ana', 'ben']);
+  });
+
+  test('an old answer that arrives late does not remove a new friend', async () => {
+    const { friends, backend, server, save } = await sharing();
+    const read = backend.overview;
+    let arrive = () => undefined as void;
+    backend.overview = async () => {
+      const old = await read();
+      await new Promise<void>((resolve) => void (arrive = resolve));
+      return old;
+    };
+    const late = friends.refreshOverview();
+    await settle();
+    backend.overview = read;
+    server.friends = [...server.friends, { id: 'cat', username: 'cat', since: 3 }];
+    await friends.refreshOverview();
+    const { memoryID } = await save();
+    friends.share(memoryID, ['cat']);
+    arrive();
+    await late;
+    expect(friends.sharedWith(memoryID)).toEqual(['cat']);
+    expect(friends.getSnapshot().overview!.friends).toHaveLength(3);
   });
 });
 
