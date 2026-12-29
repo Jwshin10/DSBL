@@ -9,13 +9,12 @@ import Animated, {
 import type { Avatar } from '@/core/avatar';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Icon, paperTheme, PixelFrame, T } from '@/ui';
+import { darkTheme, Icon, paperTheme, PixelFrame, space, T } from '@/ui';
 import { AVATAR_ORB, AvatarOrb, ORB, ORB_LIGHT, PixelLight, PixelOrb } from '@/ui/pixel/PixelOrb';
 
 export const CARD = { width: 156, height: 208 };
-const SHADOW = {
-  textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 6, textShadowOffset: { width: 0, height: 1 },
-};
+/** Wider than the card, so long names fit. */
+const LABEL_WIDTH = CARD.width + 48;
 
 /** What floats where a memory is: an orb that only says whose it is, then the memory's card. */
 export function CardFace({
@@ -113,14 +112,18 @@ function Orb({
           {avatar ? <AvatarOrb avatar={avatar} /> : <PixelOrb />}
         </Animated.View>
         <View style={[styles.labels, { top: (ORB_LIGHT + (avatar ? AVATAR_ORB : ORB)) / 2 + 8 }]}>
-          <T variant="label" center color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.4} style={styles.owner}>
-            {owner}
-          </T>
-          {line && (
-            <T variant="small" center color="#fff" numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.line}>
-              {line}
+          {/* Dark behind the words, so they read against a bright sky or a pale wall. */}
+          <View style={styles.tag}>
+            <PixelFrame fill={darkTheme.surface} line={darkTheme.line} />
+            <T variant="label" center color={darkTheme.text} numberOfLines={1} maxFontSizeMultiplier={1.4}>
+              {owner}
             </T>
-          )}
+            {line && (
+              <T variant="small" center color={darkTheme.text} numberOfLines={2} maxFontSizeMultiplier={1.4}>
+                {line}
+              </T>
+            )}
+          </View>
         </View>
       </Pressable>
     </Animated.View>
@@ -138,7 +141,6 @@ const styles = StyleSheet.create({
   orbBox: { ...CARD, alignItems: 'center', justifyContent: 'center' },
   orbTarget: { width: ORB_LIGHT, height: ORB_LIGHT, alignItems: 'center', justifyContent: 'center' },
   halo: { position: 'absolute', left: 0, top: 0 },
-  labels: { position: 'absolute', left: -10, right: -10 },
-  owner: SHADOW,
-  line: SHADOW,
+  labels: { position: 'absolute', width: LABEL_WIDTH, left: (ORB_LIGHT - LABEL_WIDTH) / 2 },
+  tag: { alignSelf: 'center', paddingHorizontal: space.s, paddingVertical: space.xs },
 });
