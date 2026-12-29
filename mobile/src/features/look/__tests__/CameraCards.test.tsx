@@ -11,7 +11,10 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: { View },
+    Easing: {},
+    useAnimatedReaction: () => undefined,
     useAnimatedStyle: () => ({}),
+    useReducedMotion: () => false,
     useDerivedValue: () => shared,
     useFrameCallback: () => undefined,
     useSharedValue: () => shared,
@@ -45,6 +48,8 @@ jest.mock('../CardFace', () => {
 jest.mock('@/ui', () => ({
   darkTheme: {}, space: {}, Icon: () => null, PixelDisc: () => null, PixelFrame: () => null, T: () => null,
 }));
+jest.mock('@/ui/pixel/PixelBody', () => ({ BODY: { width: 72, height: 81 }, CELL: 3, FACE_ROW: 8 }));
+jest.mock('@/ui/pixel/PixelOrb', () => ({ AVATAR_CELL: 4 }));
 jest.mock('@/ui/Glow', () => ({ Glow: () => null }));
 
 const memories: OpenMemory[] = [{
@@ -75,15 +80,19 @@ test('a step towards a locked place redraws its orb, not the open cards', async 
   expect(screen.getByText('sam card')).toBeTruthy();
 });
 
-test('a friend stands once in each of their open places, and nobody else does', async () => {
+test('a friend appears only beside what has been opened, and nobody else does', async () => {
   const sam = { id: 's', username: 'sam' };
-  const theirs = (id: string, placeID: string): OpenMemory => ({ ...memories[0]!, id, placeID, from: sam });
-  await render(
+  const theirs = (id: string): OpenMemory => ({ ...memories[0]!, id, placeID: id, from: sam });
+  const view = (revealed: ReadonlySet<string>) => (
     <CameraCards
-      memories={[...memories, theirs('a', 'one'), theirs('b', 'one'), theirs('c', 'two')]}
-      near={[]} revealed={none} paused={false} onReveal={nothing} onOpen={nothing}
-    />,
+      memories={[...memories, theirs('a'), theirs('b')]}
+      near={[]} revealed={revealed} paused={false} onReveal={nothing} onOpen={nothing}
+    />
   );
-  expect(screen.getAllByText('sam stands')).toHaveLength(2);
-  expect(screen.queryByText(/^(?!sam).* stands$/)).toBeNull();
+  const { rerender } = await render(view(none));
+  expect(screen.queryByText(/ stands$/)).toBeNull();
+
+  await rerender(view(new Set(['m', 'a'])));
+  expect(screen.getAllByText(/ stands$/)).toHaveLength(1);
+  expect(screen.getByText('sam stands')).toBeTruthy();
 });

@@ -203,49 +203,19 @@ export function layoutCards(
 }
 
 /**
- * How many degrees of the view a character takes up, and how close to one a card must point to
- * cover it. From their widths on screen (92 and 156 points) on a phone 844 points tall.
+ * Which side of a card at `cardX` to stand: right (1), or left (-1) where there is only room
+ * there. `reach` is how far from the middle of the card someone standing there stretches.
  */
-const CHARACTER_SPAN = 8;
-const COVER_WITHIN = 11;
+export function landingSide(cardX: number, reach: number, width: number): 1 | -1 {
+  'worklet';
+  return cardX + reach > width && cardX - reach >= 0 ? -1 : 1;
+}
 
-/** Where someone stands: by `direction`, `place` character widths to the side of it. */
-export type Standing = { direction: Direction; place: number };
-
-/**
- * A spot for each of `ids`, which are cards in `layout`: under their own card, or under a lower
- * one that would cover them. Those who would stand on each other line up side by side, in the
- * order of their cards and centred between them.
- */
-export function standingSpots(layout: ReadonlyMap<string, Direction>, ids: readonly string[]): Map<string, Standing> {
-  const cards = [...layout.values()];
-  const line = (members: readonly string[]) => {
-    const from = layout.get(members[0]!)!.heading;
-    const sorted = members
-      .map((id) => ({ id, turn: turnBetween(from, layout.get(id)!.heading) }))
-      .sort((a, b) => a.turn - b.turn);
-    const heading = normalizeDegrees(from + (sorted[0]!.turn + sorted[sorted.length - 1]!.turn) / 2);
-    const places = sorted.map(({ id }, i) => ({ id, place: i - (sorted.length - 1) / 2 }));
-    const covering = cards.filter((card) =>
-      places.some((p) => Math.abs(turnBetween(heading + p.place * CHARACTER_SPAN, card.heading)) < COVER_WITHIN),
-    );
-    const tilt = Math.min(...members.map((id) => layout.get(id)!.tilt), ...covering.map((c) => c.tilt));
-    return { members, places, direction: { heading, tilt } };
+/** Where a hop is when `t` of it, from 0 to 1, is done. Halfway it is `height` above the straight line. */
+export function hopPoint(t: number, from: { x: number; y: number }, to: { x: number; y: number }, height: number) {
+  'worklet';
+  return {
+    x: from.x + (to.x - from.x) * t,
+    y: from.y + (to.y - from.y) * t - 4 * height * t * (1 - t),
   };
-
-  const groups = ids.map((id) => line([id]));
-  // A longer line, or one that moved down a row, can reach the next: join until none overlap.
-  for (let i = 0; i < groups.length; i++) {
-    const a = groups[i]!;
-    const j = groups.findIndex((b, k) =>
-      k > i && b.direction.tilt === a.direction.tilt &&
-      Math.abs(turnBetween(a.direction.heading, b.direction.heading)) <
-        ((a.members.length + b.members.length) / 2) * CHARACTER_SPAN,
-    );
-    if (j < 0) continue;
-    groups[i] = line([...a.members, ...groups[j]!.members]);
-    groups.splice(j, 1);
-    i = -1;
-  }
-  return new Map(groups.flatMap(({ places, direction }) => places.map(({ id, place }) => [id, { direction, place }])));
 }

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { avatarOf, choicesOf } from '@/core/avatar';
 import { Button, Toggle } from '@/ui';
 import { icons } from '@/ui/pixel/icons';
-import { BODY_POSES, bodyRows } from '@/ui/pixel/PixelBody';
+import { bodyCells, BODY_POSES } from '@/ui/pixel/PixelBody';
 import { cellsToPath, discRows, isDarkColor } from '@/ui/pixel/shapes';
 
 test.each(Object.entries(icons))('the drawing of %s fits its square and has straight sides', (_, { rows }) => {
@@ -40,10 +41,18 @@ test('a disabled button does nothing', async () => {
   expect(onPress).not.toHaveBeenCalled();
 });
 
-test('each pose of the body keeps to its grid, and only the waving arm moves', () => {
-  const [rest, out, waveIn] = BODY_POSES.map(bodyRows);
-  for (const rows of [rest!, out!, waveIn!]) expect(new Set(rows.map((r) => r.length))).toEqual(new Set([24]));
-  expect(out).not.toEqual(waveIn);
-  const feet = (rows: string[]) => rows.slice(-5);
-  expect(feet(out!)).toEqual(feet(rest!));
-});
+test.each(Array.from({ length: choicesOf('top') }, (_, top) => top))(
+  'top %i: the figure keeps to its grid, and only the waving arm moves',
+  (top) => {
+    for (let hair = 0; hair < choicesOf('hair'); hair++) {
+      const [rest, out, waveIn] = BODY_POSES.map((pose) => bodyCells({ ...avatarOf({ id: 'a' }), top, hair }, pose));
+      for (const cells of [rest!, out!, waveIn!]) {
+        expect(new Set(cells.map((r) => r.length))).toEqual(new Set([24]));
+        expect(cells.flat()).not.toContain(undefined);
+      }
+      expect(out).not.toEqual(waveIn);
+      const legs = (cells: (string | null)[][]) => cells.slice(-6);
+      expect(legs(out!)).toEqual(legs(rest!));
+    }
+  },
+);

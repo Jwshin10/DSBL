@@ -6,7 +6,7 @@ import { discRows } from './shapes';
  * Each character is one pixel: `.` is empty, and the others are colours, see `colorsOf`.
  * The outline is added around the finished figure, so drawings leave it out.
  */
-type Drawing = readonly [from: number, ...rows: string[]];
+export type Drawing = readonly [from: number, ...rows: string[]];
 
 export const AVATAR_GRID = 16;
 
@@ -196,7 +196,7 @@ const SKIN = ['#FBE0C8', '#F1C8A3', '#DDA97E', '#BE855C', '#976342', '#7D513B'];
 const TOPS = ['#C98B5B', '#CF958A', '#8FA383', '#F3E3C8', '#7B5545', '#8E9CA3'];
 const BACKGROUNDS = ['#F0DBBB', '#E9B384', '#E8C1B4', '#BECBAF', '#9A7462', '#BAC1C2'];
 
-const LINE = '#38211B';
+export const LINE = '#38211B';
 const CREAM = '#FFF8EA';
 
 export const avatarChoices = {
@@ -209,7 +209,7 @@ function shade(color: string, by: number): string {
   return `#${parts.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function colorsOf(avatar: Avatar): Record<string, string> {
+export function colorsOf(avatar: Avatar): Record<string, string> {
   const skin = SKIN[avatar.skin]!;
   const hairs = HAIR[avatar.hairColor]!;
   const top = TOPS[avatar.topColor]!;
@@ -225,37 +225,48 @@ function colorsOf(avatar: Avatar): Record<string, string> {
   };
 }
 
-type Cells = (string | null)[][];
+export type Cells = (string | null)[][];
+
+/** Puts a drawing on `cells`, `left` cells in from their side. */
+export function stamp(cells: Cells, drawing: Drawing | null, colors: Record<string, string>, left = 0) {
+  if (!drawing) return;
+  const [from, ...rows] = drawing;
+  rows.forEach((row, i) => [...row].forEach((mark, x) => {
+    if (mark !== '.') cells[from + i]![left + x] = colors[mark]!;
+  }));
+}
+
+/** A line around whatever is drawn. */
+export function outline(cells: Cells) {
+  const filled = (x: number, y: number) => Boolean(cells[y]?.[x]) && cells[y]![x] !== LINE;
+  cells.forEach((row, y) => row.forEach((cell, x) => {
+    if (!cell && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) row[x] = LINE;
+  }));
+}
+
+/** A head in the order it is drawn: `back` goes behind the shoulders, `front` over them. */
+export function headDrawings(avatar: Avatar): { back: Drawing | null; front: readonly (Drawing | null)[] } {
+  const hat = hats[avatar.hat] ?? null;
+  /** Without what would stick out of the hat. */
+  const under = (drawing: Drawing | undefined): Drawing | null => {
+    if (!drawing) return null;
+    const [from, ...rows] = drawing;
+    const cut = Math.max(0, (hat?.covers ?? 0) - from);
+    return [from + cut, ...rows.slice(cut)];
+  };
+  const { back, front } = hair[avatar.hair]!;
+  return {
+    back: under(back),
+    front: [HEAD, moods[avatar.mood]!, faces[avatar.face] ?? null, under(front), hat?.drawing ?? null],
+  };
+}
 
 function draw(avatar: Avatar): Cells {
   const cells: Cells = Array.from({ length: AVATAR_GRID }, () => Array<string | null>(AVATAR_GRID).fill(null));
   const colors = colorsOf(avatar);
-  const put = (drawing: Drawing | null | undefined, above = 0) => {
-    if (!drawing) return;
-    const [from, ...rows] = drawing;
-    rows.forEach((row, i) => {
-      if (from + i < above) return;
-      [...row].forEach((mark, x) => {
-        if (mark !== '.') cells[from + i]![x] = colors[mark]!;
-      });
-    });
-  };
-  const hat = hats[avatar.hat] ?? null;
-  const { back, front } = hair[avatar.hair]!;
-  put(back, hat?.covers);
-  put(tops[avatar.top]);
-  put(HEAD);
-  put(moods[avatar.mood]);
-  put(faces[avatar.face]);
-  put(front, hat?.covers);
-  put(hat?.drawing);
-
-  const filled = (x: number, y: number) => Boolean(cells[y]?.[x]);
-  const outline: [number, number][] = [];
-  cells.forEach((row, y) => row.forEach((cell, x) => {
-    if (!cell && (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1))) outline.push([x, y]);
-  }));
-  for (const [x, y] of outline) cells[y]![x] = LINE;
+  const { back, front } = headDrawings(avatar);
+  for (const drawing of [back, tops[avatar.top]!, ...front]) stamp(cells, drawing, colors);
+  outline(cells);
   return cells;
 }
 
