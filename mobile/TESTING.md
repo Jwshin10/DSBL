@@ -76,6 +76,8 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 
 **Friends** (two iPhones, once the server is set up)
 - [ ] A code arrives by email for a new and a returning address, and signs in. A wrong code says so.
+- [ ] An account with a password (see the README) signs in with **Sign in with a password**. A wrong one says so, and the iPhone's saved passwords are offered.
+- [ ] A rude username or bio is refused with a reason. A rude word in a shared note or place name shows as stars on the friend's phone, and unchanged on yours.
 - [ ] Adding by username: the request shows on the other phone, and Accept makes both friends.
 - [ ] After choosing a username, a new account gets an avatar and can shuffle it, change each part or leave it for later. An account from before is offered the same once.
 - [ ] Avatars show in Friends, on requests and in Nearby, and are the same on both phones. A changed one reaches the friend within about 15 seconds with Friends open.

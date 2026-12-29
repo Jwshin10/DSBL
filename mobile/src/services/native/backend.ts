@@ -64,6 +64,12 @@ export const supabaseBackend: Backend = {
     if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429) return null;
     throw error;
   },
+  async signInWithPassword(email, password) {
+    const { data, error } = await server().auth.signInWithPassword({ email, password });
+    if (!error) return data.user?.id ?? null;
+    if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429) return null;
+    throw error;
+  },
   async signOut() {
     // Only this phone, and even when the server can't be reached.
     await server().auth.signOut({ scope: 'local' });

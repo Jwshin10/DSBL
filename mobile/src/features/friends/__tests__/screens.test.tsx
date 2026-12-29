@@ -22,9 +22,10 @@ const mockFriends = {
   state: null as unknown as FriendsState,
   sendCode: jest.fn(async () => 'sent'),
   verifyCode: jest.fn(async () => false),
+  signInWithPassword: jest.fn(async () => false),
   setUsername: jest.fn(async () => 'taken'),
   setAvatar: jest.fn(async () => undefined),
-  setAbout: jest.fn(async () => undefined),
+  setAbout: jest.fn(async () => 'ok'),
   removeFriend: jest.fn(async () => undefined),
   requestFriend: jest.fn(async () => 'sent'),
   sharedPlaces: jest.fn((): { placeID: string; count: number; stopping: number }[] => []),
@@ -108,6 +109,28 @@ describe('friends screen', () => {
     await press(s.signIn);
     expect(mockFriends.verifyCode).toHaveBeenCalledWith('me@example.com', '123456');
     expect(screen.getByText(s.wrongCode)).toBeTruthy();
+  });
+
+  test('signs in with a password and says when it is wrong', async () => {
+    mockFriends.state = { ...signedIn(), accountID: null, overview: null };
+    await render(<FriendsScreen />);
+    await press(s.usePassword);
+    await type(s.email, ' me@example.com ');
+    await type(s.password, 'secret');
+    await press(s.signIn);
+    expect(mockFriends.signInWithPassword).toHaveBeenCalledWith('me@example.com', 'secret');
+    expect(screen.getByText(s.wrongPassword)).toBeTruthy();
+    await press(s.useCode);
+    expect(screen.getByRole('button', { name: s.sendCode })).toBeTruthy();
+  });
+
+  test('says why a rude username is refused', async () => {
+    mockFriends.state = signedIn({ username: null });
+    mockFriends.setUsername.mockResolvedValueOnce('rude');
+    await render(<FriendsScreen />);
+    await type(s.username, 'big_shit');
+    await press(strings.common.save);
+    expect(screen.getByText(s.rude)).toBeTruthy();
   });
 
   test('asks for a username first', async () => {

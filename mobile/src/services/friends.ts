@@ -1,5 +1,6 @@
 import { friendPlaceID, type Friend, type FriendPin, type Person } from '@/core/friends';
 import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
+import { hasRude, maskRude, rudeUsername } from '@/core/words';
 import * as friendsDb from '@/db/friends';
 import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
 import { allPlaces, getPlace } from '@/db/places';
@@ -75,6 +76,8 @@ export interface Backend {
   sendCode(email: string): Promise<SendCodeResult>;
   /** The account, or null if the code is wrong or too old. */
   verifyCode(email: string, code: string): Promise<string | null>;
+  /** The account, or null if they don't match. Only for accounts given a password by hand. */
+  signInWithPassword(email: string, password: string): Promise<string | null>;
   signOut(): Promise<void>;
   deleteAccount(): Promise<void>;
 
@@ -144,6 +147,14 @@ export type SharedPlace = {
 
 /** A memory the server has yet to be told about. `want` is false if it should be gone from there. */
 type Todo = { id: string; want: boolean; people: string[] };
+
+/**
+ * What other people wrote is cleaned as it arrives, not as it is sent: a shared memory is also its
+ * owner's backup, which has to come back word for word.
+ */
+function withoutRude(overview: Overview): Overview {
+  return { ...overview, friends: overview.friends.map((f) => (f.about ? { ...f, about: maskRude(f.about) } : f)) };
+}
 
 /** Memories at a friend's place fetched at the same time. */
 const DOWNLOADS = 3;
@@ -489,7 +500,7 @@ export function createFriends(deps: {
     const me = accountID;
     if (!me) return;
     const asked = ++overviewsAsked;
-    const overview = await backend.overview();
+    const overview = withoutRude(await backend.overview());
     // An answer from before the one already shown could miss someone who has just become a friend.
     if (accountID !== me || asked < overviewAnswered) return;
     overviewAnswered = asked;
@@ -525,7 +536,7 @@ export function createFriends(deps: {
     const me = accountID;
     if (!me || !snapshot.overview?.username) return;
     const pins = await backend.friendPlaces();
-    if (accountID === me) setPins(pins);
+    if (accountID === me) setPins(pins.map((pin) => ({ ...pin, name: pin.name && maskRude(pin.name) })));
   }
 
   async function refresh() {
@@ -576,6 +587,16 @@ export function createFriends(deps: {
     publish();
   }
 
+  /** Whether there was an account to sign in to. */
+  async function signedIn(account: string | null): Promise<boolean> {
+    if (!account) return false;
+    accountID = account;
+    publish();
+    await refreshOverview();
+    await refreshPlaces();
+    return true;
+  }
+
   /** Runs a change on the server, then reads the result. */
   async function change<T>(work: () => Promise<T>): Promise<T> {
     const result = await work();
@@ -606,18 +627,18 @@ export function createFriends(deps: {
     },
 
     sendCode: backend.sendCode,
-    async verifyCode(email: string, code: string): Promise<boolean> {
-      const account = await backend.verifyCode(email, code);
-      if (!account) return false;
-      accountID = account;
-      publish();
-      await refreshOverview();
-      await refreshPlaces();
-      return true;
+    verifyCode: async (email: string, code: string) => signedIn(await backend.verifyCode(email, code)),
+    signInWithPassword: async (email: string, password: string) =>
+      signedIn(await backend.signInWithPassword(email, password)),
+    async setUsername(name: string): Promise<'ok' | 'taken' | 'invalid' | 'rude'> {
+      return rudeUsername(name) ? 'rude' : change(() => backend.setUsername(name));
     },
-    setUsername: (name: string) => change(() => backend.setUsername(name)),
     setAvatar: (code: string) => change(() => backend.setAvatar(code)),
-    setAbout: (text: string) => change(() => backend.setAbout(text)),
+    async setAbout(text: string): Promise<'ok' | 'rude'> {
+      if (hasRude(text)) return 'rude';
+      await change(() => backend.setAbout(text));
+      return 'ok';
+    },
     async signOut() {
       await backend.signOut();
       forget();
@@ -737,7 +758,7 @@ export function createFriends(deps: {
             capturedAt: row.captured_at,
             timeZoneID: row.time_zone,
             heading: row.heading,
-            note: row.note,
+            note: row.note && maskRude(row.note),
             doodle: row.doodle ?? null,
             mediaUri: mediaUri ?? null,
             thumbnailUri: thumbnailUri ?? null,
