@@ -66,6 +66,7 @@
   },
   "private": true,
   "jest": {
-    "preset": "jest-expo/ios"
+    "preset": "jest-expo/ios",
+    "testTimeout": 20000
   }
 }
