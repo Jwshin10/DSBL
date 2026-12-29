@@ -25,7 +25,7 @@ const LOOKS = {
   dev: { skin: 3, hair: 0, style: 'short', shirt: 3, wear: 'stripes', legs: 3 },
   gus: { skin: 0, hair: 2, style: 'cap', shirt: 1, wear: 'overalls', legs: 0 },
 }
-const STYLES = ['short', 'long', 'bob', 'curly', 'bun', 'cap', 'beard', 'tail']
+const STYLES = ['short', 'long', 'bob', 'curly', 'bun', 'cap', 'beard', 'tail', 'beanie', 'mohawk', 'buns', 'scarf', 'bald']
 const WEAR = ['hoodie', 'stripes', 'cardigan', 'plaid', 'blazer', 'tee']
 
 function hash(text) {
@@ -34,10 +34,13 @@ function hash(text) {
   return h
 }
 
-export function lookOf({ id, name }) {
+/** `look` picks another look for the same name, for when someone here already looks like that. */
+export function lookOf({ id, name, look = 0 }) {
   if (LOOKS[id]) return LOOKS[id]
-  const h = hash(name)
-  return { skin: h % 6, hair: (h >> 3) % 7, style: STYLES[(h >> 6) % 8], shirt: (h >> 9) % 9, wear: WEAR[(h >> 14) % 6], legs: (h >> 17) % 4, glasses: (h >> 12) % 4 === 0 }
+  let h = hash(`${name}${look || ''}`)
+  // Each part gets its own throw of the dice, so names that are alike still look different.
+  const pick = (n) => (h = (Math.imul(h ^ (h >>> 15), 2246822519) + 1) >>> 0) % n
+  return { skin: pick(6), hair: pick(7), style: STYLES[pick(STYLES.length)], shirt: pick(9), wear: WEAR[pick(6)], legs: pick(4), hat: pick(9), glasses: pick(4) === 0 }
 }
 
 // ---- People ------------------------------------------------------------------
@@ -243,7 +246,7 @@ function head(g, look, view, top, eyes) {
       g.box(dark, 8, y + 16, 10, 1)
     }
   } else if (style === 'cap') {
-    const red = '#d25a50'
+    const red = look.hat === undefined ? '#d25a50' : SHIRT[look.hat]
     g.soft(red, 5, y - 1, 16, 7, 2)
     g.box(tone(red, 0.35), 8, y, 5, 1)
     g.box(tone(red, -0.3), 6, y + 5, 14, 1)
@@ -254,6 +257,16 @@ function head(g, look, view, top, eyes) {
     if (view === 'side') g.box(tone(red, -0.2), 17, y + 5, 7, 2)
     if (back) g.box(hair, 6, y + 6, 14, 5)
     else g.box(hair, 5, y + 6, view === 'side' ? 5 : 2, 4)
+  } else if (style === 'beanie') {
+    const wool = SHIRT[look.hat]
+    g.soft(wool, 5, y - 2, 16, 9, 3)
+    g.box(tone(wool, 0.3), 8, y, 5, 1)
+    for (let x = 6; x < 20; x += 3) g.box(tone(wool, -0.18), x, y + 1, 1, 3)
+    g.box(tone(wool, -0.28), 5, y + 4, 16, 3)
+    g.soft('#fbf3e2', 11, y - 5, 4, 4, 1)
+    if (back) g.box(hair, 6, y + 7, 14, 5)
+    else g.box(hair, 5, y + 7, view === 'side' ? 5 : 2, 4)
+    if (view === 'front') g.box(hair, 19, y + 7, 2, 4)
   } else if (back) {
     cap(style === 'long' ? 22 : style === 'bob' ? 17 : 14)
     g.box(dark, 7, y + (style === 'long' ? 18 : style === 'bob' ? 14 : 11), 12, 1)
@@ -280,6 +293,15 @@ function head(g, look, view, top, eyes) {
       g.box(dark, 6, y + 9, 3, 1)
     }
   }
+  if (style === 'mohawk') {
+    const [x, w] = view === 'side' ? [6, 13] : [11, 4]
+    g.soft(hair, x, y - 5, w, 6, 1)
+    g.box(light, x + 1, y - 4, view === 'side' ? 8 : 1, 1)
+  }
+  if (style === 'buns') for (const x of view === 'side' ? [7] : [3, 17]) {
+    g.soft(hair, x, y - 4, 6, 6, 2)
+    g.box(light, x + 1, y - 3, 2, 1)
+  }
   if (style === 'curly') {
     for (const [x, dy] of [[4, 0], [8, -3], [12, -4], [16, -3], [20, 0], [4, 4], ...(view === 'side' ? [] : [[20, 4]])]) {
       g.soft(hair, x - 1, y + dy, 5, 5, 1)
@@ -301,7 +323,7 @@ function head(g, look, view, top, eyes) {
 const sprites = new Map()
 /** One picture of someone. `step` is 0 for standing still, a part of the walk from 0 to 3, or 'sit' for on a chair, seen from the side. */
 function sprite(look, view, step, eyes, reach) {
-  const key = `${look.skin}${look.hair}${look.style}${look.shirt}${look.wear}${look.legs}${look.glasses ? 'g' : ''}|${view}${step}${eyes}${reach}`
+  const key = `${look.skin}${look.hair}${look.style}${look.shirt}${look.wear}${look.legs}${look.hat}${look.glasses ? 'g' : ''}|${view}${step}${eyes}${reach}`
   if (sprites.has(key)) return sprites.get(key)
   const g = new Grid(PW, PH)
   const lift = step % 2 ? 1 : 0

@@ -5,6 +5,8 @@
 import { DEPARTMENTS } from './staff.mjs'
 
 export const LANES = ['fix', 'feature', 'big']
+/** How agents name whoever they bring in. */
+export const NAMING = 'make up a first name nobody here has. Take it from anywhere in the world, and not one of the usual ones.'
 export const builds = (dept) => Boolean(DEPARTMENTS[dept]?.builds)
 
 /** `team` is everyone who builds. The list only changes when someone is hired or let go. */
@@ -32,9 +34,8 @@ export function toolShapes({ areas, team }) {
         improves: { type: 'text', max: 60, optional: true, about: 'Needed when the office is improving what already exists: the existing feature this makes better or safer' },
         area: { type: 'choice', values: areas },
         size: { type: 'choice', values: LANES },
-        team: { type: 'choice', values: Object.keys(DEPARTMENTS).filter(builds), about: 'design when it is mostly about how something looks or moves, otherwise coding' },
         urgent: { type: 'choice', values: ['no', 'yes'], about: 'Yes only for a bug that stops the app from working' },
-        specialist: { type: 'text', max: 200, optional: true, about: 'Leave out unless this needs a skill the builders lack. Then: the role, a colon, and what they should be good at' },
+        specialist: { type: 'text', max: 200, optional: true, about: `Leave out unless this needs a skill the builders lack. Then write: Name | role: what they should be good at. For the name, ${NAMING}` },
       },
     },
     sign_off: {

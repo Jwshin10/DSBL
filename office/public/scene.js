@@ -16,15 +16,15 @@ const point = ([x, y]) => ({ x: px(x), y: px(y) })
 
 // Where people can walk: points, and which of them connect. Doors are the only way between rooms.
 const WAYS = {
-  conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], studio: [1199, 300], studioDoor: [1199, 442],
-  west: [413, 442], designDoor: [413, 594], design: [413, 748], designLane: [413, 822],
+  conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], codingEast: [1199, 300], codingEastDoor: [1199, 442],
+  west: [413, 442], studioDoor: [413, 594], studio: [413, 748], studioLane: [413, 822],
   left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], cross: [1199, 474], east: [1366, 474], breakDoor: [1366, 597], breakRoom: [1366, 768], breakMid: [1230, 782], breakLow: [1230, 824],
   entrance: [836, 640], outside: [836, 862], gusSide: [413, 494],
 }
 const LINKS = [
   ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'], ['codingDoor', 'left'],
-  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['cross', 'studioDoor'], ['studio', 'studioDoor'], ['cross', 'east'], ['east', 'breakDoor'],
-  ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['breakRoom', 'breakMid'], ['breakMid', 'breakLow'], ['west', 'designDoor'], ['designDoor', 'design'], ['design', 'designLane'],
+  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['cross', 'codingEastDoor'], ['codingEast', 'codingEastDoor'], ['cross', 'east'], ['east', 'breakDoor'],
+  ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['breakRoom', 'breakMid'], ['breakMid', 'breakLow'], ['west', 'studioDoor'], ['studioDoor', 'studio'], ['studio', 'studioLane'],
   ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'], ['west', 'gusSide'],
 ]
 
@@ -33,37 +33,39 @@ const at = (way, x, y, out = [], more = {}) => ({ way, ...point([x, y]), out: ou
 /** At a desk that faces the wall, we see someone's back while they work. */
 const BACK = { back: true }
 
+/** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
+const chair = (way, x, y, faces, out, label, more) => at(way, x, y, out, { sit: true, faces, label, cozy: true, stay: [25, 60], ...more })
+
+/** The middle of each group table in Coding. */
+const GROUPS = [812, 1302]
+
 export const SEATS = {
-  coding: [
-    // The first of these sits next to the name of the room, so the bubble moves off it.
-    ...[727, 838, 948].map((x) => at('coding', x, 162, [[x, 174], [655, 174], [655, 296]], { label: 178, shift: x === 727 ? -10 : 0 })),
-    ...[793, 887, 708, 970].map((x) => at('coding', x, 270, [[x, 296]], { ...BACK, label: 283 })),
-    ...[787, 889].map((x) => at('coding', x, 162, [[x, 174], [655, 174], [655, 296]], { label: 178 })),
-  ],
+  coding: GROUPS.flatMap((c) => {
+    const way = c === GROUPS[0] ? 'coding' : 'codingEast'
+    return [
+      ...[-48, 48, -143, 143].map((d) => at(way, c + d, 236, [[c + d, 180], [1057, 180], [1057, 300]], { label: 240 })),
+      ...[0, -96, 96].map((d) => at(way, c + d, 294, [[c + d, 304]], { ...BACK, label: 300 })),
+      ...[1, -1].map((faces) => chair(way, c - 194 * faces, 268, faces, [[c - 220 * faces, 300]], 281)),
+    ]
+  }),
   studio: [
-    at('studio', 1201, 262, [[1201, 302]], { ...BACK, label: 274 }),
-    at('studio', 1275, 262, [[1275, 302]], { ...BACK, label: 274 }),
-    at('studio', 1422, 262, [[1422, 226], [1346, 226], [1346, 302]], { label: 262 }),
-    at('studio', 1370, 288, [[1346, 302]]),
-    at('studio', 1470, 288, [[1500, 302]]),
-    at('studio', 1420, 303, [], { ...BACK, label: 306 }),
-    at('studio', 1446, 218, [[1346, 226], [1346, 302]]),
-  ],
-  design: [
-    ...[517, 601, 253, 197].map((x) => at('designLane', x, 796, [[x, 822]], { ...BACK, label: 806 })),
-    at('designLane', 341, 812, [[341, 822]]),
-    at('designLane', 652, 800, [[652, 822]]),
+    ...[197, 253, 309].map((x) => at('studioLane', x, 796, [[x, 822]], { ...BACK, label: 806 })),
+    // Around the table
+    at('studio', 570, 742, [[470, 742]], { label: 748 }),
+    chair('studioLane', 522, 783, 1, [[480, 806], [480, 822]], 790),
+    chair('studioLane', 618, 783, -1, [[656, 806], [656, 822]], 790),
   ],
 }
 /** Which room each department works in. */
-const ROOM = { coding: 'coding', board: 'coding', design: 'design', research: 'studio', marketing: 'studio', ideas: 'studio' }
+const ROOM = { coding: 'coding', board: 'coding', research: 'studio', marketing: 'studio', ideas: 'studio' }
 const HOME = {
   mina: at('middle', 868, 432, [], { label: 436 }),
   gus: at('gusSide', 298, 494, [[392, 494]], { label: 520 }),
 }
-export const TABLE = [245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 }))
-/** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
-const chair = (way, x, y, faces, out, label, more) => at(way, x, y, out, { sit: true, faces, label, cozy: true, stay: [25, 60], ...more })
+export const TABLE = [
+  ...[245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 })),
+  ...[349, 248, 449, 298, 398].map((x) => at('conference', x, 294, [[x, 304]], { ...BACK, label: 300 })),
+]
 /** Where people without work spend their time in the lobby. `stay` is for how many seconds, and `stars` is the reward it needs. */
 export const LOBBY = [
   chair('right', 1019, 483, 1, [[996, 508], [980, 508]], 498), chair('cross', 1148, 480, -1, [[1182, 504], [1199, 504]], 496),
@@ -107,12 +109,17 @@ const OVERFLOW = [[1250, 484], [1298, 484], [1344, 484]].map(([x, y]) => at('ais
 /** The parts of the picture that stand in front of someone: [left, top, right, bottom], and the line that decides who is in front. */
 const FRONT = [
   { line: 262, parts: [[226, 206, 474, 272]] },
-  { line: 200, parts: [[703, 130, 751, 163], [763, 152, 812, 188], [804, 132, 872, 166], [865, 152, 913, 188], [925, 130, 972, 163], [677, 164, 1000, 246]] },
-  ...[708, 793, 887, 970].map((x) => ({ line: 278, parts: [[x - 17, 242, x + 17, 270]] })),
-  ...[1201, 1275].map((x) => ({ line: 270, parts: [[x - 17, 233, x + 17, 262]] })),
-  { line: 280, parts: [[1392, 241, 1448, 280], [1383, 250, 1457, 270]] },
-  { line: 305, parts: [[1402, 279, 1437, 304]] },
-  ...[[197, 768], [253, 768], [517, 768], [601, 768]].map(([x, y]) => ({ line: 803, parts: [[x - 16, y, x + 16, y + 28]] })),
+  ...[248, 298, 349, 398, 449].map((x) => ({ line: 298, parts: [[x - 17, 267, x + 17, 293]] })),
+  { line: 196, parts: [[1195, 180, 1231, 206], [1230, 173, 1276, 206], [1275, 176, 1314, 206], [1168, 205, 1316, 240]] },
+  { line: 742, parts: [[126, 734, 157, 756], [157, 715, 210, 742], [221, 719, 273, 742], [278, 716, 318, 742], [112, 741, 326, 768]] },
+  { line: 742, parts: [[479, 710, 526, 742], [526, 710, 577, 742], [591, 710, 630, 742], [474, 741, 637, 768]] },
+  ...GROUPS.flatMap((c) => [
+    { line: 262, parts: [[c - 184, 206, c + 184, 272]] },
+    ...[-96, 0, 96].map((d) => ({ line: 298, parts: [[c + d - 17, 267, c + d + 17, 293]] })),
+  ]),
+  ...[197, 253, 309].map((x) => ({ line: 803, parts: [[x - 16, 768, x + 16, 796]] })),
+  // The round table in Marketing & Research
+  { line: 785, parts: [[545, 736, 595, 776], [534, 742, 606, 770]] },
   { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411], [798, 389, 838, 409]] },
   // The round table that hides the knees of whoever sits at it
   { line: 560, parts: [[1067, 520, 1094, 566], [1055, 527, 1106, 562], [1049, 532, 1112, 556], [1044, 537, 1118, 551]] },
@@ -133,9 +140,8 @@ const DOORS = [[466, 343, 423], [655, 343, 423], [1199, 343, 423], [413, 642, 72
 /** The outline of each room with a light switch, and of its doorway where that shows in the lobby. The lobby is always lit. */
 const LIGHTS = {
   conference: [[[125, 48], [558, 48], [556, 309], [113, 309]], [[440, 343], [492, 343], [492, 423], [440, 423]]],
-  coding: [[[577, 48], [1103, 48], [1103, 309], [577, 309]], [[629, 343], [681, 343], [681, 423], [629, 423]]],
-  studio: [[[1115, 48], [1550, 48], [1559, 309], [1115, 309]], [[1173, 343], [1225, 343], [1225, 423], [1173, 423]]],
-  design: [[[94, 615], [672, 615], [672, 628], [692, 628], [692, 827], [80, 827]]],
+  coding: [[[577, 48], [1550, 48], [1559, 309], [577, 309]], [[629, 343], [681, 343], [681, 423], [629, 423]], [[1173, 343], [1225, 343], [1225, 423], [1173, 423]]],
+  studio: [[[94, 615], [672, 615], [672, 628], [692, 628], [692, 827], [80, 827]]],
   breakRoom: [[[987, 636], [1002, 615], [1581, 615], [1596, 827], [987, 827]]],
 }
 // The office's walls, a little wide at the sides, where the city covers the rest
@@ -158,7 +164,9 @@ export function roomAt(place) {
 }
 
 /** The screens people work at, by the place where they sit: [left, top, width, height]. */
-const SCREENS = new Map([[708, 687, 203, 50, 20], [793, 764, 204, 32, 18], [887, 870, 204, 42, 18], [970, 952, 204, 40, 18], [1201, 1198, 184, 27, 19], [517, 486, 724, 34, 19], [601, 597, 724, 30, 19], [253, 228, 724, 40, 19], [197, 160, 718, 44, 24]].map(([seat, ...where]) => [seat, where.map(px)]))
+const SCREENS = new Map([
+  [253, 228, 724, 40, 19], [197, 160, 718, 44, 24], [309, 283, 723, 30, 18],
+].map(([seat, ...where]) => [seat, where.map(px)]))
 
 /** The small picture for what an agent does with a tool. */
 export function doing(activity) {
@@ -253,17 +261,18 @@ export function createScene(canvas, { onPick }) {
 
   const roomOf = (person) => ROOM[person.dept] ?? 'coding'
 
-  function seatFor(person) {
-    if (HOME[person.id]) return HOME[person.id]
-    const taken = new Set([...people.values()].map((p) => p.seat))
-    // A room can fill up. Then extra people wait in the lobby.
-    return SEATS[roomOf(person)].find((s) => !taken.has(s)) ?? OVERFLOW[people.size % OVERFLOW.length]
+  /** Where nobody sits and nobody is on the way to */
+  function free(places) {
+    const taken = new Set([...people.values()].flatMap((a) => [a.spot, a.seat]))
+    return places.filter((s) => !taken.has(s))
   }
 
-  function freeSpot(spots, actor) {
-    if (spots.includes(actor.spot)) return actor.spot
-    const taken = new Set([...people.values()].map((a) => a.spot))
-    return spots.find((s) => !taken.has(s))
+  /** A desk for someone who works: the one they had before, one in their own room, or a seat in another room when that is full. */
+  function seatFor(person, last) {
+    if (HOME[person.id]) return HOME[person.id]
+    const own = free(SEATS[roomOf(person)])
+    if (own.includes(last)) return last
+    return own[0] ?? free([...TABLE, ...Object.values(SEATS).flat(), ...[...LOBBY, ...BREAK].filter((s) => s.sit)])[0] ?? OVERFLOW[people.size % OVERFLOW.length]
   }
 
   /** Planning and talks with the owner happen in the Conference Room. Whoever is free picks a place. */
@@ -272,9 +281,13 @@ export function createScene(canvas, { onPick }) {
     if (HOME[person.id]) return actor.seat
     if (person.status !== 'idle') actor.holds = null
     const meeting = ['scouting', 'meeting'].includes(person.status) || (person.status !== 'idle' && person.task === 'Talking with you')
-    if (meeting) actor.spot = freeSpot(TABLE, actor)
-    else if (person.status !== 'idle') actor.spot = null
-    else if (now - actor.quietSince > 5000 && !actor.path.length) wander(actor, now)
+    if (person.status === 'idle') {
+      if (now - actor.quietSince > 5000 && !actor.path.length) wander(actor, now)
+      return actor.spot ?? actor.seat ?? actor.place
+    }
+    if (meeting) actor.spot = TABLE.includes(actor.spot) ? actor.spot : free(TABLE)[0]
+    else actor.spot = null
+    if (!actor.spot) actor.desk = actor.seat ??= seatFor(person, actor.desk)
     return actor.spot ?? actor.seat
   }
 
@@ -294,7 +307,8 @@ export function createScene(canvas, { onPick }) {
     const wishes = Math.random() < (treat ? 0.3 : 0.6) ? LOBBY : BREAK
     const choices = open(treat ? wishes.filter((s) => s.cozy) : wishes)
     const next = choices[Math.floor(Math.random() * choices.length)]
-    if (next) Object.assign(actor, { spot: next, holds: treat })
+    // Whoever gets up leaves their desk to someone who works.
+    if (next) Object.assign(actor, { spot: next, holds: treat, seat: null })
     actor.leaveAt = null
   }
 
@@ -306,9 +320,9 @@ export function createScene(canvas, { onPick }) {
   }
 
   /** Someone new comes in at the front door, or is simply there if the office was open already. */
-  function appear(person, now, { quietSince = now, walks = true } = {}) {
-    const actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince, person, arriving: walks }
-    actor.seat = seatFor(person)
+  function appear(person, now, { walks = true } = {}) {
+    const actor = { x: DOOR.x, y: DOOR.y, place: DOOR, path: [], look: lookOf(person), leaveAt: null, holds: null, phase: Math.random() * 9, quietSince: -Infinity, person, arriving: walks }
+    actor.seat = HOME[person.id] ?? null
     people.set(person.id, actor)
     const place = placeFor(person, actor, now)
     if (walks) go(actor, place)
@@ -333,7 +347,7 @@ export function createScene(canvas, { onPick }) {
     for (const { id } of due) {
       const person = state.staff.find((p) => p.id === id)
       if (!open) dismiss(people.get(id))
-      else if (person) appear(person, now, { quietSince: -Infinity })
+      else if (person) appear(person, now)
     }
   }
 
@@ -367,7 +381,7 @@ export function createScene(canvas, { onPick }) {
     const now = performance.now()
     if (first && opened) {
       open = true
-      for (const person of next.staff) appear(person, now, { quietSince: -Infinity, walks: false })
+      for (const person of next.staff) appear(person, now, { walks: false })
     }
     if (!open) return
     for (const person of next.staff) {
@@ -899,7 +913,10 @@ export function createScene(canvas, { onPick }) {
       if (actor.leaving || DOORS.some(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top - 18 && actor.y < bottom)) continue
       const seated = !actor.path.length && actor.place.label
       const top = seated ? px(seated) : actor.y + 2.4
-      const spot = { x: actor.x - 10, y: top, w: 20, h: 8.2 }
+      // Longer names need more space
+      ctx.font = '8.1px "Jersey 10"'
+      const w = Math.max(20, ctx.measureText(actor.person.name).width)
+      const spot = { x: actor.x - w / 2, y: top, w, h: 8.2 }
       if (id !== picked && (names.some((n) => hits(n, spot)) || bodies.some((b) => b.a !== actor && b.a.y > actor.y && hits(b, spot)))) continue
       names.push(spot)
       plate(actor.person, actor.x, top, id === picked)

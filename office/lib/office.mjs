@@ -3,12 +3,13 @@
 // and the rest, so the tests use this same file with stand-ins.
 
 import { Inbox } from './inbox.mjs'
+import { lookOf } from '../public/people.js'
 import { DEPARTMENTS, ROOMS, STAFF, TEMP_NAMES } from './staff.mjs'
 import * as prompts from './prompts.mjs'
-import { builds, LANES, toolShapes } from './tools.mjs'
+import { builds, LANES, NAMING, toolShapes } from './tools.mjs'
 
 const MINUTE = 60_000
-const KEEP = { chat: 60, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6 }
+const KEEP = { chat: 60, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6, names: 60 }
 /** How much thought, how many steps and how much help each lane gets. */
 const PACE = {
   fix: { effort: 'low', maxTurns: 60, helpers: false },
@@ -57,6 +58,46 @@ export const chatOf = (line) => line.room ?? (line.from === 'owner' ? line.to : 
 /** Where people of the office speak to each other: their own group when they share one, or else in front of everyone. */
 const sharedRoom = (...people) => Object.keys(ROOMS).find((id) => id !== 'all' && people.every((p) => p && ROOMS[id].has(p))) ?? 'all'
 
+const sameName = (a, b) => a.normalize('NFC').toLowerCase() === b.normalize('NFC').toLowerCase()
+const oneOf = (list) => list[Math.floor(Math.random() * list.length)]
+
+/** A name in any language, or nothing when it can't be one. */
+function tidyName(name) {
+  const tidy = (name ?? '').normalize('NFC').replace(/\s+/g, ' ').trim()
+  return /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'’-]{0,23}$/u.test(tidy) ? tidy : null
+}
+
+/** Agents write "Name | what they do" for whoever they bring in. */
+function named(text) {
+  const [, name, task] = /^([^|]{1,24})\|(.+)$/s.exec(text ?? '') ?? []
+  return name ? { name, task: task.trim() } : { task: text ?? '' }
+}
+
+/** Design was a department of its own once. Its work, ideas, people, chat and token counts belong to Coding now. */
+function designJoinsCoding(saved) {
+  const moved = (list, key) => list?.map((item) => (item[key] === 'design' ? { ...item, [key]: 'coding' } : item))
+  const days = Object.entries(saved.usage?.days ?? {}).map(([day, { byDept, ...rest }]) => {
+    const { design = 0, ...others } = byDept ?? {}
+    return [day, { ...rest, byDept: design ? { ...others, coding: (others.coding ?? 0) + design } : others }]
+  })
+  return {
+    ...saved,
+    ...Object.fromEntries(['pitches', 'jobs', 'hired'].filter((name) => saved[name]).map((name) => [name, moved(saved[name], 'dept')])),
+    ...(saved.chat && { chat: moved(moved(saved.chat, 'room'), 'to') }),
+    ...(saved.usage && { usage: { ...saved.usage, days: Object.fromEntries(days), log: moved(saved.usage.log, 'dept') } }),
+  }
+}
+
+/** Everything the kept days hold together, as a start for the count that never forgets. */
+function sumOf(days) {
+  const total = { ...emptyTokens(), runs: 0, byDept: {}, since: Object.keys(days).sort()[0] ?? null }
+  for (const day of Object.values(days)) {
+    for (const key of [...Object.keys(emptyTokens()), 'runs']) total[key] += day[key] ?? 0
+    for (const [dept, n] of Object.entries(day.byDept ?? {})) total.byDept[dept] = (total.byDept[dept] ?? 0) + n
+  }
+  return total
+}
+
 export class Office {
   /** `guarded(files)` returns the files only the owner may approve changes to. `publishes(files)` says if merging them reaches the owner's phone. */
   constructor({ config, brief = '', run, workspace, readPlan, checkHealth = async () => [], guarded = () => [], publishes = () => false, saved, onChange = () => {}, now = Date.now }) {
@@ -71,6 +112,7 @@ export class Office {
   }
 
   restore(saved) {
+    if (saved) saved = designJoinsCoding(saved)
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings, models: { ...DEFAULT_SETTINGS.models, ...saved?.settings?.models } }
     const state = {
       name: this.config.name,
@@ -85,8 +127,9 @@ export class Office {
       chat: saved?.chat ?? [],
       notebook: saved?.notebook ?? { lessons: [], handoffs: {} },
       memories: saved?.memories ?? {},
+      pastNames: saved?.pastNames ?? [], // who was here lately, so new people get other names
       health: null,
-      usage: { days: saved?.usage?.days ?? {}, log: saved?.usage?.log ?? [], plan: null, live: 0 },
+      usage: { days: saved?.usage?.days ?? {}, total: saved?.usage?.total ?? sumOf(saved?.usage?.days ?? {}), log: saved?.usage?.log ?? [], plan: null, live: 0 },
       hold: null,
       staff: [...STAFF, ...(saved?.hired ?? [])].map((s) => ({ ...s, status: 'idle', task: '', activity: '', since: this.now() })),
     }
@@ -124,9 +167,9 @@ export class Office {
 
   /** What is written to disk. People are rebuilt on start. */
   toSave() {
-    const { settings, nextId, stars, lens, pitches, jobs, chat, notebook, memories, usage } = this.state
-    const hired = this.state.staff.filter((s) => s.hired).map(({ id, name, role, dept, trait, area, desk, forTask }) => ({ id, name, role, dept, trait, area, desk, forTask, hired: true }))
-    return { settings, nextId, stars, lens, pitches, jobs, chat, notebook, memories, hired, usage: { days: usage.days, log: usage.log } }
+    const { settings, nextId, stars, lens, pitches, jobs, chat, notebook, memories, pastNames, usage } = this.state
+    const hired = this.state.staff.filter((s) => s.hired).map(({ id, name, look, role, dept, trait, area, desk, forTask }) => ({ id, name, look, role, dept, trait, area, desk, forTask, hired: true }))
+    return { settings, nextId, stars, lens, pitches, jobs, chat, notebook, memories, pastNames, hired, usage: { days: usage.days, total: usage.total, log: usage.log } }
   }
 
   changed() {
@@ -205,11 +248,13 @@ export class Office {
 
   /** Adds one finished piece of work to the meter. */
   meter(person, title, tokens, ok) {
-    const day = this.today()
-    for (const key of Object.keys(emptyTokens())) day[key] += tokens[key] ?? 0
-    day.runs += 1
-    day.byDept[person.dept] = (day.byDept[person.dept] ?? 0) + spent(tokens)
-    const { log } = this.state.usage
+    const { log, total } = this.state.usage
+    total.since ??= dayKey(this.now())
+    for (const sum of [this.today(), total]) {
+      for (const key of Object.keys(emptyTokens())) sum[key] += tokens[key] ?? 0
+      sum.runs += 1
+      sum.byDept[person.dept] = (sum.byDept[person.dept] ?? 0) + spent(tokens)
+    }
     log.unshift({ id: this.id('u'), at: this.now(), who: person.name, dept: person.dept, title: clip(title, 90), tokens, ok })
     log.splice(KEEP.log)
   }
@@ -395,7 +440,7 @@ export class Office {
       this.changed()
     } else if (event.type === 'helper-start') {
       const boss = helpers.get(event.parent) ?? person
-      helpers.set(event.id, this.bringIn({ dept: person.dept, role: event.role || 'Helper', task: event.title, bossId: boss.id, jobId: person.jobId }))
+      helpers.set(event.id, this.bringIn({ dept: person.dept, role: event.role || 'Helper', ...named(event.title), bossId: boss.id, jobId: person.jobId }))
     } else if (event.type === 'helper-end') {
       if (actor) {
         helpers.delete(event.helper)
@@ -411,16 +456,37 @@ export class Office {
     }
   }
 
-  freeName(id) {
-    const taken = new Set(this.state.staff.map((s) => s.name))
-    return TEMP_NAMES.find((n) => !taken.has(n)) ?? `Temp ${id.slice(1)}`
+  /** No two people here share a name. */
+  isTaken(name) {
+    return [...this.state.staff.map((s) => s.name), 'Owner'].some((n) => sameName(n, name))
+  }
+
+  /** The wish of whoever brings someone in, or else a name from the list. Neither repeats a name that was here lately. */
+  freeName(wish) {
+    const { pastNames } = this.state
+    const isNew = (n) => !this.isTaken(n) && !pastNames.some((p) => sameName(p, n))
+    const name = [tidyName(wish)].find((n) => n && isNew(n)) ?? oneOf(TEMP_NAMES.filter(isNew)) ?? oneOf(TEMP_NAMES.filter((n) => !this.isTaken(n)))
+    return this.remember(name)
+  }
+
+  remember(name) {
+    this.state.pastNames = [name, ...this.state.pastNames].slice(0, KEEP.names)
+    return name
+  }
+
+  /** Of a few looks for this name, the one least like anybody who is here now. */
+  newLook(name) {
+    const here = this.state.staff.map(lookOf)
+    const alike = (look) => Math.max(...here.map((o) => 3 * (o.style === look.style) + 2 * (o.hair === look.hair) + 2 * (o.shirt === look.shirt) + (o.wear === look.wear) + (o.skin === look.skin)))
+    const looks = Array.from({ length: 40 }, (_, look) => ({ look, alike: alike(lookOf({ name, look })) }))
+    return looks.reduce((best, l) => (l.alike < best.alike ? l : best)).look
   }
 
   /** Extra hands for one moment: an agent's helper, or a stand-in when everyone is busy. */
-  bringIn({ dept, role, task = '', bossId = null, jobId = null }) {
+  bringIn({ name: wish, dept, role, task = '', bossId = null, jobId = null }) {
     const id = this.id('t')
-    const name = this.freeName(id)
-    const person = { id, name, role: clip(role, 30), dept, trait: 'focused', temp: true, bossId, jobId, status: 'thinking', task: clip(task, 120), activity: '', tools: 0, since: this.now() }
+    const name = this.freeName(wish)
+    const person = { id, name, look: this.newLook(name), role: clip(role, 30), dept, trait: 'focused', temp: true, bossId, jobId, status: 'thinking', task: clip(task, 120), activity: '', tools: 0, since: this.now() }
     this.state.staff.push(person)
     this.changed()
     return person
@@ -436,13 +502,17 @@ export class Office {
   /**
    * A new employee with a specialty. They take work given to them by name, and work in their own area.
    * Someone hired for one task leaves when it is done. An employee with nothing to do uses no tokens.
+   * A name the owner chose is used as it is, or refused. A name an agent made up is only a wish.
    */
-  hire({ role, focus, dept, area = null, forTask = false }) {
+  hire({ name: wish, chosen = false, role, focus, dept, area = null, forTask = false }) {
     const hired = this.state.staff.filter((s) => s.hired)
     if (hired.length >= KEEP.hired) throw new Error(`There is room for ${KEEP.hired} extra employees. Let someone go first.`)
     if (!DEPARTMENTS[dept]) throw new Error('There is no such department.')
+    if (chosen && !tidyName(wish)) throw new Error('A name can have up to 24 letters. Ask the owner for another one.')
+    if (chosen && this.isTaken(tidyName(wish))) throw new Error(`Someone here is already called ${tidyName(wish)}. Nobody was hired. Tell the owner, and ask which other name they would like.`)
     const id = this.id('e')
-    const person = { id, name: this.freeName(id), role: clip(role, 40), dept, trait: clip(focus, 400), area, forTask, hired: true, status: 'idle', task: '', activity: '', since: this.now() }
+    const name = chosen ? this.remember(tidyName(wish)) : this.freeName(wish)
+    const person = { id, name, look: this.newLook(name), role: clip(role, 40), dept, trait: clip(focus, 400), area, forTask, hired: true, status: 'idle', task: '', activity: '', since: this.now() }
     // Guest desks are reused, so their packages are usually there already.
     if (builds(dept)) person.desk = Array.from({ length: KEEP.hired }, (_, i) => `guest-${i + 1}`).find((d) => !hired.some((h) => h.desk === d))
     this.state.staff.push(person)
@@ -554,13 +624,12 @@ export class Office {
     }
   }
 
-  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, team, specialist }) {
+  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, specialist }) {
     const isUrgent = urgent === 'yes'
-    const dept = builds(team) ? team : 'coding'
     if (mode === 'build' && size === 'fix' && !isUrgent) return { text: 'The office is on Build, so fixes wait. Pitch something new instead.' }
     if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is improving what already exists. Name the existing feature this improves.' }
     const brief = `Why: ${clip(why, 400)}${improves ? `\n\nImproves: ${clip(improves, 60)}` : ''}\n\nPlan: ${clip(plan, 1800)}`
-    this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, lane: size, urgent: isUrgent, status: 'open' })
+    this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept: 'coding', specialist, lane: size, urgent: isUrgent, status: 'open' })
     this.trim('pitches', (p) => !['open', 'later'].includes(p.status))
     this.fillTray()
     this.changed()
@@ -704,23 +773,20 @@ export class Office {
     const asked = job.forId && this.person(job.forId)
     if (asked) return asked.status === 'idle' ? asked : null
     if (job.specialist && !job.staffId) {
-      const [role, ...focus] = job.specialist.split(':')
+      const { name, task } = named(job.specialist)
+      const [role, ...focus] = task.split(':')
       try {
-        const person = this.hire({ role, focus: focus.join(':') || role, dept: job.dept, forTask: true })
+        const person = this.hire({ name, role: role.trim(), focus: focus.join(':').trim() || role, dept: job.dept, forTask: true })
         job.forId = person.id
         return person
       } catch {
         // No room for another employee: the builders do it themselves.
       }
     }
-    const near = (s) => s.dept === job.dept || (builds(job.dept) && builds(s.dept))
-    const free = this.state.staff.filter((s) => near(s) && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
+    const free = this.state.staff.filter((s) => s.dept === job.dept && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
     const before = free.find((s) => s.id === job.staffId) ?? free.find((s) => s.hired)
     if (!builds(job.dept)) return before ?? free[0] ?? this.bringIn({ dept: job.dept, role: 'Extra hands' })
-    // Designers and builders help each other out when their own people are busy.
-    const own = free.filter((s) => s.dept === job.dept)
-    const from = own.length ? own : free
-    return before ?? from.find((s) => this.memoryOf(s, job.area)) ?? from.find((s) => !this.state.memories[s.id]) ?? from[0]
+    return before ?? free.find((s) => this.memoryOf(s, job.area)) ?? free.find((s) => !this.state.memories[s.id]) ?? free[0]
   }
 
   /** Puts aside work that can't go on, and says why. The next job starts. */
@@ -1228,15 +1294,17 @@ export class Office {
         hire_employee: {
           about: 'Hire a new employee with a specialty the team lacks. You can give them work by name right after.',
           fields: {
+            name: { type: 'text', max: 40, about: `The name the owner gave, letter for letter. If they gave none, ${NAMING}` },
+            name_from: { type: 'choice', values: ['the owner', 'you'], about: 'Who came up with the name' },
             role: { type: 'text', max: 40 },
             focus: { type: 'text', max: 400, about: 'What they are good at and what to watch for' },
             department: { type: 'choice', values: Object.keys(DEPARTMENTS) },
             area: { type: 'choice', values: this.config.areas, optional: true, about: 'The part of the app they look after, if there is one' },
             stay: { type: 'choice', values: ['for one task', 'until let go'] },
           },
-          run: ({ role, focus, department, area, stay }) => {
+          run: ({ name, name_from, role, focus, department, area, stay }) => {
             try {
-              return `${this.hire({ role, focus, dept: department, area, forTask: stay === 'for one task' }).name} works here now.`
+              return `${this.hire({ name, chosen: name_from === 'the owner', role, focus, dept: department, area, forTask: stay === 'for one task' }).name} works here now.`
             } catch (error) {
               return error.message
             }
