@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import { inSight, shownAt } from '@/core/glows';
 import { useData } from '@/features/hooks';
 import { RenamePlace } from '@/features/saving/RenamePlace';
+import { SealPicker } from '@/features/saving/SealPicker';
 import { friends, gate, placesChanged, settings } from '@/services/app';
 import { openDirections } from '@/services/native/system';
 import type { PlaceView } from '@/services/unlockGate';
@@ -47,6 +48,7 @@ function Content({
   place, onClose, onGo,
 }: { place: PlaceView; onClose: () => void; onGo: (to: Href) => void }) {
   const [renaming, setRenaming] = useState(false);
+  const [sealing, setSealing] = useState(false);
   const glowFar = useData(() => settings.get('glowFar'));
   const title = place.name ?? strings.common.unnamedPlace;
   const fixable = gate.correctable().some((m) => m.placeID === place.id);
@@ -94,6 +96,30 @@ function Content({
     );
   }
 
+  if (sealing) {
+    return (
+      <>
+        <T variant="heading">{strings.seal.choose}</T>
+        <SealPicker
+          chosen={place.seal}
+          onPick={(seal) => {
+            gate.setSeal(place.id, seal);
+            setSealing(false);
+          }}
+        />
+        <Button
+          label={strings.seal.none}
+          selected={place.seal === null}
+          onPress={() => {
+            gate.setSeal(place.id, null);
+            setSealing(false);
+          }}
+        />
+        <Button kind="plain" label={strings.common.cancel} onPress={() => setSealing(false)} />
+      </>
+    );
+  }
+
   return (
     <>
       <T variant="heading">{title}</T>
@@ -127,6 +153,11 @@ function Content({
       ) : (
         <>
           <Button icon="pencil" label={strings.place.rename} onPress={() => setRenaming(true)} />
+          <Button
+            icon={place.seal ? `seal-${place.seal}` : 'seal-heart'}
+            label={strings.seal.change}
+            onPress={() => setSealing(true)}
+          />
           {fixable && (
             <Button
               icon="place"

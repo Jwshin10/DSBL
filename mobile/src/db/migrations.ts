@@ -98,7 +98,9 @@ export const migrations: readonly string[] = [
     DELETE FROM cardSpot WHERE memoryID = OLD.id;
   END;
   `,
-  // 4: drawings on memories, as the text in core/doodle.ts
+  // 4: a symbol of the user's choosing on a place
+  `ALTER TABLE place ADD COLUMN seal TEXT`,
+  // 5: drawings on memories, as the text in core/doodle.ts
   `
   ALTER TABLE memory ADD COLUMN doodle TEXT;
   `,

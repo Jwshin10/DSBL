@@ -7,9 +7,10 @@ import Animated, {
   type FrameInfo, type SharedValue,
 } from 'react-native-reanimated';
 
+import type { Avatar } from '@/core/avatar';
 import {
   directionVector, easeMatrix, focalLength, layoutCards, projectToScreen,
-  sameAim, wayTo, type Matrix, type Vector,
+  sameAim, standingSpots, wayTo, type Matrix, type Vector,
 } from '@/core/aim';
 import { edgePoint } from '@/core/hints';
 import { tuning } from '@/core/tuning';
@@ -22,9 +23,12 @@ import { darkTheme, Icon, PixelDisc, PixelFrame, space, T } from '@/ui';
 import { Glow } from '@/ui/Glow';
 
 import { CARD, CardFace, LockedOrb } from './CardFace';
+import { Character, CHARACTER_WIDTH } from './Character';
 import { useCardFrame } from './useCardFrame';
 
 const EDGE_GLOW = 340;
+/** Between a card and whoever stands under it. */
+const BELOW_CARD = 6;
 
 export type NearPlace = {
   id: string;
@@ -96,6 +100,17 @@ export const CameraCards = memo(function CameraCards({
       vector: directionVector(layout.get(memory.id)!, frame.declination),
     }));
   }, [frame, layout, memories]);
+  // A friend stands under the first card of each of their places.
+  const friends = useMemo(() => {
+    if (!frame || !layout) return [];
+    const first = new Map<string, OpenMemory>();
+    for (const memory of memories) if (memory.from && !first.has(memory.placeID)) first.set(memory.placeID, memory);
+    const spots = standingSpots(layout, [...first.values()].map((m) => m.id));
+    return [...first.values()].map((memory) => {
+      const { direction, place } = spots.get(memory.id)!;
+      return { memory, place, vector: directionVector(direction, frame.declination) };
+    });
+  }, [frame, layout, memories]);
   // Without the compass, the way to a place can't be shown.
   const orbs = useMemo(
     () =>
@@ -146,9 +161,32 @@ export const CameraCards = memo(function CameraCards({
     [cards, current, focal, width, height, me, people, revealed, onReveal, onOpen],
   );
 
+  const characters = useMemo(
+    () =>
+      friends.map(({ memory, place, vector }) => {
+        const avatar = looksOf(people, memory.from!.id);
+        return avatar && (
+          <FloatingFriend
+            key={memory.placeID}
+            vector={vector}
+            matrix={current}
+            focal={focal}
+            width={width}
+            height={height}
+            place={place}
+            name={memory.from!.username}
+            avatar={avatar}
+            onOpen={revealed.has(memory.id) ? () => onOpen(memory) : null}
+          />
+        );
+      }),
+    [friends, current, focal, width, height, people, revealed, onOpen],
+  );
+
   return (
     <View style={styles.fill}>
       <CameraView style={StyleSheet.absoluteFill} facing="back" active={!paused} animateShutter={false} />
+      {characters}
       {orbs.map(({ place, vector }) => (
         <EdgeGlow
           key={place.id} vector={vector} light={place.light}
@@ -205,6 +243,34 @@ function FloatingCard({
     };
   });
   return <Animated.View pointerEvents="box-none" style={[styles.card, style]}>{children}</Animated.View>;
+}
+
+/** A friend's character, moving with the cards but lower down. */
+function FloatingFriend({
+  vector, matrix, focal, width, height, place, name, avatar, onOpen,
+}: { vector: Vector; place: number; name: string; avatar: Avatar; onOpen: (() => void) | null } & View3D) {
+  const glide = useGlide(vector);
+  const dx = place * CHARACTER_WIDTH;
+  const dy = CARD.height / 2 + BELOW_CARD;
+  const inView = useDerivedValue(() => {
+    const m = matrix.get();
+    const p = m && projectToScreen(m, glide.get(), focal, width, height);
+    return !!p && p.inFront && p.x + dx > 0 && p.x + dx < width && p.y + dy > 0 && p.y + dy < height;
+  });
+  const style = useAnimatedStyle(() => {
+    const m = matrix.get();
+    const p = m && projectToScreen(m, glide.get(), focal, width, height);
+    if (!p || !p.inFront) return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }] };
+    return {
+      opacity: 1,
+      transform: [{ translateX: p.x + dx - CHARACTER_WIDTH / 2 }, { translateY: p.y + dy }],
+    };
+  });
+  return (
+    <Animated.View pointerEvents="box-none" style={[styles.friend, style]}>
+      <Character name={name} avatar={avatar} inView={inView} onOpen={onOpen} />
+    </Animated.View>
+  );
 }
 
 /** A faint light at the edge of the screen toward a memory out of view, stronger as it gets nearer. */
@@ -270,6 +336,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   card: { position: 'absolute', left: 0, top: 0, ...CARD },
   glow: { position: 'absolute', left: 0, top: 0 },
+  friend: { position: 'absolute', left: 0, top: 0, width: CHARACTER_WIDTH },
   arrow: {
     position: 'absolute', top: '46%', width: 44, height: 44,
     alignItems: 'center', justifyContent: 'center',

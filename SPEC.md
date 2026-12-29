@@ -152,6 +152,7 @@ Stored in SQLite. Turn on foreign keys. Store times as UTC milliseconds and IDs 
 - `id`, `latitude`, `longitude` (fixed when the place is created)
 - `name` (from reverse geocoding, editable)
 - `createdAt`, `firstReturnAt`, `lastOpenedAt`, `lastNotifiedAt`, `lastExitAt`
+- `seal` (optional: heart, star, cat, leaf, cup, music note, house or sun). The user's own symbol, not memory content, so a locked place may show it. It moves along when the whole place is moved. It stays on this phone: it is not sent to friends or backed up.
 
 **Memory**: one photo, video or note.
 
@@ -318,6 +319,7 @@ This is the heart of the app. When a place is open or within 100 m, the main but
 4. Small arrows and a faint glow at the screen edge point toward memories out of view.
 5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
 6. Show at most 8 cards at once, with a control for the next set.
+7. In an open friend's place, a little pixel character with their avatar for a head stands under their first card there, with their name. It waves when it comes into view and then bobs gently, or stands still with Reduce Motion on. Friends who would overlap stand side by side. Tapping one makes it hop, and opens that memory if its card is showing. This isn't where they are now: nothing about their position is sent or stored.
 
 **Details**
 
@@ -399,6 +401,8 @@ Without these limits, a memory saved at home would notify every evening.
 | **Developer** | Fake location and live distances. Development only |
 
 Tapping a place that is locked and not nearby offers **Directions**, which opens a route in Apple Maps. Only a coordinate is sent: no names and nothing about the memory. With far places shown as glows it is the rough area, and the button says **Directions to the area**.
+
+After saving to one place, a seal can be stamped on it. Choosing is optional: left alone, the screen closes by itself; once the seals are touched, or with VoiceOver on, it waits. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
 
 There is no search and no list of memories, by design.
 

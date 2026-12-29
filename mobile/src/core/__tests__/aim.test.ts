@@ -1,6 +1,6 @@
 import {
   cameraDirection, declinationFrom, directionVector, easeMatrix, focalLength, layoutCards,
-  projectToScreen, rotationMatrix, turnBetween, wayTo, type Matrix,
+  projectToScreen, rotationMatrix, standingSpots, turnBetween, wayTo, type Matrix,
 } from '../aim';
 
 const RAD = Math.PI / 180;
@@ -148,5 +148,43 @@ describe('the way to a card out of view', () => {
     const angle = to(side, 80).angle;
     const p = projectToScreen(side, directionVector({ heading: 20, tilt: 0 }), focal, W, H);
     expect(Math.abs(turnBetween(angle, p.y < H / 2 ? 0 : 180))).toBeLessThan(1e-6);
+  });
+});
+
+describe('standing under cards', () => {
+  const cards = (...list: [string, number, number][]) =>
+    new Map(list.map(([id, heading, tilt]) => [id, { heading, tilt }]));
+  const at = (heading: number, tilt: number, place = 0) => ({ direction: { heading, tilt }, place });
+
+  test('under their own card, or a lower one only if it would cover them', () => {
+    const layout = cards(['a', 100, 24], ['b', 110, 0], ['c', 200, 24], ['d', 212, 0]);
+    expect(standingSpots(layout, ['a']).get('a')).toEqual(at(100, 0));
+    expect(standingSpots(layout, ['c']).get('c')).toEqual(at(200, 24));
+  });
+
+  test('cards 20° apart each keep their own friend', () => {
+    const spots = standingSpots(cards(['a', 350, 0], ['c', 10, -24]), ['a', 'c']);
+    expect(spots.get('a')).toEqual(at(350, 0));
+    expect(spots.get('c')).toEqual(at(10, -24));
+  });
+
+  test('those who would overlap stand side by side between their cards, across north too', () => {
+    const spots = standingSpots(cards(['a', 357, 0], ['b', 3, 24]), ['a', 'b']);
+    expect(spots.get('a')).toEqual(at(0, 0, -0.5));
+    expect(spots.get('b')).toEqual(at(0, 0, 0.5));
+  });
+
+  test('a second friend whose card is to the left stands on the left', () => {
+    const spots = standingSpots(cards(['a', 40, 0], ['b', 36, 24]), ['a', 'b']);
+    expect(spots.get('b')).toEqual(at(38, 0, -0.5));
+    expect(spots.get('a')).toEqual(at(38, 0, 0.5));
+  });
+
+  test('a line that grows takes in whoever it would now reach', () => {
+    // 'c' is clear of each of the others, but not of the two side by side.
+    const layout = cards(['a', 100, 0], ['b', 100, 24], ['c', 111, 0]);
+    const spots = standingSpots(layout, ['c', 'a', 'b']);
+    expect([...spots.values()].map((s) => s.place).sort()).toEqual([-1, 0, 1]);
+    expect(spots.get('c')!.place).toBe(1);
   });
 });

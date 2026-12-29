@@ -22,11 +22,15 @@ jest.mock('expo-camera', () => ({ CameraView: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 let mockPeople = { accountID: null, overview: null as null | { username: string } };
 jest.mock('@/features/hooks', () => ({ useFriends: () => mockPeople }));
-jest.mock('@/features/friends/looks', () => ({ looksOf: () => null }));
+jest.mock('@/features/friends/looks', () => ({ looksOf: (_: unknown, id: string | null) => (id ? {} : null) }));
 jest.mock('@/services/app', () => ({ cardSpots: { get: () => new Map(), keep: () => undefined } }));
 const mockFrame = { reliable: true, declination: 0, facing: 0 };
 jest.mock('../useCardFrame', () => ({ useCardFrame: () => mockFrame }));
 const mockDrawn = jest.fn();
+jest.mock('../Character', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { CHARACTER_WIDTH: 92, Character: ({ name }: { name: string }) => <Text>{`${name} stands`}</Text> };
+});
 jest.mock('../CardFace', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -69,4 +73,17 @@ test('a step towards a locked place redraws its orb, not the open cards', async 
   mockPeople = { accountID: null, overview: { username: 'sam' } };
   await rerender(cards(near('20 m'), new Set(['m'])));
   expect(screen.getByText('sam card')).toBeTruthy();
+});
+
+test('a friend stands once in each of their open places, and nobody else does', async () => {
+  const sam = { id: 's', username: 'sam' };
+  const theirs = (id: string, placeID: string): OpenMemory => ({ ...memories[0]!, id, placeID, from: sam });
+  await render(
+    <CameraCards
+      memories={[...memories, theirs('a', 'one'), theirs('b', 'one'), theirs('c', 'two')]}
+      near={[]} revealed={none} paused={false} onReveal={nothing} onOpen={nothing}
+    />,
+  );
+  expect(screen.getAllByText('sam stands')).toHaveLength(2);
+  expect(screen.queryByText(/^(?!sam).* stands$/)).toBeNull();
 });

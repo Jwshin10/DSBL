@@ -3,7 +3,7 @@ import { readDoodle } from '@/core/doodle';
 import { distance } from '@/core/geo';
 import { matchPlace } from '@/core/places';
 import { tuning } from '@/core/tuning';
-import type { Coordinate, Fix, LockedPlace, MemoryKind } from '@/core/types';
+import type { Coordinate, Fix, LockedPlace, MemoryKind, Seal } from '@/core/types';
 import { fixCanUnlock, startTrying, stepLock, type LockState } from '@/core/unlock';
 import { friendPlaces, setFriendPlaceOpened } from '@/db/friends';
 import * as memories from '@/db/memories';
@@ -148,6 +148,7 @@ export function createUnlockGate(deps: {
         near: near(p.id, metres),
         distance: metres,
         friend: { id: p.ownerID, username: p.ownerName },
+        seal: null,
         fetched: open.has(p.id) ? (deps.friendContent?.status(p.id) ?? 'failed') : null,
       });
     }
@@ -336,12 +337,12 @@ export function createUnlockGate(deps: {
         let placeID = matchPlace(staying, to)?.id;
         if (!placeID) {
           placeID = deps.makeID();
-          // The whole place moves, so a name the user gave it moves along.
+          // The whole place moves, so a name and a seal the user gave it move along.
           const [from] = leaving.size === 1 ? [...leaving.keys()] : [];
-          const typed = from !== undefined && !staying.some((p) => p.id === from) && namedByUser().includes(from)
-            ? places.getPlace(db, from)?.name ?? null
-            : null;
+          const old = from !== undefined && !staying.some((p) => p.id === from) ? places.getPlace(db, from) : null;
+          const typed = old && namedByUser().includes(old.id) ? old.name : null;
           places.insertPlace(db, { ...to, id: placeID, name: typed ?? name, createdAt: now });
+          if (old?.seal) places.setPlaceSeal(db, placeID, old.seal);
           named = typed !== null;
         }
         for (const id of ids) memories.moveMemory(db, id, { ...to, placeID });
@@ -380,6 +381,12 @@ export function createUnlockGate(deps: {
       places.deletePlace(db, placeID);
       media.remove(files);
       evaluate(false);
+    },
+
+    /** Works on a locked place too: the seal is the user's own symbol. */
+    setSeal(placeID: string, seal: Seal | null) {
+      places.setPlaceSeal(db, placeID, seal);
+      publish();
     },
 
     renamePlace(placeID: string, name: string) {
