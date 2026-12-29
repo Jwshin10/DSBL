@@ -44,6 +44,8 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 
 Only people at work hold a desk. When a room is full, they take a free seat in another one.
 
+Outside, a day passes in 24 minutes: the office opens at seven in the morning, and the sky and the city go through day, sunset and night. The clock at the top says **Office time**, and the one on the lobby wall agrees with it. It is only for looks. Chats, jobs, usage and plan limits run on your real time. In Settings you can let the city follow your real time instead.
+
 ## Talking to people
 
 Choose anyone in **Talk to**. Mina is the manager: tell her what you need and she gives it to the right person. Everyone else answers for themselves. Someone who is working hears you at their next step and can change course.
@@ -84,6 +86,7 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | The floor and the people | `public/scene.js`, `public/people.js`, and `public/props.js` for rewards and small pictures |
 | The lights: which rooms have a switch, and when | `public/scene.js`, `LIGHTS` and `lamps` |
 | The picture of the rooms | `public/floor.webp` with the lights on, `public/floor-dark.webp` with them off (places in `scene.js` are measured in its pixels) |
-| The city beside the building, shown in wide windows | `public/city.webp` by day, `public/city-dark.webp` by night: the left side, then the right side |
+| The city around the building | `public/city.webp` by day, `public/city-dark.webp` by night, both open where the sky is |
+| The sky and the light at each hour | `public/daytime.js`, `SKY` |
 
 `npm test` runs the tests, which use no tokens. To remove the office, delete the desktop icon and the `.agent-office` folder.

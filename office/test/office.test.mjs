@@ -578,6 +578,14 @@ test('someone hired by name gets exactly that name, or nobody is hired', () => {
   assert.deepEqual(again.state.staff.filter((s) => s.hired).map((s) => [s.name, s.look]), office.state.staff.filter((s) => s.hired).map((s) => [s.name, s.look]))
 })
 
+test('the time outside is the office\'s own until the owner wants real time', () => {
+  const { office } = setup()
+  assert.equal(office.state.settings.realTime, false)
+  office.setting({ realTime: true })
+  office.setting({ maxJobs: 2 })
+  assert.equal(setup({ saved: JSON.parse(JSON.stringify(office.toSave())) }).office.state.settings.realTime, true)
+})
+
 test('people in the office at the same time do not look alike', () => {
   const { office } = setup()
   for (let i = 0; i < 12; i++) office.bringIn({ dept: 'coding', role: 'Helper' })

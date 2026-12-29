@@ -1,6 +1,7 @@
 // The office floor. It only shows the state it is given: people walk to where their status puts them.
 // The rooms are a picture, floor.webp. Every place below is measured in that picture's own pixels.
 
+import { asDate, moonAt, skyAt, sunAt } from './daytime.js'
 import { drawCat, drawPerson, lookOf, TALL } from './people.js'
 import { INK } from './pixels.js'
 import { arcade, fishTank, flowers, icon, trophy } from './props.js'
@@ -8,8 +9,6 @@ import { arcade, fishTank, flowers, icon, trophy } from './props.js'
 const W = 640
 const H = 360
 const PICTURE = 1672 / W
-// One side of the city, and the part of it that replaces the edge of the floor picture
-const CITY = { wide: 750, over: 108 }
 
 const px = (n) => n / PICTURE
 const point = ([x, y]) => ({ x: px(x), y: px(y) })
@@ -222,7 +221,8 @@ function straighten(points) {
   return path
 }
 
-export function createScene(canvas, { onPick }) {
+/** `hour` tells what time of day it is outside. */
+export function createScene(canvas, { onPick, hour }) {
   const ctx = canvas.getContext('2d')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const people = new Map()
@@ -234,15 +234,18 @@ export function createScene(canvas, { onPick }) {
   let empty = null
   const floor = new Image()
   floor.src = 'floor.webp'
-  // The same picture after dark: rooms with their lamps off, and the city at night. Lobby light falls in through the doors.
+  // The same picture after dark: rooms with their lamps off. Lobby light falls in through the doors.
   const dark = new Image()
   dark.src = 'floor-dark.webp'
-  // The city left and right of the office, by day and by night, for windows wider than the floor
+  // The city around the office, by day and by night, wider than the floor for wide windows. Both are open where the sky is.
   const [city, cityDark] = ['city.webp', 'city-dark.webp'].map((src) => Object.assign(new Image(), { src }))
   // The floor as it is lit right now, mixed from the two pictures whenever a light changes
   const ground = document.createElement('canvas')
   const mix = ground.getContext('2d')
   let mixed = ''
+  // The city as it is lit at this hour, mixed the same way
+  const streets = document.createElement('canvas')
+  let tinted = ''
   let scale = 0
   // How much city shows on each side of the floor
   let beside = 0
@@ -416,12 +419,6 @@ export function createScene(canvas, { onPick }) {
     ctx.fillRect(x, y, w, h)
   }
 
-  /** How dark the city is at the real time of day. Inside, the lamps decide. */
-  function evening(date) {
-    const hour = date.getHours() + date.getMinutes() / 60
-    return hour < 6 || hour >= 20 ? 1 : hour < 8 || hour >= 18 ? 0.5 : 0
-  }
-
   /** A room's light is on while someone is in it, and goes off a moment after the last one leaves. */
   function lamps(now, dt) {
     for (const actor of people.values()) {
@@ -443,14 +440,14 @@ export function createScene(canvas, { onPick }) {
     return on < 0.15 ? on * 4 : on < 0.35 ? 0.6 - (on - 0.15) * 1.5 : 0.3 + ((on - 0.35) / 0.65) * 0.7
   }
 
-  function lightFloor() {
-    const dusk = evening(new Date())
+  function lightFloor(dusk) {
     const levels = [...lights].map(([name, light]) => [name, brightness(light)])
-    const next = [dusk, state.name, ...levels.map(([, level]) => level.toFixed(3))].join()
+    const next = [dusk.toFixed(2), state.name, ...levels.map(([, level]) => level.toFixed(3))].join()
     if (next === mixed) return
     mixed = next
     if (ground.width !== floor.naturalWidth) Object.assign(ground, { width: floor.naturalWidth, height: floor.naturalHeight })
     mix.globalAlpha = 1
+    mix.clearRect(0, 0, ground.width, ground.height)
     mix.drawImage(floor, 0, 0)
     const darken = (amount, outlines, outside) => {
       if (!amount) return
@@ -480,18 +477,88 @@ export function createScene(canvas, { onPick }) {
     mix.fillText(words, 836, 541)
   }
 
-  /** The city pictures hold both sides, one after the other. Each reaches in as far as the office's own wall. */
-  function surroundings() {
-    const [wide, high, far] = [CITY.wide, 941, px(CITY.wide - CITY.over)]
-    const dusk = evening(new Date())
-    // By night only the night picture: the day would shine through along the walls, where both edges are soft.
-    for (const [picture, alpha] of [[city, dusk < 1 ? 1 : 0], [cityDark, dusk]]) {
-      if (!alpha) continue
-      ctx.globalAlpha = alpha
-      ctx.drawImage(picture, 0, 0, wide, high, -far, 0, px(wide), H)
-      ctx.drawImage(picture, wide, 0, wide, high, W - px(CITY.over), 0, px(wide), H)
+  /** The city in the light of this hour. It is mixed again only when that light has changed. */
+  function lightCity({ night, light, glow }) {
+    const next = [Math.round(night * 50), ...[...light, ...glow].map((v) => v >> 2)].join()
+    if (next === tinted) return
+    tinted = next
+    const [w, h] = [city.naturalWidth, city.naturalHeight]
+    if (streets.width !== w) Object.assign(streets, { width: w, height: h })
+    const paint = streets.getContext('2d')
+    const over = (how, alpha, what) => {
+      paint.globalCompositeOperation = how
+      paint.globalAlpha = alpha
+      if (Array.isArray(what)) {
+        paint.fillStyle = `rgb(${what})`
+        paint.fillRect(0, 0, w, h)
+      } else paint.drawImage(what, 0, 0)
+    }
+    over('copy', 1, city)
+    if (night) over('source-atop', night, cityDark)
+    if (light.some((v) => v < 252)) {
+      over('multiply', 1, light)
+      over('lighter', 1, glow)
+      over('destination-in', 1, city) // the sky stays open
+    }
+  }
+
+  /** The sky, with whatever crosses it. The office and the city are painted over it. */
+  function heavens(hour, now, { high, low, night }) {
+    const [left, wide, deep, step] = [-beside, W + beside * 2, px(250), px(9)]
+    for (let y = 0; y < deep; y += step) {
+      const k = Math.min(1, y / px(110))
+      r(`rgb(${high.map((v, i) => Math.round(v + (low[i] - v) * k))})`, left, y, wide, step + 0.5)
+    }
+    if (night > 0.4) {
+      for (let i = 0; i < 90; i++) {
+        const [x, y] = [((i * 0.618034) % 1) * wide + left, ((i * 0.754878) % 1) * px(130)]
+        ctx.globalAlpha = Math.min(1, (night - 0.4) * 2) * (still.matches || Math.sin(now / 900 + i * 2.4) > -0.75 ? 0.9 : 0.35)
+        r(i % 5 ? '#dfe6ff' : '#fff3c9', x, y, i % 4 ? 0.8 : 1.3, i % 4 ? 0.8 : 1.3)
+      }
+      ctx.globalAlpha = 1
+    }
+    // Up on one side, over the roof, and down on the other
+    const along = (k) => [left + wide * (0.02 + k * 0.96), px(66) - Math.sin(k * Math.PI) ** 0.6 * px(49)]
+    const disc = (x, y, size, color, seam = 0.4) => {
+      const dot = size / 5
+      for (let j = -5; j < 5; j++) {
+        const half = Math.round(Math.sqrt(25 - (j + 0.5) ** 2))
+        r(color, x - half * dot, y + j * dot, half * dot * 2, dot + seam)
+      }
+    }
+    const sun = sunAt(hour)
+    if (sun !== null) {
+      const [x, y] = along(sun)
+      const red = Math.abs(sun - 0.5) > 0.36
+      ctx.globalAlpha = 0.3
+      disc(x, y, 9.5, red ? '#ffd9a0' : '#fff8d8', 0)
+      ctx.globalAlpha = 1
+      disc(x, y, 6, red ? '#ff9d57' : '#ffe27a')
+    }
+    const moon = moonAt(hour)
+    if (moon !== null) {
+      const [x, y] = along(moon)
+      disc(x, y, 5.4, '#f6f1d8')
+      for (const [dx, dy, size] of [[-2, -1, 1.6], [1.2, 1.6, 1.2], [1.6, -2.4, 1]]) r('#d8d2ba', x + dx, y + dy, size, size)
+    }
+    // Clouds drift by and take the colour of the hour.
+    const pale = high.map((v, i) => Math.round((v + low[i]) * (0.5 - night * 0.1) + 255 * (0.62 - night * 0.52) * 0.5))
+    ctx.globalAlpha = 0.85 - night * 0.45
+    for (let i = 0; i < 9; i++) {
+      const span = wide + 90
+      const x = ((i * span) / 9 + (i % 3) * 14 + (still.matches ? 0 : now / 1000) * (0.7 + (i % 3) * 0.25)) % span + left - 70
+      const [y, w] = [px(10 + ((i * 47) % 88)), 24 + ((i * 13) % 26)]
+      for (let row = 0; row < 3; row++) r(`rgb(${pale.map((v) => Math.min(255, v))})`, Math.round(x) + row * 4.6, y - row * 2.3, w - row * 6.1, 2.4)
     }
     ctx.globalAlpha = 1
+  }
+
+  /** Everything outside: the sky, then the city, which reaches as far as the office's own walls. */
+  function surroundings(hour, now) {
+    const sky = skyAt(hour)
+    heavens(hour, now, sky)
+    lightCity(sky)
+    ctx.drawImage(streets, (W - px(streets.width)) / 2, 0, px(streets.width), H)
   }
 
   /** Cuts pieces out of the picture again, so that people can stand behind them. */
@@ -585,7 +652,7 @@ export function createScene(canvas, { onPick }) {
     for (const [, i, j] of dots.slice(0, Math.max(0, Math.floor(dots.length * done)))) r('#d2642f', px(1424) + i * 1.25, px(660) + j * 1.25, 1.3, 1.3)
   }
 
-  /** The time on the wall is the real time. */
+  /** It shows the same time as the clock at the top of the window. */
   function wallClock(date) {
     const [x, y] = [px(1441), px(357)]
     for (const [color, size] of [[INK, 7], ['#c9744a', 6.2], ['#fff8e8', 4.9]]) {
@@ -850,9 +917,10 @@ export function createScene(canvas, { onPick }) {
     resize()
     ctx.setTransform(scale, 0, 0, scale, beside * scale, 0)
     lamps(now, dt)
-    lightFloor()
+    const time = hour()
+    lightFloor(skyAt(time).night)
+    surroundings(time, now)
     ctx.drawImage(ground, 0, 0, W, H)
-    surroundings()
     if (now - cat.petted > 1600) cat.clock += dt * 1000
     takeTurns(now)
     fetchAndCarry(now)
@@ -879,7 +947,7 @@ export function createScene(canvas, { onPick }) {
     const artist = list.find(([, a]) => !a.path.length && a.place === a.spot && a.person.status === 'idle' && a.place.draws && a.leaveAt)
     if (artist) doodle(artist[1], now)
     // Paint from the back of a room to the front.
-    const layers = [...rewards(now), [px(423), () => wallClock(new Date())], [px(731), () => steam(now)], ...FRONT.map(({ line, parts }) => [px(line), () => front(parts)])]
+    const layers = [...rewards(now), [px(423), () => wallClock(asDate(time))], [px(731), () => steam(now)], ...FRONT.map(({ line, parts }) => [px(line), () => front(parts)])]
     for (const [id, actor] of list) {
       const sitting = !actor.path.length
       const busy = sitting && actor.place === actor.seat && actor.person.status !== 'idle'
