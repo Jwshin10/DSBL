@@ -36,7 +36,7 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 
 | Room | What you see there |
 | --- | --- |
-| Lobby | Mina's desk, new employees arriving, and one parcel for each finished piece waiting for you, brought in through the front door |
+| Lobby | Mina's desk, new employees arriving, and one parcel for each idea (pink ribbon) or finished piece of work (cream ribbon) waiting for you. Gus carries them in, and out again once you have dealt with them |
 | Coding Department | Builders at work, and reviewers checking it. Sonnet writes and Opus reviews, unless you change that in Settings |
 | Design | Work on how the app looks and moves |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |
