@@ -4,8 +4,10 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { GestureDetector, GestureHandlerRootView, usePinchGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { nextFlash, zoomBy, zoomPercent, zoomStep, type Flash } from '@/core/camera';
 import { roughBy } from '@/core/places';
 import { tuning } from '@/core/tuning';
 import type { Fix } from '@/core/types';
@@ -35,6 +37,8 @@ export function CaptureScreen() {
   const router = useRouter();
   const [taken, setTaken] = useState<Draft | null>(null);
   const [saving, setSaving] = useState<Draft[] | null>(null);
+  // Held here so a retake in a dark room keeps it.
+  const [flash, setFlash] = useState<Flash>('off');
 
   // So "I'm here now" and the current location work when this is the first thing used.
   useAskForLocation();
@@ -55,7 +59,7 @@ export function CaptureScreen() {
       ) : taken ? (
         <Review draft={taken} covered={saving !== null} onRetake={() => setTaken(null)} onSave={(d) => { setTaken(d); setSaving([d]); }} />
       ) : (
-        <Camera mode={mode} onTaken={setTaken} onClose={() => router.back()} />
+        <Camera mode={mode} flash={flash} onFlash={setFlash} onTaken={setTaken} onClose={() => router.back()} />
       )}
       {saving && <SaveFlow inline drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}
     </View>
@@ -96,7 +100,16 @@ function askToDiscard(title: string, discard: () => void) {
   ]);
 }
 
-function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: (d: Draft) => void; onClose: () => void }) {
+function Camera({
+  mode, flash, onFlash, onTaken, onClose,
+}: {
+  mode: 'photo' | 'video';
+  /** For video, anything but off keeps the light on. */
+  flash: Flash;
+  onFlash: (flash: Flash) => void;
+  onTaken: (d: Draft) => void;
+  onClose: () => void;
+}) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const active = useAppActive();
@@ -109,6 +122,13 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
   const [busy, setBusy] = useState(false);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
+  const [zoom, setZoom] = useState(0);
+  const pinch = usePinchGesture({
+    testID: 'camera-pinch',
+    // Sets state, so not on the UI thread.
+    runOnJS: true,
+    onUpdate: (e) => setZoom((current) => zoomBy(current, e.scaleChange)),
+  });
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -125,6 +145,19 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
   useEffect(() => {
     if (mode === 'video' && camera?.granted && microphone?.status === 'undetermined') void askForMicrophone();
   }, [askForMicrophone, camera?.granted, microphone?.status, mode]);
+
+  // The camera library applies "which camera", "running" and "light" in no set order and never retries
+  // the light. So it is sent off, then on a moment after the camera is ready for it.
+  const wantsLight = mode === 'video' && facing === 'back' && flash !== 'off' && active && ready;
+  const [lightDue, setLightDue] = useState(false);
+  useEffect(() => {
+    if (!wantsLight) return;
+    const timer = setTimeout(() => setLightDue(true), tuning.torchDelay);
+    return () => {
+      clearTimeout(timer);
+      setLightDue(false);
+    };
+  }, [wantsLight]);
 
   // The front camera faces the other way, so its direction isn't what the picture shows.
   const heading = () => (facing === 'back' ? trueHeading(aim.current) : null);
@@ -207,8 +240,13 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
   // Wait for the microphone answer: changing sound mid-session restarts the camera.
   if (mode === 'video' && (!microphone || microphone.status === 'undetermined')) return <View style={styles.camera} />;
 
+  // The front camera has no light, and flipping to it keeps the choice for the back one.
+  const back = facing === 'back';
+  const percent = zoomPercent(zoom);
+  const flashLabel = mode === 'photo' ? strings.capture.flash[flash] : strings.capture.light[flash === 'off' ? 'off' : 'on'];
+
   return (
-    <View style={styles.camera}>
+    <GestureHandlerRootView style={styles.camera}>
       <CameraView
         ref={view}
         style={StyleSheet.absoluteFill}
@@ -216,18 +254,57 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
         facing={facing}
         mute={muted}
         active={active}
+        zoom={zoom}
+        flash={mode === 'photo' && back ? flash : 'off'}
+        enableTorch={wantsLight && lightDue}
         onCameraReady={() => setReady(true)}
         onMountError={() => setFailed(true)}
       />
+      <GestureDetector gesture={pinch}>
+        <View
+          collapsable={false}
+          style={StyleSheet.absoluteFill}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={strings.capture.zoom}
+          accessibilityValue={{ text: strings.capture.zoomPercent(percent) }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => {
+            const direction = e.nativeEvent.actionName === 'increment' ? 1 : -1;
+            setZoom((current) => zoomStep(current, direction));
+          }}
+        />
+      </GestureDetector>
       <View style={[styles.top, { top: insets.top + space.s }]}>
         <RoundButton icon="close" size={44} theme={darkTheme} background={darkTheme.raised} label={strings.common.close}
           onPress={() => (recordingSince === null ? onClose() : askToDiscard(strings.capture.discardVideo, onClose))}
         />
         {recordingSince !== null && <Elapsed since={recordingSince} />}
-        {/* As wide as the close button, so the time stays centred. */}
-        <View style={{ width: 44 }} />
+        {back ? (
+          <RoundButton
+            icon={flash === 'off' ? 'flashOff' : mode === 'photo' && flash === 'auto' ? 'flashAuto' : 'flashOn'}
+            size={44} theme={darkTheme} background={darkTheme.raised} label={flashLabel}
+            onPress={() => onFlash(nextFlash(flash, mode))}
+          />
+        ) : (
+          // As wide as the close button, so the time stays centred.
+          <View style={{ width: 44 }} />
+        )}
       </View>
-      <View style={[styles.bottom, { bottom: insets.bottom + space.l }]}>
+      {/* The space around the controls can still be pinched. */}
+      <View pointerEvents="box-none" style={[styles.bottom, { bottom: insets.bottom + space.l }]}>
+        {percent > 0 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={strings.capture.zoomed(percent)}
+            accessibilityHint={strings.capture.resetZoom}
+            onPress={() => setZoom(0)}
+            style={styles.zoom}
+          >
+            <PixelFrame fill={darkTheme.surface} line={darkTheme.line} />
+            <T variant="label" color={darkTheme.text}>{strings.capture.zoomed(percent)}</T>
+          </Pressable>
+        )}
         {failed && <T color="#fff" center>{strings.capture.failed}</T>}
         {muted && <T variant="small" color="#fff" center>{strings.capture.microphoneDenied}</T>}
         <View style={styles.controls}>
@@ -254,11 +331,14 @@ function Camera({ mode, onTaken, onClose }: { mode: 'photo' | 'video'; onTaken: 
           <RoundButton
             icon="flip" size={FLIP_SIZE} theme={darkTheme} background={darkTheme.raised}
             label={strings.capture.flip} disabled={busy}
-            onPress={() => setFacing(facing === 'back' ? 'front' : 'back')}
+            onPress={() => {
+              setFacing(back ? 'front' : 'back');
+              setZoom(0);
+            }}
           />
         </View>
       </View>
-    </View>
+    </GestureHandlerRootView>
   );
 }
 
@@ -370,6 +450,7 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
+  zoom: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
   shutter: { width: SHUTTER, height: SHUTTER, alignItems: 'center', justifyContent: 'center' },
   elapsed: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 12, paddingVertical: 6 },
   recording: { width: 8, height: 8, backgroundColor: RED },
