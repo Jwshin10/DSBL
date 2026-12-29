@@ -16,6 +16,8 @@ const PACE = {
   feature: { effort: 'medium', maxTurns: 150, helpers: true },
   big: { effort: 'high', maxTurns: 250, helpers: true },
 }
+/** How long a look at the plan's limits counts when the next ones fail. */
+const PLAN_LASTS = 60 * MINUTE
 /** A builder keeps their memory for the next job only while it is recent and still small enough to be quick. */
 const MEMORY = { minutes: 60, tokens: 80_000 }
 /** The map stays the same for as long as Claude still has the instructions stored, so they are not paid for again. */
@@ -31,15 +33,14 @@ export const DEFAULT_SETTINGS = {
   maxJobs: 3,
   maxWaiting: 5,
   maxIdeas: 3,
-  dailyBudget: 3_000_000,
   stopAtPlanPercent: 60,
   models: { builder: 'sonnet', reviewer: 'opus', scout: 'sonnet', talk: 'haiku' },
 }
 
-const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxIdeas: [1, 10], dailyBudget: [50_000, 100_000_000], stopAtPlanPercent: [10, 100] }
+const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxIdeas: [1, 10], stopAtPlanPercent: [10, 100] }
 
 export const emptyTokens = () => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0 })
-/** The tokens that count toward the budget. Re-read cache is far cheaper, so it is shown apart. */
+/** The tokens worth counting. Re-read cache is far cheaper, so it is shown apart. */
 export const spent = (t) => t.input + t.output + t.cacheWrite
 
 export function dayKey(ms) {
@@ -114,6 +115,7 @@ export class Office {
   restore(saved) {
     if (saved) saved = designJoinsCoding(saved)
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings, models: { ...DEFAULT_SETTINGS.models, ...saved?.settings?.models } }
+    delete settings.dailyBudget // there was one once
     const state = {
       name: this.config.name,
       project: this.config.project,
@@ -260,11 +262,11 @@ export class Office {
   }
 
   async refreshPlan() {
-    try {
-      this.state.usage.plan = await this.readPlan()
-    } catch (error) {
-      this.state.usage.plan = { available: false, windows: [], note: clip(error?.message ?? error, 200), at: this.now() }
-    }
+    const { usage, settings } = this.state
+    const plan = await this.readPlan().catch((error) => ({ available: false, windows: [], note: clip(error?.message ?? error, 200) }))
+    // One failed look is no reason to stop: what was read lately still says enough.
+    if (plan.available || !(usage.plan?.available && this.now() - usage.plan.at < PLAN_LASTS)) usage.plan = { ...plan, at: this.now() }
+    if (plan.available) settings.withoutPlan = false
     this.changed()
     this.pump()
   }
@@ -275,9 +277,7 @@ export class Office {
     if (health?.checking) return 'The opening check is running.'
     const broken = health?.lines.find((l) => l.needed && !l.ok)
     if (broken) return `${broken.name}: ${broken.note}`
-    if (spent(this.today()) + [...this.live.values()].reduce((s, t) => s + spent(t), 0) >= settings.dailyBudget) {
-      return "Today's token budget is used up. Work goes on tomorrow, or when you raise the budget."
-    }
+    if (usage.plan && !usage.plan.available && !settings.withoutPlan) return "I can't read how full your Claude plan is, so new work waits. I try again every few minutes."
     const full = (usage.plan?.windows ?? []).find((w) => w.percent >= settings.stopAtPlanPercent && !(w.resetsAt && w.resetsAt <= this.now()))
     if (full) return `Your ${full.name.toLowerCase()} is ${Math.round(full.percent)}% used, past the ${settings.stopAtPlanPercent}% stop line.`
     return null
@@ -1334,6 +1334,8 @@ export class Office {
   setting(patch) {
     const { settings } = this.state
     if (typeof patch.autopilot === 'boolean') settings.autopilot = patch.autopilot
+    // Until the plan can be read again.
+    if (patch.withoutPlan === true) settings.withoutPlan = true
     if (Object.hasOwn(prompts.MODES, patch.mode ?? '') && patch.mode !== settings.mode) {
       settings.mode = patch.mode
       this.state.planAfter = 0

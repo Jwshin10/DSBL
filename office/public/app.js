@@ -100,19 +100,10 @@ function lastDays(n) {
   })
 }
 const dayName = (d) => d.toLocaleDateString([], { month: 'short', day: 'numeric' })
-const today = () => lastDays(1)[0]
-
-function budget() {
-  const used = spent(today()) + state.usage.live
-  const total = state.settings.dailyBudget
-  return { used, total, left: Math.max(0, total - used) }
-}
-
 function meters() {
   const { plan } = state.usage
-  const day = budget()
-  const list = [meter("Today's tokens", (day.left / day.total) * 100, `${count(day.left)} of ${count(day.total)} left`, state.usage.live > 0)]
-  for (const w of (plan?.windows ?? []).slice(0, 2)) list.push(meter(w.name, 100 - w.percent, w.resetsAt ? `Resets ${when(w.resetsAt)}` : 'Your Claude plan'))
+  const list = []
+  for (const w of (plan?.windows ?? []).slice(0, 2)) list.push(meter(w.name, 100 - w.percent, w.resetsAt ? `Resets ${when(w.resetsAt)}` : 'Your Claude plan', !list.length && state.usage.live > 0))
   if (!plan) list.push(el('p', { class: 'meter' }, 'Reading your Claude plan…'))
   else if (!plan.available) list.push(el('p', { class: 'meter', title: plan.note }, 'Plan limits are not available right now.'))
   $('meters').replaceChildren(...list)
@@ -122,7 +113,8 @@ function notice() {
   const text = trouble || (state?.hold ? state.hold : '')
   $('notice').hidden = !text
   $('notice').className = `notice ${trouble ? 'bad' : ''}`
-  $('notice').textContent = text
+  const unread = !trouble && state?.usage.plan && !state.usage.plan.available && !state.settings.withoutPlan
+  $('notice').replaceChildren(...[text, unread && order('Work without it', 'setting', { withoutPlan: true })].filter(Boolean))
 }
 
 // ---- Panels --------------------------------------------------------------------
@@ -369,7 +361,6 @@ function usedIn(id) {
 
 function usage() {
   const { plan, log, live } = state.usage
-  const b = budget()
   const sum = usedIn(period)
   const days = lastDays(period === 'day' ? 14 : PERIODS[period][1] || 30).map((d) => ({ label: d.label, used: spent(d) }))
   const top = Math.max(1, ...days.map((d) => d.used))
@@ -380,14 +371,12 @@ function usage() {
     panel()
     $(`use-${id}`).focus()
   }
-  const reread = `Another ${count(sum.cacheRead)} were re-reads from cache, which weigh far less and aren't in ${period === 'day' ? 'the budget' : 'this number'}.`
+  const reread = `Another ${count(sum.cacheRead)} were re-reads from cache, which weigh far less and aren't in this number.`
   return [
     el('h2', {}, 'Usage'),
     el('div', { class: 'mode', role: 'radiogroup', 'aria-label': 'Which days to count' }, Object.entries(PERIODS).map(([id, [label]]) =>
       el('button', { type: 'button', role: 'radio', id: `use-${id}`, 'aria-checked': String(id === period), title: usedIn(id).name, onclick: () => choose(id) }, label))),
-    period === 'day'
-      ? el('div', {}, el('p', { class: 'total' }, `${count(b.left)} left`), el('p', {}, `${count(b.used)} of today's ${count(b.total)} tokens used${live ? `, ${count(live)} of it by work under way` : ''}.`), el('p', { class: 'meta' }, reread))
-      : el('div', {}, el('p', { class: 'total' }, `${count(spent(sum) + live)} used`), el('p', {}, `${sum.name}, in ${sum.runs} ${sum.runs === 1 ? 'piece' : 'pieces'} of work${live ? `, with ${count(live)} by work under way` : ''}.`), el('p', { class: 'meta' }, reread)),
+    el('div', {}, el('p', { class: 'total' }, `${count(spent(sum) + live)} used`), el('p', {}, `${sum.name}, in ${sum.runs} ${sum.runs === 1 ? 'piece' : 'pieces'} of work${live ? `, with ${count(live)} by work under way` : ''}.`), el('p', { class: 'meta' }, reread)),
     el('div', {}, el('h3', {}, 'Your Claude plan'),
       ...(plan?.windows ?? []).map((w) => el('p', {}, `${w.name}: ${Math.round(100 - w.percent)}% left${w.resetsAt ? `, resets ${when(w.resetsAt)}` : ''}`)),
       plan && !plan.available && el('p', {}, plan.note),
@@ -430,7 +419,7 @@ function panel() {
     if (held) $(held).focus()
   }
   // Leave the panel alone while nothing in it changed, so buttons and open folds don't jump.
-  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id)], usage: [period, state.usage, state.settings.dailyBudget] }[tab]
+  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id)], usage: [period, state.usage] }[tab]
   const key = tab + JSON.stringify(about)
   if (key === drawn) return
   const box = $('panel')
@@ -553,7 +542,7 @@ function inspect(id) {
 
 function settings() {
   const s = state.settings
-  const number = (key, label, help, step = 1) => el('label', {}, el('span', {}, label, el('small', {}, help)), el('input', { type: 'number', name: key, value: s[key], min: 0, step }))
+  const number = (key, label, help) => el('label', {}, el('span', {}, label, el('small', {}, help)), el('input', { type: 'number', name: key, value: s[key], min: 0 }))
   const model = (key, label, help) => el('label', {}, el('span', {}, label, el('small', {}, help)), el('select', { name: `model-${key}` }, [['haiku', 'Haiku, lightest'], ['sonnet', 'Sonnet, balanced'], ['opus', 'Opus, strongest and heaviest']].map(([v, l]) => el('option', { value: v, selected: s.models[key] === v }, l))))
   const form = el('form', { onsubmit: async (e) => {
     e.preventDefault()
@@ -563,7 +552,6 @@ function settings() {
     if (await send('setting', body)) dialog.close()
   } },
   el('div', { class: 'fields' },
-    number('dailyBudget', 'Tokens a day', 'New work waits once this is used up.', 50_000),
     number('stopAtPlanPercent', 'Stop at plan limit, %', 'Leaves the rest of your Claude plan for you.'),
     number('maxJobs', 'Jobs at once, up to 6', 'More is faster and uses your plan faster.'),
     number('maxWaiting', 'Rest when this many wait', 'No new ideas come while this many finished pieces wait for you.'),
@@ -583,7 +571,7 @@ function welcome() {
   show(el('h2', {}, `Welcome to ${state.name}`),
     el('p', {}, `The people here build ${state.project} on their own: they find ideas, and once you approve one they build it, check each other's work and put it on GitHub. Nothing is built or merged without your yes.`),
     el('p', {}, 'The switch at the top sets what kind of ideas you get. Build is for new features. Polish makes what already exists better.'),
-    el('p', {}, `They are real Claude agents, so their work counts toward your Claude plan. New work stops for the day at ${count(state.settings.dailyBudget)} tokens, or when a plan limit reaches ${state.settings.stopAtPlanPercent}%. You can change both in Settings.`),
+    el('p', {}, `They are real Claude agents, so their work counts toward your Claude plan. New work waits when a plan limit reaches ${state.settings.stopAtPlanPercent}%. You can change that in Settings.`),
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: async () => {
       dialog.close()
       await send('setting', { autopilot: true })

@@ -287,7 +287,7 @@ async function askClaude({ root, home }, ask) {
 /** Reads how full the plan's limits are. */
 export const readPlan = (place) =>
   askClaude(place, async (stream) => {
-    // The SDK marks this call as experimental. If it goes away, the meter says so and the token budget still works.
+    // The SDK marks this call as experimental. If it goes away, new work waits until the owner says to go on without it.
     const ask = stream.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET
     if (!ask) return { available: false, windows: [], note: 'This version of Claude does not report plan limits.', at: Date.now() }
     return planFrom(await ask.call(stream, { skipBehaviors: true }), Date.now())
