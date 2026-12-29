@@ -36,23 +36,24 @@ const BACK = { back: true }
 /** On a chair, seen from the side. The table is to the right of them (1) or to the left (-1). `label` is where the name goes. */
 const chair = (way, x, y, faces, out, label, more) => at(way, x, y, out, { sit: true, faces, label, cozy: true, stay: [25, 60], ...more })
 
-/** Desks for two in Coding, by their middle: [front row, back row]. The back row looks through the gaps of the front one. */
-const DESKS = [[702, 920, 1140, 1360], [811, 1030, 1250, 1470]]
-const pair = (x) => [x - 30, x + 35]
-const side = (x) => (x < 940 ? 'coding' : 'codingEast')
+/** The middle of each group table in Coding. */
+const GROUPS = [812, 1302]
 
 export const SEATS = {
-  coding: [
-    ...DESKS[0].flatMap((x) => pair(x).map((seat) => at(side(x), seat, 270, [[seat, 300]], { ...BACK, label: 283 }))),
-    ...DESKS[1].flatMap((x) => pair(x).map((seat) => at(side(x), seat, 198, [[seat, 216], [x, 216], [x, 300]], { ...BACK, label: 211 }))),
-  ],
+  coding: GROUPS.flatMap((c) => {
+    const way = c === GROUPS[0] ? 'coding' : 'codingEast'
+    return [
+      ...[-48, 48, -143, 143].map((d) => at(way, c + d, 236, [[c + d, 180], [1057, 180], [1057, 300]], { label: 240 })),
+      ...[0, -96, 96].map((d) => at(way, c + d, 294, [[c + d, 304]], { ...BACK, label: 300 })),
+      ...[1, -1].map((faces) => chair(way, c - 194 * faces, 268, faces, [[c - 220 * faces, 300]], 281)),
+    ]
+  }),
   studio: [
     ...[197, 253, 309].map((x) => at('studioLane', x, 796, [[x, 822]], { ...BACK, label: 806 })),
     // Around the table
     at('studio', 570, 742, [[470, 742]], { label: 748 }),
     chair('studioLane', 522, 783, 1, [[480, 806], [480, 822]], 790),
     chair('studioLane', 618, 783, -1, [[656, 806], [656, 822]], 790),
-    at('studioLane', 570, 799, [[570, 822]], { ...BACK, label: 808 }),
   ],
 }
 /** Which room each department works in. */
@@ -112,9 +113,11 @@ const FRONT = [
   { line: 196, parts: [[1195, 180, 1231, 206], [1230, 173, 1276, 206], [1275, 176, 1314, 206], [1168, 205, 1316, 240]] },
   { line: 742, parts: [[126, 734, 157, 756], [157, 715, 210, 742], [221, 719, 273, 742], [278, 716, 318, 742], [112, 741, 326, 768]] },
   { line: 742, parts: [[479, 710, 526, 742], [526, 710, 577, 742], [591, 710, 630, 742], [474, 741, 637, 768]] },
-  ...DESKS.flatMap((row, i) => row.flatMap(pair).map((x) => ({ line: i ? 206 : 278, parts: [[x - 17, i ? 170 : 242, x + 17, i ? 198 : 270]] }))),
+  ...GROUPS.flatMap((c) => [
+    { line: 262, parts: [[c - 184, 206, c + 184, 272]] },
+    ...[-96, 0, 96].map((d) => ({ line: 298, parts: [[c + d - 17, 267, c + d + 17, 293]] })),
+  ]),
   ...[197, 253, 309].map((x) => ({ line: 803, parts: [[x - 16, 768, x + 16, 796]] })),
-  { line: 806, parts: [[554, 771, 586, 799]] },
   // The round table in Marketing & Research
   { line: 785, parts: [[545, 736, 595, 776], [534, 742, 606, 770]] },
   { line: 450, parts: [[751, 405, 925, 457], [893, 381, 922, 411], [798, 389, 838, 409]] },
@@ -162,7 +165,6 @@ export function roomAt(place) {
 
 /** The screens people work at, by the place where they sit: [left, top, width, height]. */
 const SCREENS = new Map([
-  ...DESKS.flatMap((row, i) => row.flatMap((x) => [[x - 30, x - 55, i ? 131 : 203, 50, 20], [x + 35, x + 15, i ? 131 : 203, 40, 18]])),
   [253, 228, 724, 40, 19], [197, 160, 718, 44, 24], [309, 283, 723, 30, 18],
 ].map(([seat, ...where]) => [seat, where.map(px)]))
 
@@ -911,7 +913,10 @@ export function createScene(canvas, { onPick }) {
       if (actor.leaving || DOORS.some(([x, top, bottom]) => Math.abs(actor.x - x) < 8 && actor.y > top - 18 && actor.y < bottom)) continue
       const seated = !actor.path.length && actor.place.label
       const top = seated ? px(seated) : actor.y + 2.4
-      const spot = { x: actor.x - 10, y: top, w: 20, h: 8.2 }
+      // Longer names need more space
+      ctx.font = '8.1px "Jersey 10"'
+      const w = Math.max(20, ctx.measureText(actor.person.name).width)
+      const spot = { x: actor.x - w / 2, y: top, w, h: 8.2 }
       if (id !== picked && (names.some((n) => hits(n, spot)) || bodies.some((b) => b.a !== actor && b.a.y > actor.y && hits(b, spot)))) continue
       names.push(spot)
       plate(actor.person, actor.x, top, id === picked)

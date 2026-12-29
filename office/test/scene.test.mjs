@@ -23,6 +23,6 @@ test('the lobby and the ways to the rooms have no switch', () => {
   }
 })
 
-test('Coding has sixteen chairs, each for one person', () => {
-  assert.equal(new Set(SEATS.coding.map((s) => `${Math.round(s.x)}, ${Math.round(s.y)}`)).size, 16)
+test('Coding has eighteen chairs, each for one person', () => {
+  assert.equal(new Set(SEATS.coding.map((s) => `${Math.round(s.x)}, ${Math.round(s.y)}`)).size, 18)
 })

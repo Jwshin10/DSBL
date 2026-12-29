@@ -50,13 +50,13 @@ Choose anyone in **Talk to**. Mina is the manager: tell her what you need and sh
 
 Under **Talk**, each person has a chat with just the two of you. The groups are Everyone, Board and Theo, and one for each department. News, such as finished work, goes to Everyone. When you write in a group, one quick run on the lightest model speaks for up to three members who have something to add, so a group costs about as much as a word with Mina. If the answer is in the code or on the web, one member looks and answers there. Asking a group for work starts it, except in Board and Theo, where you can ask for new ideas.
 
-Mina can hire up to six specialists, for one task or until you let them go. She can let them go too. An employee with nothing to do uses no tokens. Core members always stay.
+Mina can hire up to six specialists, for one task or until you let them go. Tell her a name and the new person gets exactly that name, in any language; otherwise the agent who brings someone in makes one up. No two people here share a name, and names that were here lately are not used again soon. She can let them go too. An employee with nothing to do uses no tokens. Core members always stay.
 
 The team shares one notebook: short lessons, and a note from each builder for whoever works on that part next. You can read it under Notes and remove a line.
 
 ## The meters
 
-- **Today's tokens** counts what the office used against your daily budget. Text that Claude reads again from its cache is much cheaper, so it is shown apart.
+- **Today's tokens** counts what the office used against your daily budget. Text that Claude reads again from its cache is much cheaper, so it is shown apart. Under Usage you can switch between today, the last 7 days, the last 30 days and everything since the count began.
 - **5-hour and weekly limits** are your real Claude plan limits, as percentages. They include everything you do with Claude, not only the office. New work waits once one passes the stop line (60% unless you change it).
 
 Work already under way may finish, so it can go a little past either line. The plan limits come from a part of the Claude Agent SDK that is marked experimental. If it changes, the meter says so and the daily budget still works.

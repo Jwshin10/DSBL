@@ -1,6 +1,7 @@
 // What each role is told. Kept in one place so the office's behaviour is easy to read and change.
 
 import { DEPARTMENTS } from './staff.mjs'
+import { NAMING } from './tools.mjs'
 
 /** The same for everyone and rarely different, so Claude can reuse it instead of reading it again. */
 export function commonSystem({ config, brief, map }) {
@@ -108,10 +109,11 @@ Use message_colleague only when it saves work. Use add_lesson when something cos
 
 Do not change files. Your final message is the report the owner reads: start with the answer, then the reasons, with links or file names for each claim. Use Markdown and keep it under 600 words.`
   }
+  const naming = ` Start the Agent tool's description with a name for the helper, like this: Name | what they do. For the name, ${NAMING}`
   const pace = {
     fix: 'This is a quick fix. Go straight to the cause, change as little as possible, and stop when it works.',
-    feature: 'Decide on the approach in a few lines, then build it. If two parts can truly be built side by side, you can give one to a helper with the Agent tool; for anything you would only wait for, do it yourself.',
-    big: 'The owner approved this one. Begin with a short plan of the parts and their order. Then give parts that do not depend on each other to helpers with the Agent tool, in the same message so they run together, and fit the results together yourself.',
+    feature: 'Decide on the approach in a few lines, then build it. If two parts can truly be built side by side, you can give one to a helper with the Agent tool; for anything you would only wait for, do it yourself.' + naming,
+    big: 'The owner approved this one. Begin with a short plan of the parts and their order. Then give parts that do not depend on each other to helpers with the Agent tool, in the same message so they run together, and fit the results together yourself.' + naming,
   }[job.lane]
   return `${top}
 

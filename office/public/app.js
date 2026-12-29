@@ -89,11 +89,18 @@ function meter(name, left, note, live = false) {
   return el('button', { type: 'button', class: 'meter', title: 'See where it went', onclick: () => open('usage') }, el('span', {}, el('b', {}, name), `${Math.round(left)}% left`), bar, el('span', {}, el('small', {}, note)))
 }
 
-function today() {
-  const d = new Date()
-  const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  return state.usage.days[key] ?? { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, runs: 0, byDept: {} }
+/** The last days, today at the end, each with what was used then. */
+function lastDays(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date()
+    d.setHours(0, 0, 0, 0)
+    d.setDate(d.getDate() - n + 1 + i)
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    return { date: d, label: dayName(d), input: 0, output: 0, cacheWrite: 0, cacheRead: 0, runs: 0, byDept: {}, ...state.usage.days[key] }
+  })
 }
+const dayName = (d) => d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+const today = () => lastDays(1)[0]
 
 function budget() {
   const used = spent(today()) + state.usage.live
@@ -341,38 +348,63 @@ function allChats() {
   $('tab-chat').focus()
 }
 
+const PERIODS = { day: ['Today', 1], week: ['Week', 7], month: ['Month', 30], total: ['Total', 0] }
+let period = 'day'
+
+/** What the chosen period used: today, the last 7 or 30 days, or everything since the office began to count. */
+function usedIn(id) {
+  const { total } = state.usage
+  if (id === 'total') {
+    const [y, m, d] = (total.since ?? '').split('-').map(Number)
+    return { ...total, name: total.since ? `Since ${dayName(new Date(y, m - 1, d))}, ${y}` : 'So far', from: 0 }
+  }
+  const list = lastDays(PERIODS[id][1])
+  const sum = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, runs: 0, byDept: {} }
+  for (const day of list) {
+    for (const key of ['input', 'output', 'cacheWrite', 'cacheRead', 'runs']) sum[key] += day[key]
+    for (const [dept, n] of Object.entries(day.byDept)) sum.byDept[dept] = (sum.byDept[dept] ?? 0) + n
+  }
+  return { ...sum, name: id === 'day' ? 'Today' : `Last ${list.length} days`, from: list[0].date.getTime() }
+}
+
 function usage() {
-  const day = today()
-  const { plan, days, log, live } = state.usage
+  const { plan, log, live } = state.usage
   const b = budget()
-  const week = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date()
-    d.setDate(d.getDate() - 13 + i)
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    return { label: d.toLocaleDateString([], { month: 'short', day: 'numeric' }), used: days[key] ? spent(days[key]) : 0 }
-  })
-  const top = Math.max(1, ...week.map((d) => d.used))
-  const most = Math.max(1, ...Object.values(day.byDept))
+  const sum = usedIn(period)
+  const days = lastDays(period === 'day' ? 14 : PERIODS[period][1] || 30).map((d) => ({ label: d.label, used: spent(d) }))
+  const top = Math.max(1, ...days.map((d) => d.used))
+  const most = Math.max(1, ...Object.values(sum.byDept))
+  const done = log.filter((l) => l.at >= sum.from)
+  const choose = (id) => {
+    period = id
+    panel()
+    $(`use-${id}`).focus()
+  }
+  const reread = `Another ${count(sum.cacheRead)} were re-reads from cache, which weigh far less and aren't in ${period === 'day' ? 'the budget' : 'this number'}.`
   return [
     el('h2', {}, 'Usage'),
-    el('div', {}, el('p', { class: 'total' }, `${count(b.left)} left`), el('p', {}, `${count(b.used)} of today's ${count(b.total)} tokens used${live ? `, ${count(live)} of it by work under way` : ''}.`), el('p', { class: 'meta' }, `Another ${count(day.cacheRead)} were re-reads from cache, which weigh far less and aren't in the budget.`)),
+    el('div', { class: 'mode', role: 'radiogroup', 'aria-label': 'Which days to count' }, Object.entries(PERIODS).map(([id, [label]]) =>
+      el('button', { type: 'button', role: 'radio', id: `use-${id}`, 'aria-checked': String(id === period), title: usedIn(id).name, onclick: () => choose(id) }, label))),
+    period === 'day'
+      ? el('div', {}, el('p', { class: 'total' }, `${count(b.left)} left`), el('p', {}, `${count(b.used)} of today's ${count(b.total)} tokens used${live ? `, ${count(live)} of it by work under way` : ''}.`), el('p', { class: 'meta' }, reread))
+      : el('div', {}, el('p', { class: 'total' }, `${count(spent(sum) + live)} used`), el('p', {}, `${sum.name}, in ${sum.runs} ${sum.runs === 1 ? 'piece' : 'pieces'} of work${live ? `, with ${count(live)} by work under way` : ''}.`), el('p', { class: 'meta' }, reread)),
     el('div', {}, el('h3', {}, 'Your Claude plan'),
       ...(plan?.windows ?? []).map((w) => el('p', {}, `${w.name}: ${Math.round(100 - w.percent)}% left${w.resetsAt ? `, resets ${when(w.resetsAt)}` : ''}`)),
       plan && !plan.available && el('p', {}, plan.note),
       el('p', { class: 'meta' }, 'Claude reports plan limits as a percentage, not as a number of tokens. They include everything you do with Claude, not only this office.')),
-    Object.keys(day.byDept).length > 0 && el('div', { class: 'split' }, el('h3', {}, 'Today by department'), ...Object.entries(day.byDept).sort((a, c) => c[1] - a[1]).map(([d, n]) => {
+    Object.keys(sum.byDept).length > 0 && el('div', { class: 'split' }, el('h3', {}, `${sum.name} by department`), ...Object.entries(sum.byDept).sort((a, c) => c[1] - a[1]).map(([d, n]) => {
       const bar = el('i')
       bar.style.width = `${(n / most) * 100}%`
       return el('div', {}, el('span', { class: 'between' }, DEPTS[d], el('code', {}, count(n))), bar)
     })),
-    el('div', {}, el('h3', {}, 'Last 14 days'), el('div', { class: 'days', role: 'img', 'aria-label': week.map((d) => `${d.label}: ${count(d.used)}`).join(', ') }, week.map((d) => {
+    el('div', {}, el('h3', {}, period === 'total' ? 'Day by day, the last 30' : `Last ${days.length} days, day by day`), el('div', { class: 'days', role: 'img', 'aria-label': days.map((d) => `${d.label}: ${count(d.used)}`).join(', ') }, days.map((d) => {
       const bar = el('i', { title: `${d.label}: ${count(d.used)}` })
       bar.style.height = `${(d.used / top) * 100}%`
       return bar
     }))),
     el('h3', {}, 'Finished work'),
-    ...log.slice(0, 60).map((l) => el('div', { class: 'log' }, el('span', {}, `${l.who}: ${l.title}`, el('span', { class: 'meta' }, ` ${when(l.at)}${l.ok ? '' : ', not finished'}`)), el('b', {}, `+${count(spent(l.tokens))}`))),
-    !log.length && el('p', { class: 'empty' }, 'Each piece of work is added here when it ends.'),
+    ...done.slice(0, 60).map((l) => el('div', { class: 'log' }, el('span', {}, `${l.who}: ${l.title}`, el('span', { class: 'meta' }, ` ${when(l.at)}${l.ok ? '' : ', not finished'}`)), el('b', {}, `+${count(spent(l.tokens))}`))),
+    !done.length && el('p', { class: 'empty' }, 'Each piece of work is added here when it ends.'),
   ]
 }
 
@@ -398,7 +430,7 @@ function panel() {
     if (held) $(held).focus()
   }
   // Leave the panel alone while nothing in it changed, so buttons and open folds don't jump.
-  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id)], usage: [state.usage, state.settings.dailyBudget] }[tab]
+  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id)], usage: [period, state.usage, state.settings.dailyBudget] }[tab]
   const key = tab + JSON.stringify(about)
   if (key === drawn) return
   const box = $('panel')

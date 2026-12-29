@@ -31,7 +31,12 @@ export const STAFF = [
   { id: 'gus', name: 'Gus', role: 'Shipping', dept: 'dock', trait: 'careful with boxes' },
 ]
 
-export const TEMP_NAMES = [
-  'Pip', 'Ada', 'Milo', 'Suki', 'Hugo', 'Ines', 'Omar', 'Wren', 'Kit', 'Lena', 'Taro', 'Bea',
-  'Nico', 'Yuna', 'Sol', 'Fern', 'Ivo', 'Maya', 'Rex', 'Opal', 'Jae', 'Cleo', 'Finn', 'Zuri',
-]
+/** For people nobody picked a name for, such as a stand-in when everyone is busy. */
+export const TEMP_NAMES = `
+  Pip Ada Milo Suki Hugo Ines Omar Wren Kit Lena Taro Bea Nico Yuna Sol Fern Ivo Maya Rex Opal Jae Cleo Finn Zuri
+  Anouk Tariq Saoirse Kofi Priya Mateo Linnea Dmitri Amara Haruto Zofia Idris Marisol Bjorn Leilani Emre Tova Rohan Paloma Lucien
+  Nkechi Soren Farah Tomas Mei Alasdair Yara Cosmo Ingrid Jomo Delphine Arlo Shirin Mikko Talia Casimir Hana Osman Beatrix Kwame
+  Lotte Rafael Sunniva Anil Petra Moses Eun Isolde Dario Nilufar Gideon Winnie Tadeo Roshni Magnus Oksana Femi Clementine Yusuf Astrid
+  Bodhi Carmen Lars Adaeze Minho Sabine Ruben Tamsin Hector Aiko Basil Noemi Kenji Philippa Zane Ximena Alba Thabo Greta Rosalind
+  Sami Odette Vikram Pilar Caspian Mirela Ansel Dalia Seo Ottilie Javier Birdie Enzo Nadia Laszlo Hester Akio Zelda Bram Solveig
+`.trim().split(/\s+/)
