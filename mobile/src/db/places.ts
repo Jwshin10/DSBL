@@ -1,4 +1,4 @@
-import type { Coordinate, LockedPlace, Place } from '@/core/types';
+import type { Coordinate, LockedPlace, Place, Seal } from '@/core/types';
 
 import type { Db } from './types';
 
@@ -13,8 +13,8 @@ export function getPlace(db: Db, id: string): Place | null {
 /** What screens may know about any place: nothing about its content. */
 export function placeSummaries(db: Db): LockedPlace[] {
   return db
-    .all<{ id: string; name: string | null; latitude: number; longitude: number; n: number }>(
-      `SELECT p.id, p.name, p.latitude, p.longitude, COUNT(m.id) AS n
+    .all<{ id: string; name: string | null; latitude: number; longitude: number; seal: Seal | null; n: number }>(
+      `SELECT p.id, p.name, p.latitude, p.longitude, p.seal, COUNT(m.id) AS n
        FROM place p LEFT JOIN memory m ON m.placeID = p.id GROUP BY p.id`,
     )
     .map((r) => ({
@@ -22,6 +22,7 @@ export function placeSummaries(db: Db): LockedPlace[] {
       name: r.name,
       coordinate: { latitude: r.latitude, longitude: r.longitude },
       memoryCount: r.n,
+      seal: r.seal,
     }));
 }
 
@@ -40,6 +41,10 @@ export function insertPlace(
 
 export function setPlaceName(db: Db, id: string, name: string | null): void {
   db.run('UPDATE place SET name = ? WHERE id = ?', [name, id]);
+}
+
+export function setPlaceSeal(db: Db, id: string, seal: Seal | null): void {
+  db.run('UPDATE place SET seal = ? WHERE id = ?', [seal, id]);
 }
 
 type PlaceTime = 'firstReturnAt' | 'lastOpenedAt' | 'lastNotifiedAt' | 'lastExitAt';

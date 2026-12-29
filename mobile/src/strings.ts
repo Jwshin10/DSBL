@@ -96,10 +96,26 @@ export const strings = {
     friendsWaiting: (n: number) => `Friends, ${plural(n, 'request')} waiting`,
     openHintFriend: (name: string) => `Something from ${name} is here.`,
     returnFriend: (name: string) => `${name} left something here`,
-    pin: (name: string, count: number, open: boolean, distance: string | null, friend?: string) =>
-      [name, friend && `from ${friend}`, open ? 'open' : 'locked', plural(count, 'memory', 'memories'), distance && `${distance} away`]
+    pin: (name: string, count: number, open: boolean, distance: string | null, friend?: string, seal?: string) =>
+      [name, seal && `${seal} seal`, friend && `from ${friend}`, open ? 'open' : 'locked', plural(count, 'memory', 'memories'), distance && `${distance} away`]
         .filter(Boolean)
         .join(', '),
+  },
+
+  seal: {
+    choose: 'Choose a seal',
+    change: 'Change seal',
+    none: 'No seal',
+    names: {
+      heart: 'Heart',
+      star: 'Star',
+      cat: 'Cat',
+      leaf: 'Leaf',
+      cup: 'Cup',
+      music: 'Music note',
+      house: 'House',
+      sun: 'Sun',
+    },
   },
 
   place: {

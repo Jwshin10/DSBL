@@ -23,6 +23,7 @@ jest.mock('@/ui', () => {
   const { Pressable, Text, View } = jest.requireActual('react-native');
   return {
     Sheet: View,
+    space: {},
     T: Text,
     Button: ({ label, onPress }: { label: string; onPress: () => void }) => (
       <Pressable onPress={onPress}>
@@ -33,7 +34,7 @@ jest.mock('@/ui', () => {
 });
 
 const at = { latitude: 40.01, longitude: -73.9712 };
-const place = { id: 'p', name: 'Pier', coordinate: at, friend: null, fetched: null, distance: 900, open: false, near: false, memoryCount: 1 };
+const place = { id: 'p', name: 'Pier', coordinate: at, friend: null, fetched: null, distance: 900, open: false, near: false, memoryCount: 1, seal: null };
 const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
 const url = (c: typeof at) => `http://maps.apple.com/?daddr=${c.latitude.toFixed(6)},${c.longitude.toFixed(6)}`;
 

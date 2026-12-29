@@ -98,6 +98,8 @@ export const migrations: readonly string[] = [
     DELETE FROM cardSpot WHERE memoryID = OLD.id;
   END;
   `,
+  // 4: a symbol of the user's choosing on a place
+  `ALTER TABLE place ADD COLUMN seal TEXT`,
 ];
 
 export function migrate(db: Db, steps: readonly string[] = migrations): void {
