@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS = {
   maxWaiting: 5,
   maxIdeas: 3,
   stopAtPlanPercent: 60,
+  realTime: false, // the city outside has its own day of 24 minutes, unless the owner wants the real time of day
   models: { builder: 'sonnet', reviewer: 'opus', scout: 'sonnet', talk: 'haiku' },
 }
 
@@ -1334,6 +1335,7 @@ export class Office {
   setting(patch) {
     const { settings } = this.state
     if (typeof patch.autopilot === 'boolean') settings.autopilot = patch.autopilot
+    if (typeof patch.realTime === 'boolean') settings.realTime = patch.realTime
     // Until the plan can be read again.
     if (patch.withoutPlan === true) settings.withoutPlan = true
     if (Object.hasOwn(prompts.MODES, patch.mode ?? '') && patch.mode !== settings.mode) {

@@ -1,6 +1,7 @@
 // The page: meters, panels and dialogs around the office floor. It shows what the office says and
 // sends back what the owner decides. Everything written by an agent is put in as text, never as HTML.
 
+import { asDate, hourOf, partOf } from './daytime.js'
 import { portrait } from './people.js'
 import { badge } from './props.js'
 import { createScene, REWARDS } from './scene.js'
@@ -548,7 +549,7 @@ function settings() {
     e.preventDefault()
     const f = new FormData(form)
     const body = { models: {} }
-    for (const [k, v] of f) k.startsWith('model-') ? (body.models[k.slice(6)] = v) : (body[k] = Number(v))
+    for (const [k, v] of f) k === 'realTime' ? (body.realTime = v === 'yes') : k.startsWith('model-') ? (body.models[k.slice(6)] = v) : (body[k] = Number(v))
     if (await send('setting', body)) dialog.close()
   } },
   el('div', { class: 'fields' },
@@ -559,7 +560,8 @@ function settings() {
     model('builder', 'Who does the work', 'Used by the departments.'),
     model('reviewer', 'Who checks the work', 'Reviews each change before it reaches you.'),
     model('scout', 'Who finds ideas', 'Used by Theo.'),
-    model('talk', 'Who talks', 'Used by Mina, the groups and board meetings.')),
+    model('talk', 'Who talks', 'Used by Mina, the groups and board meetings.'),
+    el('label', {}, el('span', {}, 'Time outside', el('small', {}, 'Only changes how the city looks, and the clocks.')), el('select', { name: 'realTime' }, el('option', { value: 'no', selected: !s.realTime }, 'Office time, a day in 24 minutes'), el('option', { value: 'yes', selected: Boolean(s.realTime) }, 'Your real time')))),
   el('div', { class: 'row' }, el('button', { class: 'main' }, 'Save'), closer('Cancel')))
   show(el('h2', {}, 'Settings'), form)
 }
@@ -580,7 +582,33 @@ function welcome() {
 
 // ---- Keeping up ----------------------------------------------------------------
 
-const scene = createScene($('scene'), { onPick: about })
+// When the office's own day began. Until the office opens it waits at seven in the morning.
+let dayBegan = null
+const hour = () => hourOf({ real: state?.settings.realTime, since: dayBegan })
+const scene = createScene($('scene'), { onPick: about, hour })
+
+const FACES = {
+  morning: ['......#......', '.#...###...#.', '..#.#####.#..', '...#######...', '..#########..', '#############'],
+  day: ['......#......', '.#....#....#.', '..#..###..#..', '....#####....', '...#######...', '##.#######.##', '...#######...', '....#####....', '..#..###..#..', '.#....#....#.', '......#......'],
+  sunset: ['......#......', '..#..###..#..', '....#####....', '...#######...', '..#########..', '.............', '#############', '.............', '..#########..'],
+  night: ['....####.....', '...###.......', '..###......#.', '.####........', '.####........', '.####....#...', '.#####.......', '..#####...##.', '...#########.', '.....#####...'],
+}
+/** The clock at the top. Its label says whose time it shows. */
+function daytime() {
+  const real = state.settings.realTime
+  const [now, box] = [hour(), $('daytime')]
+  const text = clock(asDate(now))
+  if (box.dataset.shows === `${real}${text}`) return
+  box.dataset.shows = `${real}${text}`
+  box.title = real ? 'Your real time. The city outside follows it. You can change that in Settings.' : 'Only the city outside follows this time: a day in the office takes 24 minutes. Everything else here shows your real time.'
+  box.querySelector('span').textContent = real ? 'Real time' : 'Office time'
+  box.querySelector('time').textContent = text
+  const part = partOf(now)
+  const paint = box.querySelector('canvas').getContext('2d')
+  paint.clearRect(0, 0, 13, 13)
+  paint.fillStyle = { morning: '#ffbf8a', day: '#ffd95e', sunset: '#ff9160', night: '#e9e4ff' }[part]
+  FACES[part].forEach((row, y) => [...row].forEach((c, x) => c === '#' && paint.fillRect(x, y + Math.floor((13 - FACES[part].length) / 2), 1, 1)))
+}
 
 const waiting = (s) => s.pitches.filter((p) => p.status === 'open').length + s.jobs.filter((j) => ['ready', 'held'].includes(j.status)).length
 
@@ -615,6 +643,8 @@ function update(next, isOpen) {
   panel()
   recent()
   now()
+  if (isOpen) dayBegan ??= Date.now()
+  daytime()
   scene.update(next, isOpen)
   if (opened === null) lock(!isOpen)
   if (opened) welcome()
@@ -622,6 +652,8 @@ function update(next, isOpen) {
 
 $('open').addEventListener('click', () => {
   lock(false)
+  dayBegan = Date.now()
+  daytime()
   scene.enter()
   window.office.open()
 })
@@ -714,8 +746,9 @@ act = async (body) => {
 }
 window.office.onState(update)
 
-// The stopwatch runs on its own, so the rest of the panel stays still.
+// The clock and the stopwatch run on their own, so the rest of the page stays still.
 setInterval(() => {
+  if (state) daytime()
   for (const node of document.querySelectorAll('time[data-job]')) {
     const job = state.jobs.find((j) => j.id === node.dataset.job)
     if (job?.phase) node.textContent = stopwatch(job)

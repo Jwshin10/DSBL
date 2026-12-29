@@ -39,10 +39,12 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 | Lobby | Mina's desk, new employees arriving, and one parcel for each idea (pink ribbon) or finished piece of work (cream ribbon) waiting for you. Gus carries them in, and out again once you have dealt with them |
 | Coding Department | Builders at work on what the app does and how it looks, and reviewers checking it. Sonnet writes and Opus reviews, unless you change that in Settings |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |
-| Conference Room | Planning and talks with you, ideas on the screen, and the shared notebook |
+| Conference Room | Theo planning and the board meeting, ideas on the screen, and the shared notebook. Everyone else talks with you from wherever they are |
 | Break Room and lobby | Whoever is free: with a coffee, asleep on a sofa, at the arcade, dancing, or on a stroll |
 
 Only people at work hold a desk. When a room is full, they take a free seat in another one.
+
+Outside, a day passes in 24 minutes: the office opens at seven in the morning, and the sky and the city go through day, sunset and night. The clock at the top says **Office time**, and the one on the lobby wall agrees with it. It is only for looks. Chats, jobs, usage and plan limits run on your real time. In Settings you can let the city follow your real time instead.
 
 ## Talking to people
 
@@ -84,6 +86,7 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | The floor and the people | `public/scene.js`, `public/people.js`, and `public/props.js` for rewards and small pictures |
 | The lights: which rooms have a switch, and when | `public/scene.js`, `LIGHTS` and `lamps` |
 | The picture of the rooms | `public/floor.webp` with the lights on, `public/floor-dark.webp` with them off (places in `scene.js` are measured in its pixels) |
-| The city beside the building, shown in wide windows | `public/city.webp` by day, `public/city-dark.webp` by night: the left side, then the right side |
+| The city around the building | `public/city.webp` by day, `public/city-dark.webp` by night, both open where the sky is |
+| The sky and the light at each hour | `public/daytime.js`, `SKY` |
 
 `npm test` runs the tests, which use no tokens. To remove the office, delete the desktop icon and the `.agent-office` folder.

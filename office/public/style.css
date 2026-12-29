@@ -35,6 +35,11 @@ button.quiet:hover { background: var(--cream); }
 header { display: flex; align-items: center; gap: 10px 26px; padding: 11px 18px 12px; flex-wrap: wrap; background: #fff4de; box-shadow: 0 5px 0 var(--wood), 0 7px 0 var(--ink); position: relative; }
 .brand h1 { font: 400 33px/1 var(--sign); letter-spacing: .01em; }
 .brand p { color: var(--soft); font-size: 13px; margin-top: 2px; }
+/* The clock: a small dark sign, so it isn't taken for one of the buttons */
+.daytime { display: flex; align-items: center; gap: 9px; margin: 2px; padding: 4px 11px 5px 9px; background: #2c2744; color: #fff3cf; box-shadow: var(--edge), inset 0 2px 0 #4a4370; }
+.daytime canvas { width: 26px; height: 26px; image-rendering: pixelated; }
+.daytime span { display: block; font-size: 12px; line-height: 1.2; color: #c9c1e6; }
+.daytime time { display: block; min-width: 4.1em; font: 400 25px/1 var(--sign); white-space: nowrap; }
 .mode { display: flex; background: #ead9b8; box-shadow: var(--edge); margin: 2px; }
 .mode button { margin: 0; background: none; box-shadow: none; color: #5c4c3c; padding: 7px 17px 8px; }
 .mode button:hover { background: #f4e8cf; }
