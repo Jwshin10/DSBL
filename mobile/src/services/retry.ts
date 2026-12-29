@@ -4,8 +4,10 @@ import type { FriendsState } from './friends';
 
 /** Whether something is waiting for the server, or a friend's place that is open failed to load. */
 export function waitingForSignal(
-  { waiting, backup }: Pick<FriendsState, 'waiting' | 'backup'>, failedPlaces: number,
+  { waiting, backup, overview }: Pick<FriendsState, 'waiting' | 'backup' | 'overview'>, failedPlaces: number,
 ) {
+  // With backup off, a count of copies is out of date until the server is asked again.
+  if (!backup.on && overview?.backup) return true;
   // `restoring` is null while it isn't known how much is left.
   return waiting > 0 || backup.waiting > 0 || backup.removing > 0 || backup.restoring !== 0 || failedPlaces > 0;
 }

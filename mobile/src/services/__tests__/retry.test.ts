@@ -5,11 +5,14 @@ import { createRetrier, waitingForSignal } from '../retry';
 const DONE = { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 };
 
 test('knows when something is left over', () => {
-  expect(waitingForSignal({ waiting: 0, backup: DONE }, 0)).toBe(false);
-  expect(waitingForSignal({ waiting: 1, backup: DONE }, 0)).toBe(true);
-  expect(waitingForSignal({ waiting: 0, backup: DONE }, 1)).toBe(true);
+  expect(waitingForSignal({ waiting: 0, overview: null, backup: DONE }, 0)).toBe(false);
+  expect(waitingForSignal({ waiting: 1, overview: null, backup: DONE }, 0)).toBe(true);
+  expect(waitingForSignal({ waiting: 0, overview: null, backup: DONE }, 1)).toBe(true);
+  const overview = { username: 'me', friends: [], incoming: [], outgoing: [], blocked: [], backup: 2 };
+  expect(waitingForSignal({ waiting: 0, overview, backup: DONE }, 0)).toBe(true);
+  expect(waitingForSignal({ waiting: 0, overview, backup: { ...DONE, on: true } }, 0)).toBe(false);
   for (const left of [{ waiting: 1 }, { removing: 1 }, { restoring: 2 }, { restoring: null }]) {
-    expect(waitingForSignal({ waiting: 0, backup: { ...DONE, ...left } }, 0)).toBe(true);
+    expect(waitingForSignal({ waiting: 0, overview: null, backup: { ...DONE, ...left } }, 0)).toBe(true);
   }
 });
 

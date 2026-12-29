@@ -474,6 +474,11 @@ export function createFriends(deps: {
     publish();
   }
 
+  /** Copies removed since the server last said how many there are. */
+  async function recount() {
+    if (!backupOn() && snapshot.overview?.backup) await refreshOverview();
+  }
+
   async function refreshPlaces() {
     const me = accountID;
     if (!me || !snapshot.overview?.username) return;
@@ -529,7 +534,13 @@ export function createFriends(deps: {
         },
       ], 2, (work) => work());
       // Sync may just have removed the copies it counted.
-      if (!backupOn() && snapshot.overview?.backup) await refreshOverview();
+      await recount();
+    },
+
+    /** What had no signal, tried again. */
+    async retry() {
+      await sync();
+      await recount();
     },
 
     sendCode: backend.sendCode,

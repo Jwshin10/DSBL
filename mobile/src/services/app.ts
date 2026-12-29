@@ -108,7 +108,7 @@ const failedPlaces = () => gate.getSnapshot().places.filter((p) => p.friend && p
 /** What had no signal is tried again while the app is open. */
 const retrier = createRetrier({
   pending: () => waitingForSignal(friends.getSnapshot(), failedPlaces().length),
-  attempt: () => Promise.all([friends.sync(), ...failedPlaces().map((p) => fetchFriendPlace(p.id, true))]),
+  attempt: () => Promise.all([friends.retry(), ...failedPlaces().map((p) => fetchFriendPlace(p.id, true))]),
 });
 
 /** Without a connection, this is left to `retrier`. */
@@ -240,7 +240,8 @@ export async function enterForeground() {
   refreshArrivals();
   scan();
   refreshFriends();
-  retrier.start();
+  // Not if the app was left while the location was starting.
+  if (foreground) retrier.start();
   fillNames().catch(() => undefined);
 }
 

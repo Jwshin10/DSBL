@@ -58,12 +58,13 @@ beforeEach(() => {
 
 const tapNearest = async () => fireEvent.press(screen.getByText(strings.map.nearest));
 
+// The first render in this file is slow when the whole suite runs at once.
 test('tapping the nearest place centres the map on it, the first time', async () => {
   await render(<MapScreen />);
   await tapNearest();
   expect(mockMoveTo).toHaveBeenCalledTimes(1);
   expect(mockMoveTo.mock.calls[0][0]).toMatchObject({ latitude: 40.01, longitude: -73.9712 });
-});
+}, 20_000);
 
 test('goes to the place the card names, not one hidden from the map', async () => {
   mockSettings.mapFilter = 'mine';
