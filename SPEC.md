@@ -394,6 +394,8 @@ Without these limits, a memory saved at home would notify every evening.
 | **Nearby** | People within about 150 m who have this screen open |
 | **Developer** | Fake location and live distances. Development only |
 
+Tapping a place that is locked and not nearby offers **Directions**, which opens a route in Apple Maps. Only a coordinate is sent: no names and nothing about the memory. With far places shown as glows it is the rough area, and the button says **Directions to the area**.
+
 There is no search and no list of memories, by design.
 
 ### Asking for permission

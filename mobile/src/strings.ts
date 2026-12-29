@@ -115,6 +115,8 @@ export const strings = {
     seeMany: 'Place names:',
     sharedBy: (name: string) => `Shared by ${name}`,
     lockedFriend: 'Locked until you’re there',
+    directions: 'Directions',
+    directionsToArea: 'Directions to the area',
     remove: 'Remove from my map',
     removeTitle: (name: string) => `Remove ${name} from your map?`,
     removeBody: (friend: string) => `You won’t be able to open what ${friend} left there.`,
