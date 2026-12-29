@@ -11,6 +11,10 @@ export type MemoryKind = 'photo' | 'video' | 'note';
 export type LocationSource = 'photoMetadata' | 'currentLocation' | 'userPicked';
 export type Decision = 'pending' | 'saved' | 'skipped';
 
+/** The symbols a place can be sealed with. The user's own choice, not memory content. */
+export const SEALS = ['heart', 'star', 'cat', 'leaf', 'cup', 'music', 'house', 'sun'] as const;
+export type Seal = (typeof SEALS)[number];
+
 export type Place = Coordinate & {
   id: string;
   name: string | null;
@@ -19,6 +23,7 @@ export type Place = Coordinate & {
   lastOpenedAt: number | null;
   lastNotifiedAt: number | null;
   lastExitAt: number | null;
+  seal: Seal | null;
 };
 
 /**
@@ -30,6 +35,7 @@ export type LockedPlace = {
   name: string | null;
   coordinate: Coordinate;
   memoryCount: number;
+  seal: Seal | null;
 };
 
 export type IgnoredArea = Coordinate & { id: string; name: string | null; radius: number };

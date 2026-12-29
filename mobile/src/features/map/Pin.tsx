@@ -13,6 +13,7 @@ import { At, useMapState } from './MapIcons';
 
 /** Smallest share of its size a pin shrinks to when the map is zoomed out. */
 const LEAST = 0.28;
+const BADGE = 22;
 
 type Props = { place: PlaceView; selected: boolean; onPress: (id: string) => void };
 
@@ -37,6 +38,7 @@ export const Pin = memo(
           open,
           place.distance === null ? null : formatDistance(place.distance),
           friend?.username,
+          place.seal ? strings.seal.names[place.seal] : undefined,
         )}
       >
         <View style={styles.area}>
@@ -62,6 +64,12 @@ export const Pin = memo(
                 {memoryCount}
               </Text>
             )}
+            {place.seal && (
+              <View style={styles.seal}>
+                <PixelDisc size={BADGE} fill={theme.surface} line={theme.line} />
+                <Icon name={`seal-${place.seal}`} size={16} />
+              </View>
+            )}
           </View>
         </View>
       </At>
@@ -72,6 +80,7 @@ export const Pin = memo(
     a.onPress === b.onPress &&
     a.place.open === b.place.open &&
     a.place.name === b.place.name &&
+    a.place.seal === b.place.seal &&
     a.place.memoryCount === b.place.memoryCount &&
     a.place.coordinate.latitude === b.place.coordinate.latitude &&
     a.place.coordinate.longitude === b.place.coordinate.longitude,
@@ -92,5 +101,9 @@ const styles = StyleSheet.create({
   // The icons have room around them already.
   pin: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', paddingBottom: 2 },
   beside: { marginLeft: -3 },
+  seal: {
+    position: 'absolute', top: -8, right: -9, width: BADGE, height: BADGE,
+    alignItems: 'center', justifyContent: 'center',
+  },
   count: { fontFamily: PIXEL_FONT, fontSize: 17, lineHeight: 18, marginLeft: 1 },
 });

@@ -29,7 +29,7 @@ test('a locked place carries no content', async () => {
   fixAt(500);
   const [place] = gate.getSnapshot().places;
   expect(Object.keys(place!).sort()).toEqual([
-    'coordinate', 'distance', 'fetched', 'friend', 'id', 'memoryCount', 'name', 'near', 'open',
+    'coordinate', 'distance', 'fetched', 'friend', 'id', 'memoryCount', 'name', 'near', 'open', 'seal',
   ]);
   expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
 });
@@ -214,6 +214,14 @@ describe('correcting a location', () => {
     await save(offset(park, 400, 0));
     gate.moveMemories([memoryID], park, 'New spot');
     expect(names()).toEqual(['Home', 'New spot']);
+  });
+  test('a seal shows on a locked place and moves along with the whole place', async () => {
+    const { gate, save } = await setup();
+    const { memoryID, placeID } = await save();
+    gate.setSeal(placeID, 'leaf');
+    expect(gate.getSnapshot().places).toMatchObject([{ open: false, seal: 'leaf' }]);
+    gate.moveMemories([memoryID], offset(park, 200, 0), null);
+    expect(gate.getSnapshot().places).toMatchObject([{ seal: 'leaf' }]);
   });
   test('moving next to another place joins it', async () => {
     const { gate, save } = await setup();
