@@ -476,14 +476,24 @@ test('a specialist hired for one task goes home when it is done', async () => {
   assert.notEqual(job.by, 'Ravi')
 })
 
-test('work on the look goes to Design, and the two building departments help each other out', async () => {
-  const { office } = setup({ build: () => new Promise(() => {}) })
-  const look = ask(office, { dept: 'design', area: 'map' })
-  const code = ask(office, { area: 'friends' })
-  const more = ask(office, { dept: 'design', area: 'profile' })
-  assert.equal(look.staffId, 'iris')
-  assert.equal(office.person(code.staffId).dept, 'coding')
-  assert.equal(office.person(more.staffId).dept, 'coding')
+test('what an older office saved for Design now belongs to Coding, and nothing is lost', () => {
+  const job = (id, dept) => ({ id, at: 1, title: id, brief: 'b', dept, lane: 'fix', area: 'map', status: 'ready', notes: [], tokens: {}, times: {} })
+  const { office } = setup({ saved: {
+    jobs: [job('j1', 'design'), job('j2', 'research')],
+    pitches: [{ id: 'p1', title: 'Seasons', dept: 'design', lane: 'big', urgent: false, status: 'open' }],
+    hired: [{ id: 'e1', name: 'Pip', role: 'Animator', dept: 'design', trait: 'x', desk: 'guest-1' }],
+    chat: [{ id: 'c1', at: 1, from: 'owner', to: 'design', room: 'design', text: 'Blue?' }, { id: 'c2', at: 2, from: 'iris', to: null, room: 'design', text: 'Blue.' }, { id: 'c3', at: 3, from: 'ravi', to: null, room: 'coding', text: 'Done.' }],
+    usage: { days: { '2026-12-28': { input: 5, runs: 2, byDept: { design: 30, coding: 12, board: 4 } }, '2026-12-27': { runs: 1, byDept: { board: 4 } } }, log: [{ id: 'u1', who: 'Iris', dept: 'design', tokens: {} }] },
+  } })
+  const { state } = office
+  assert.deepEqual(state.jobs.map((j) => j.dept), ['coding', 'research'])
+  assert.equal(state.pitches[0].dept, 'coding')
+  assert.equal(office.person('e1').dept, 'coding')
+  assert.equal(office.person('iris').role, office.person('ravi').role)
+  assert.deepEqual(state.chat.map(chatOf), ['coding', 'coding', 'coding'])
+  assert.deepEqual(state.usage.days['2026-12-28'], { input: 5, runs: 2, byDept: { board: 4, coding: 42 } })
+  assert.deepEqual(state.usage.days['2026-12-27'].byDept, { board: 4 })
+  assert.equal(state.usage.log[0].dept, 'coding')
 })
 
 const chat = (office, id) => office.state.chat.filter((c) => chatOf(c) === id)
@@ -520,11 +530,11 @@ test('one quick run answers a group, and only its members speak', async () => {
 
 test('a group can start work, or send one person to look, who answers in the group', async () => {
   const { office, calls } = setup({ group: (t) => {
-    t.start_work.run({ title: 'Blue pins', brief: 'b', department: 'design', area: 'map', size: 'fix' })
+    t.start_work.run({ title: 'Blue pins', brief: 'b', department: 'coding', area: 'map', size: 'fix' })
     t.ask_to_look.run({ who: 'Iris', question: 'Which blue?' })
   } })
-  office.talk({ to: 'design', text: 'Make the pins blue. Which blue is it now?' })
-  await until(() => chat(office, 'design').some((c) => c.from === 'iris'), 'Iris answers in the group')
+  office.talk({ to: 'coding', text: 'Make the pins blue. Which blue is it now?' })
+  await until(() => chat(office, 'coding').some((c) => c.from === 'iris'), 'Iris answers in the group')
   assert.equal(chat(office, 'iris').length, 0)
   assert.equal(office.state.jobs[0].title, 'Blue pins')
   assert.ok(calls.some((c) => /Which blue\?/.test(c.prompt) && c.kind === 'study'))

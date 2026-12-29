@@ -57,6 +57,21 @@ export const chatOf = (line) => line.room ?? (line.from === 'owner' ? line.to : 
 /** Where people of the office speak to each other: their own group when they share one, or else in front of everyone. */
 const sharedRoom = (...people) => Object.keys(ROOMS).find((id) => id !== 'all' && people.every((p) => p && ROOMS[id].has(p))) ?? 'all'
 
+/** Design was a department of its own once. Its work, ideas, people, chat and token counts belong to Coding now. */
+function designJoinsCoding(saved) {
+  const moved = (list, key) => list?.map((item) => (item[key] === 'design' ? { ...item, [key]: 'coding' } : item))
+  const days = Object.entries(saved.usage?.days ?? {}).map(([day, { byDept, ...rest }]) => {
+    const { design = 0, ...others } = byDept ?? {}
+    return [day, { ...rest, byDept: design ? { ...others, coding: (others.coding ?? 0) + design } : others }]
+  })
+  return {
+    ...saved,
+    ...Object.fromEntries(['pitches', 'jobs', 'hired'].filter((name) => saved[name]).map((name) => [name, moved(saved[name], 'dept')])),
+    ...(saved.chat && { chat: moved(moved(saved.chat, 'room'), 'to') }),
+    ...(saved.usage && { usage: { ...saved.usage, days: Object.fromEntries(days), log: moved(saved.usage.log, 'dept') } }),
+  }
+}
+
 export class Office {
   /** `guarded(files)` returns the files only the owner may approve changes to. `publishes(files)` says if merging them reaches the owner's phone. */
   constructor({ config, brief = '', run, workspace, readPlan, checkHealth = async () => [], guarded = () => [], publishes = () => false, saved, onChange = () => {}, now = Date.now }) {
@@ -71,6 +86,7 @@ export class Office {
   }
 
   restore(saved) {
+    if (saved) saved = designJoinsCoding(saved)
     const settings = { ...DEFAULT_SETTINGS, ...saved?.settings, models: { ...DEFAULT_SETTINGS.models, ...saved?.settings?.models } }
     const state = {
       name: this.config.name,
@@ -554,13 +570,12 @@ export class Office {
     }
   }
 
-  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, team, specialist }) {
+  takeIdea(person, mode, { title, why, plan, improves, area, size, urgent, specialist }) {
     const isUrgent = urgent === 'yes'
-    const dept = builds(team) ? team : 'coding'
     if (mode === 'build' && size === 'fix' && !isUrgent) return { text: 'The office is on Build, so fixes wait. Pitch something new instead.' }
     if (mode === 'polish' && !improves?.trim() && !isUrgent) return { text: 'The office is improving what already exists. Name the existing feature this improves.' }
     const brief = `Why: ${clip(why, 400)}${improves ? `\n\nImproves: ${clip(improves, 60)}` : ''}\n\nPlan: ${clip(plan, 1800)}`
-    this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept, specialist, lane: size, urgent: isUrgent, status: 'open' })
+    this.state.pitches.unshift({ id: this.id('p'), at: this.now(), by: person.name, title: clip(title, 90), why: clip(why, 400), plan: clip(plan, 1800), brief, mode, area, dept: 'coding', specialist, lane: size, urgent: isUrgent, status: 'open' })
     this.trim('pitches', (p) => !['open', 'later'].includes(p.status))
     this.fillTray()
     this.changed()
@@ -713,14 +728,10 @@ export class Office {
         // No room for another employee: the builders do it themselves.
       }
     }
-    const near = (s) => s.dept === job.dept || (builds(job.dept) && builds(s.dept))
-    const free = this.state.staff.filter((s) => near(s) && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
+    const free = this.state.staff.filter((s) => s.dept === job.dept && !s.temp && s.status === 'idle' && (!s.hired || s.area === job.area || s.id === job.staffId))
     const before = free.find((s) => s.id === job.staffId) ?? free.find((s) => s.hired)
     if (!builds(job.dept)) return before ?? free[0] ?? this.bringIn({ dept: job.dept, role: 'Extra hands' })
-    // Designers and builders help each other out when their own people are busy.
-    const own = free.filter((s) => s.dept === job.dept)
-    const from = own.length ? own : free
-    return before ?? from.find((s) => this.memoryOf(s, job.area)) ?? from.find((s) => !this.state.memories[s.id]) ?? from[0]
+    return before ?? free.find((s) => this.memoryOf(s, job.area)) ?? free.find((s) => !this.state.memories[s.id]) ?? free[0]
   }
 
   /** Puts aside work that can't go on, and says why. The next job starts. */

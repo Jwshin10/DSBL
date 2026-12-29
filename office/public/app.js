@@ -39,7 +39,7 @@ function stopwatch(job) {
   return PHASES.filter(([k]) => times[k] >= 500).map(([k, word]) => `${word} ${span(times[k])}`).join(', ')
 }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
-const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Board and reviews', coding: 'Coding', design: 'Design', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
+const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Board and reviews', coding: 'Coding', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
 const STATUS = { idle: 'Free', thinking: 'Thinking', working: 'Working', scouting: 'Planning', meeting: 'In a meeting' }
 const JOB = { queued: 'Waiting to start', working: 'Being built', checking: 'Being checked', shipping: 'Going to GitHub', ready: 'Ready for you', merging: "Merging once GitHub's checks pass", held: 'Needs your yes', merged: 'Merged', filed: 'Read', stopped: 'Stopped', failed: 'Put aside', binned: 'Turned down' }
 const LANE = { fix: 'quick fix', feature: 'feature', big: 'big feature' }
@@ -237,7 +237,7 @@ function now() {
 const GROUPS = {
   all: ['Everyone', () => true],
   board: ['Board and Theo', (s) => s.dept === 'board' || s.id === 'theo'],
-  ...Object.fromEntries(['coding', 'design', 'research', 'marketing'].map((id) => [id, [DEPTS[id], (s) => s.dept === id]])),
+  ...Object.fromEntries(['coding', 'research', 'marketing'].map((id) => [id, [DEPTS[id], (s) => s.dept === id]])),
 }
 const chatOf = (line) => line.room ?? (line.from === 'owner' ? line.to : line.from)
 const linesOf = (id) => state.chat.filter((c) => chatOf(c) === id)
