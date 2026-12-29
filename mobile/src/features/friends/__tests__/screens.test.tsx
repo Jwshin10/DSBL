@@ -27,6 +27,8 @@ const mockFriends = {
   setAbout: jest.fn(async () => undefined),
   removeFriend: jest.fn(async () => undefined),
   requestFriend: jest.fn(async () => 'sent'),
+  sharedPlaces: jest.fn((): { placeID: string; count: number; stopping: number }[] => []),
+  stopSharing: jest.fn(),
   answerFriend: jest.fn(async () => undefined),
   refreshOverview: jest.fn(async () => undefined),
   nearby: jest.fn(async () => [BEN]),
@@ -172,6 +174,22 @@ describe('profiles', () => {
     expect(mockFriends.removeFriend).not.toHaveBeenCalled();
     await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
     expect(mockFriends.removeFriend).toHaveBeenCalledWith('ana');
+  });
+
+  test('a friend’s lists what you shared, and takes it back once confirmed', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockParams = { id: 'ana' };
+    mockGate.places = [{ id: 'y', name: 'Elm St', memoryCount: 3, distance: null, friend: null }];
+    mockFriends.sharedPlaces.mockReturnValueOnce([{ placeID: 'y', count: 2, stopping: 1 }]);
+    mockFriends.state = signedIn({ friends: [FRIEND] });
+    await render(<ProfileScreen />);
+    expect(screen.getByText('Elm St')).toBeTruthy();
+    expect(screen.getByText(strings.common.memories(2))).toBeTruthy();
+    expect(screen.getByText(strings.profile.stopping(1))).toBeTruthy();
+    await press(strings.profile.stop);
+    expect(mockFriends.stopSharing).not.toHaveBeenCalled();
+    await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
+    expect(mockFriends.stopSharing).toHaveBeenCalledWith('ana', 'y');
   });
 
   test('closes when they are no longer a friend', async () => {

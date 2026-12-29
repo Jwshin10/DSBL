@@ -448,6 +448,15 @@ export const strings = {
     shared: 'Shared with you',
     nothingShared: (name: string) => `${name} hasn’t shared a memory with you yet.`,
     showOnMap: (place: string) => `Show ${place} on the map`,
+    sharedByYou: 'Shared by you',
+    nothingSharedByYou: (name: string) => `You aren’t sharing any memories with ${name}.`,
+    stop: 'Stop sharing',
+    stopHint: (place: string) => `At ${place}`,
+    stopAll: 'Stop sharing all',
+    stopTitle: (place: string) => `Stop sharing ${place}?`,
+    stopAllTitle: (name: string) => `Stop sharing everything with ${name}?`,
+    stopBody: (name: string) => `You stay friends, and keep your memories. If you’re offline, this takes effect once you’re back online. One that ${name} has already opened may stay on their phone until they next open Linger.`,
+    stopping: (n: number) => `Stopping ${plural(n, 'memory', 'memories')}. Waiting to reach Linger’s server.`,
   },
 
   share: {
