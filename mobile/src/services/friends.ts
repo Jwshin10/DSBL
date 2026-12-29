@@ -168,6 +168,8 @@ export function createFriends(deps: {
   const { db, backend } = deps;
   const changed = createSignal();
   const content = new Map<string, { status: 'loading' | 'ready' | 'failed'; memories: OpenMemory[] }>();
+  /** Friends' places being fetched right now. */
+  const fetching = new Set<string>();
   // Known before the server answers, so friends are there when the app opens offline.
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
   /** Memories in the backup that aren't on this phone; null until counted. */
@@ -632,13 +634,22 @@ export function createFriends(deps: {
       });
     },
 
-    /** Fetches what is at a friend's place the user has reached. */
-    async load(id: string, at: Coordinate) {
+    /**
+     * Fetches what is at a friend's place the user has reached. An automatic retry is `quiet`: a
+     * place that failed says so until it succeeds, so the message doesn't come and go.
+     */
+    async load(id: string, at: Coordinate, quiet = false) {
       const place = friendsDb.getFriendPlace(db, id);
-      if (!place || content.get(id)?.status === 'loading') return;
+      const status = content.get(id)?.status;
+      if (!place || status === 'loading') return;
       const before = content.get(id)?.memories ?? [];
-      content.set(id, { status: before.length > 0 ? 'ready' : 'loading', memories: before });
-      deps.onPlaces();
+      if (!(quiet && status === 'failed')) {
+        content.set(id, { status: before.length > 0 ? 'ready' : 'loading', memories: before });
+        deps.onPlaces();
+      }
+      // Asked for during a quiet retry, it now shows as loading and that retry finishes it.
+      if (fetching.has(id)) return;
+      fetching.add(id);
       try {
         const rows = await backend.openFriendPlace(place.ownerID, place.placeID, at);
         const from = { id: place.ownerID, username: place.ownerName };
@@ -663,6 +674,8 @@ export function createFriends(deps: {
       } catch (error) {
         if (__DEV__) console.warn('Could not open a friend’s place', error);
         if (before.length === 0) content.set(id, { status: 'failed', memories: [] });
+      } finally {
+        fetching.delete(id);
       }
       deps.onPlaces();
     },

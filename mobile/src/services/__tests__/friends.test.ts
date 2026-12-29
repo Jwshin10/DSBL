@@ -679,3 +679,28 @@ describe('keeping count', () => {
     expect(friends.getSnapshot()).toEqual(before);
   });
 });
+
+test('a quiet retry keeps saying a friend’s place failed until it arrives', async () => {
+  const { friends, gate, goTo, server } = setup();
+  server.pins = [PIN];
+  await friends.refresh();
+  server.online = false;
+  gate.begin();
+  goTo(HERE);
+  await settle();
+  expect(friends.friendContent.status(PIN_ID)).toBe('failed');
+
+  const failing = friends.load(PIN_ID, HERE, true);
+  expect(friends.friendContent.status(PIN_ID)).toBe('failed');
+  await failing;
+
+  server.online = true;
+  const retry = friends.load(PIN_ID, HERE, true);
+  expect(friends.friendContent.status(PIN_ID)).toBe('failed');
+  // Try again pressed meanwhile.
+  await friends.load(PIN_ID, HERE);
+  expect(friends.friendContent.status(PIN_ID)).toBe('loading');
+  await retry;
+  expect(friends.friendContent.status(PIN_ID)).toBe('ready');
+  expect(server.opened).toBe(1);
+});

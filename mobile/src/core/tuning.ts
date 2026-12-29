@@ -4,6 +4,10 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const tuning = {
+  /** How soon sharing, backup and a friend's place that failed are tried again (ms). */
+  retryEvery: 30_000,
+  /** The wait doubles while it keeps failing, up to this (ms). */
+  retryAtMost: 4 * MINUTE,
   /** Characters in a note. The server accepts no more. */
   noteMaxLength: 20_000,
   /**
