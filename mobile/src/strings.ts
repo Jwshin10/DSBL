@@ -246,6 +246,8 @@ export const strings = {
     compassPoor: 'The compass isn’t sure yet, so memories are just in front of you. Move your phone in a figure of eight, away from metal.',
     nextSet: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,
     showNext: 'Show the next ones',
+    readMore: 'Read more',
+    showLess: 'Show less',
     gallery: 'Show as gallery',
     camera: 'Show in camera',
     askTitle: 'See it where it happened',
