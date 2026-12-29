@@ -1,7 +1,7 @@
 import { useEvent } from 'expo';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ import { previews } from '@/services/native/previews';
 import type { PreviewKind } from '@/services/previews';
 import { strings } from '@/strings';
 import { darkTheme, RoundButton, space, T } from '@/ui';
+import { ZoomablePhoto } from '@/ui/ZoomablePhoto';
 
 /**
  * A photo or video that hasn't been saved yet, full screen. Never for saved memories: those only
@@ -33,6 +34,9 @@ export function LargeView({
   const [wantsFile, setWantsFile] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The library hands over a picture only as big as the screen, so zooming fetches the file.
+  const [sharp, setSharp] = useState<string | null>(null);
+  const askedSharp = useRef(false);
   // The tile's small picture, shown until the real one is there.
   const still = previews.ready(uri);
 
@@ -55,6 +59,13 @@ export function LargeView({
     } else setFailed(true);
   }
 
+  function onZoom(zoomed: boolean) {
+    if (!zoomed || askedSharp.current || !source?.startsWith('ph://')) return;
+    askedSharp.current = true;
+    // Without the file, the picture already there stays.
+    photos.file(uri).then(setSharp, () => undefined);
+  }
+
   return (
     <Modal visible onRequestClose={onClose}>
       <View style={styles.page} accessibilityViewIsModal onAccessibilityEscape={onClose}>
@@ -62,16 +73,15 @@ export function LargeView({
           <Image source={still} contentFit="contain" style={StyleSheet.absoluteFill} />
         )}
         {!failed && source && kind === 'photo' && (
-          <Image
+          <ZoomablePhoto
             // A new view for the second try, so the first one's error can't count against it.
             key={source}
-            source={source}
+            source={sharp ?? source}
+            onZoom={onZoom}
             placeholder={still}
             placeholderContentFit="contain"
-            contentFit="contain"
-            style={StyleSheet.absoluteFill}
             onLoad={() => setLoaded(true)}
-            onError={onError}
+            onError={sharp ? () => setSharp(null) : onError}
             accessible
             accessibilityLabel={label}
           />

@@ -17,6 +17,7 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState(0);
+  const [zoomed, setZoomed] = useState<string | null>(null);
   const pages = useMemo(() => oldestFirst(memories), [memories]);
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
     const index = viewableItems[0]?.index;
@@ -29,6 +30,8 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
         data={pages}
         horizontal
         pagingEnabled
+        // Dragging a zoomed photo moves around it instead of turning the page.
+        scrollEnabled={zoomed === null || zoomed !== pages[current]?.id}
         showsHorizontalScrollIndicator={false}
         keyExtractor={(m) => m.id}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
@@ -38,7 +41,11 @@ export function Gallery({ memories }: { memories: OpenMemory[] }) {
         windowSize={3}
         renderItem={({ item, index }) => (
           <View style={{ width, height }}>
-            <MemoryPage memory={item} active={index === current}>
+            <MemoryPage
+              memory={item}
+              active={index === current}
+              onZoom={(next) => setZoomed(next ? item.id : null)}
+            >
               <MemoryActions memory={item} onGone={() => undefined} />
             </MemoryPage>
           </View>

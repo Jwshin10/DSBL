@@ -1,7 +1,6 @@
 import { useEvent } from 'expo';
-import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,33 +11,39 @@ import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { darkTheme, space, T } from '@/ui';
 import { formatDate } from '@/ui/format';
+import { ZoomablePhoto } from '@/ui/ZoomablePhoto';
 
 import { NoteCaption } from './NoteCaption';
 
 /** One open memory, full screen. Only the `active` one plays. */
 export function MemoryPage({
-  memory, active, children,
+  memory, active, onZoom, children,
 }: {
   memory: OpenMemory;
   active: boolean;
+  onZoom?: (zoomed: boolean) => void;
   children?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const date = useMemo(() => formatDate(memory.capturedAt, memory.timeZoneID), [memory.capturedAt, memory.timeZoneID]);
   const caption = `${memory.from ? `${strings.look.from(memory.from.username)} · ` : ''}${date} · ${strings.ago(howLongAgo(memory.capturedAt, clock.now()))}`;
   const isNote = memory.kind === 'note';
+  const [zoomed, setZoomed] = useState(false);
   return (
     <View style={styles.page}>
       {memory.kind === 'photo' && (
-        <Image
+        <ZoomablePhoto
           source={memory.mediaUri}
           placeholder={memory.thumbnailUri}
           placeholderContentFit="contain"
-          contentFit="contain"
           transition={200}
-          style={StyleSheet.absoluteFill}
           accessible
           accessibilityLabel={`${strings.look.photo}, ${caption}`}
+          active={active}
+          onZoom={(next) => {
+            setZoomed(next);
+            onZoom?.(next);
+          }}
         />
       )}
       {memory.kind === 'video' && memory.mediaUri && <Video uri={memory.mediaUri} active={active} />}
@@ -54,6 +59,8 @@ export function MemoryPage({
           { paddingBottom: insets.bottom + space.m },
           // Leave the player's own controls free.
           memory.kind === 'video' && styles.aboveControls,
+          // Out of the way of a photo being looked at closely, without forgetting its state.
+          zoomed && styles.hidden,
         ]}
       >
         {!isNote && memory.note && <NoteCaption note={memory.note} active={active} />}
@@ -95,6 +102,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#000' },
   caption: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.l, gap: space.s },
   aboveControls: { bottom: 90 },
+  hidden: { display: 'none' },
   shadow: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
   note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 180 },
   noteText: { fontSize: 24, lineHeight: 33 },
