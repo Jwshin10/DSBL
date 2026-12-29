@@ -7,7 +7,6 @@ import { groupByPlace } from '@/core/places';
 import { estimateBytes } from '@/core/scan';
 import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
-import { FriendsSee, type SharedAs } from '@/features/friends/FriendsSee';
 import { useFriends } from '@/features/hooks';
 import { clock, gate, geocoder, shareMemory } from '@/services/app';
 import { CancelledError, StorageFullError } from '@/services/ports';
@@ -16,6 +15,7 @@ import { Button, Message, Screen, space, T, TopBar, useTheme } from '@/ui';
 import { formatBytes } from '@/ui/format';
 
 import { Preview } from './Preview';
+import { PlaceNames, type NamedPlace } from './PlaceNames';
 import { needsDate, needsPlace, previewUri, saveDraft, type Draft } from './drafts';
 import { Sealed } from './Sealed';
 import { WhenStep } from './WhenStep';
@@ -221,20 +221,19 @@ function AskShare({
           <Button
             kind="primary"
             label={chosen.length > 0 ? strings.share.save(chosen.length) : strings.share.justMe}
-            // Nothing is renamed for a memory that stays private.
-            onPress={() => onPick(chosen, chosen.length > 0 ? places.typed : new Map())}
+            onPress={() => onPick(chosen, places.typed)}
           />
         }
       >
         <T dim>{strings.share.body(drafts.length)}</T>
         <FriendPicker people={people} chosen={chosen} onChange={setChosen} />
-        {chosen.length > 0 && <FriendsSee places={places.list} onRename={places.rename} />}
+        <PlaceNames places={places.list} shared={chosen.length > 0} onRename={places.rename} />
       </Screen>
     </View>
   );
 }
 
-/** The places these drafts will be saved to, by the names friends would see. */
+/** The places these drafts will be saved to, by name. */
 function usePlaceNames(drafts: Draft[]) {
   const [spots] = useState(() => {
     const own = gate.getSnapshot().places.filter((p) => !p.friend);
@@ -262,7 +261,7 @@ function usePlaceNames(drafts: Draft[]) {
 
   return {
     typed,
-    list: spots.map((spot): SharedAs => {
+    list: spots.map((spot): NamedPlace => {
       const first = spot.drafts[0]!;
       return {
         key: first.key,

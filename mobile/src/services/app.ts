@@ -107,8 +107,11 @@ gate.onFriendOpened(loadFriendPlace);
 const failedPlaces = () => gate.getSnapshot().places.filter((p) => p.friend && p.fetched === 'failed');
 /** What had no signal is tried again while the app is open. */
 const retrier = createRetrier({
-  pending: () => waitingForSignal(friends.getSnapshot(), failedPlaces().length),
-  attempt: () => Promise.all([friends.retry(), ...failedPlaces().map((p) => fetchFriendPlace(p.id, true))]),
+  pending: () => friends.isBehind() || waitingForSignal(friends.getSnapshot(), failedPlaces().length),
+  attempt: () => Promise.all([
+    friends.isBehind() ? fetchFriends() : friends.retry(),
+    ...failedPlaces().map((p) => fetchFriendPlace(p.id, true)),
+  ]),
 });
 
 /** Without a connection, this is left to `retrier`. */
@@ -118,15 +121,14 @@ function syncShares() {
   });
 }
 
+async function fetchFriends() {
+  await friends.refresh();
+  for (const p of gate.getSnapshot().places) if (p.friend && p.open) loadFriendPlace(p.id);
+}
 function refreshFriends() {
-  friends
-    .refresh()
-    .then(() => {
-      for (const p of gate.getSnapshot().places) if (p.friend && p.open) loadFriendPlace(p.id);
-    })
-    .catch((error: unknown) => {
-      if (__DEV__) console.warn('Could not reach the server', error);
-    });
+  fetchFriends().catch((error: unknown) => {
+    if (__DEV__) console.warn('Could not reach the server', error);
+  });
 }
 
 /** Call after places or memories were added, changed, moved or removed. */

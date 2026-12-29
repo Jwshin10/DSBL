@@ -1,5 +1,5 @@
 import { allFiles } from '@/db/memories';
-import { allPlaces, setPlaceName } from '@/db/places';
+import { allPlaces, getPlace, setPlaceName } from '@/db/places';
 import type { Db } from '@/db/types';
 
 import type { Geocoder, MediaFiles, Notifier, RegionMonitor } from './ports';
@@ -18,7 +18,8 @@ export async function fillPlaceNames(db: Db, geocoder: Geocoder): Promise<boolea
     const area = await geocoder.describe(place);
     // Most likely offline; try again next time instead of asking for every place.
     if (!area) break;
-    if (!area.name) continue;
+    // It may have been named, or deleted, while this was being looked up.
+    if (!area.name || getPlace(db, place.id)?.name !== null) continue;
     setPlaceName(db, place.id, area.name);
     changed = true;
   }

@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Modal, View } from 'react-native';
 
 import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
-import { FriendsSee } from '@/features/friends/FriendsSee';
 import { useFriends, useGate } from '@/features/hooks';
+import { PlaceNames } from '@/features/saving/PlaceNames';
+import { RenamePlace } from '@/features/saving/RenamePlace';
 import { WhereStep } from '@/features/saving/WhereStep';
 import { friends, gate, placesChanged, shareMemory } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
@@ -57,13 +58,43 @@ function PlaceName({ placeID }: { placeID: string }) {
   const place = useGate().places.find((p) => p.id === placeID);
   if (!place) return null;
   return (
-    <FriendsSee
+    <PlaceNames
+      shared
       places={[{ key: placeID, name: place.name }]}
-      onRename={(_, name) => {
-        gate.renamePlace(placeID, name);
-        placesChanged();
-      }}
+      onRename={(_, name) => rename(placeID, name)}
     />
+  );
+}
+
+/** Allowed wherever the user is, as on the map. */
+function rename(placeID: string, name: string) {
+  gate.renamePlace(placeID, name);
+  placesChanged();
+}
+
+/** Renames the place a memory is at, or moves the memory to another. */
+function PlaceChoices({ placeID, onClose, onMove }: { placeID: string; onClose: () => void; onMove: () => void }) {
+  const name = useGate().places.find((p) => p.id === placeID)?.name ?? null;
+  const [renaming, setRenaming] = useState(false);
+  if (renaming) {
+    return (
+      <RenamePlace
+        name={name}
+        body={strings.place.renameBody}
+        onSave={(name) => {
+          rename(placeID, name);
+          onClose();
+        }}
+        onCancel={() => setRenaming(false)}
+      />
+    );
+  }
+  return (
+    <>
+      <T variant="heading">{name ?? strings.common.unnamedPlace}</T>
+      <Button icon="pencil" label={strings.place.rename} onPress={() => setRenaming(true)} />
+      <Button icon="place" label={strings.place.moveMemory} onPress={onMove} />
+    </>
   );
 }
 
@@ -72,7 +103,10 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
   const people = overview?.friends ?? [];
   const [sharing, setSharing] = useState<string[] | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
   const [moving, setMoving] = useState(false);
+  /** Opens the map once the sheet is gone. */
+  const moveNext = useRef(false);
 
   function confirmDelete() {
     Alert.alert(
@@ -110,7 +144,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
           onPress={() => setSharing(friends.sharedWith(memory.id))}
         />
       )}
-      <RoundButton {...look} icon="place" label={strings.memory.move} onPress={() => setMoving(true)} />
+      <RoundButton {...look} icon="place" label={strings.memory.place} onPress={() => setPlacing(true)} />
       <RoundButton {...look} tint={darkTheme.danger} icon="trash" label={strings.memory.delete} onPress={confirmDelete} />
 
       <Sheet visible={note !== null} onClose={() => setNote(null)}>
@@ -151,6 +185,23 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
           onPress={() => {
             shareMemory(memory.id, sharing ?? []);
             setSharing(null);
+          }}
+        />
+      </Sheet>
+      <Sheet
+        visible={placing}
+        onClose={() => setPlacing(false)}
+        onClosed={() => {
+          if (moveNext.current) setMoving(true);
+          moveNext.current = false;
+        }}
+      >
+        <PlaceChoices
+          placeID={memory.placeID}
+          onClose={() => setPlacing(false)}
+          onMove={() => {
+            moveNext.current = true;
+            setPlacing(false);
           }}
         />
       </Sheet>

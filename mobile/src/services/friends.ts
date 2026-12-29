@@ -170,6 +170,10 @@ export function createFriends(deps: {
   const content = new Map<string, { status: 'loading' | 'ready' | 'failed'; memories: OpenMemory[] }>();
   /** Friends' places being fetched right now. */
   const fetching = new Set<string>();
+  /** Files that arrived since launch, so a memory the server then refuses doesn't send them again. */
+  const uploaded = new Set<string>();
+  /** The last time friends and their places were asked for, not all of it arrived. */
+  let behind = false;
   // Known before the server answers, so friends are there when the app opens offline.
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
   /** Memories in the backup that aren't on this phone; null until counted. */
@@ -389,7 +393,7 @@ export function createFriends(deps: {
     const { share, people, want } = wantedNow(me, memoryID);
     if (!want) {
       if (!share) return;
-      await backend.remove(memoryID);
+      await removeCopies(memoryID);
       // Unless it is wanted again in the meantime. Then everything has to be sent again.
       const now = wantedNow(me, memoryID);
       writeAbout(me, memoryID, () => {
@@ -409,7 +413,9 @@ export function createFriends(deps: {
       const together = want.row.kind === 'video' ? 1 : 2;
       await inParallel(['mediaFilename', 'thumbnailFilename'] as const, together, async (field) => {
         const path = pathFor(want.row, field);
-        if (path && !share?.sent) await backend.upload(path, deps.media.uri(want.row[field]!));
+        if (!path || share?.sent || uploaded.has(path)) return;
+        await backend.upload(path, deps.media.uri(want.row[field]!));
+        uploaded.add(path);
       });
       await backend.save(want.memory, want.people, want.backup);
       writeAbout(me, memoryID, () => friendsDb.setShareSent(db, me, memoryID, want.key));
@@ -417,6 +423,13 @@ export function createFriends(deps: {
       if (!(error instanceof TooLargeError)) throw error;
       writeAbout(me, memoryID, () => friendsDb.setShareProblem(db, me, memoryID, 'tooLarge'));
     }
+  }
+
+  /** Takes one memory, or all of them, off the server. */
+  async function removeCopies(memoryID?: string) {
+    // First, as the files can be gone even if this fails.
+    for (const path of uploaded) if (!memoryID || path.includes(`/${memoryID}/`)) uploaded.delete(path);
+    await backend.remove(memoryID);
   }
 
   /** Brings back what is in the backup but not on this phone, one at a time. */
@@ -486,6 +499,44 @@ export function createFriends(deps: {
     if (accountID === me) setPins(pins);
   }
 
+  async function refresh() {
+    if (!backend.configured) return;
+    let unread = 2;
+    const read = async (work: () => Promise<void>) => {
+      await work();
+      if (--unread === 0) behind = false;
+    };
+    try {
+      const account = await backend.account();
+      if (account !== accountID) {
+        if (!account) forget();
+        else {
+          accountID = account;
+          publish();
+        }
+      }
+      if (!accountID) {
+        behind = false;
+        return;
+      }
+      // Without a username there are no friends yet. With one, their places needn't wait for the rest.
+      const known = Boolean(snapshot.overview?.username);
+      await inParallel([
+        ...(known ? [() => read(refreshPlaces)] : []),
+        async () => {
+          await read(refreshOverview);
+          await Promise.all([known ? null : read(refreshPlaces), sync()]);
+        },
+      ], 2, (work) => work());
+    } catch (error) {
+      // Not if only sending failed: that is known from what is waiting.
+      if (unread > 0) behind = true;
+      throw error;
+    }
+    // Sync may just have removed the copies it counted.
+    await recount();
+  }
+
   /** Forgets the account on this phone. What was shared stays with friends. */
   function forget() {
     accountID = null;
@@ -515,27 +566,9 @@ export function createFriends(deps: {
     sync,
 
     /** When the app opens or comes back. */
-    async refresh() {
-      if (!backend.configured) return;
-      const account = await backend.account();
-      if (account !== accountID) {
-        if (!account) return forget();
-        accountID = account;
-        publish();
-      }
-      if (!accountID) return;
-      // Without a username there are no friends yet. With one, their places needn't wait for the rest.
-      const known = Boolean(snapshot.overview?.username);
-      await inParallel([
-        ...(known ? [refreshPlaces] : []),
-        async () => {
-          await refreshOverview();
-          await Promise.all([known ? null : refreshPlaces(), sync()]);
-        },
-      ], 2, (work) => work());
-      // Sync may just have removed the copies it counted.
-      await recount();
-    },
+    refresh,
+    /** Whether friends or their places still have to be asked for again, with `refresh`. */
+    isBehind: () => behind,
 
     /** What had no signal, tried again. */
     async retry() {
@@ -564,7 +597,7 @@ export function createFriends(deps: {
       const me = accountID;
       if (!me) return;
       await alone(async () => {
-        await backend.remove();
+        await removeCopies();
         // Already true, even if the next step fails.
         friendsDb.deleteShares(db, me);
         if (backupOn()) setSetting(db, 'backup', null);
@@ -638,7 +671,7 @@ export function createFriends(deps: {
       const me = accountID;
       if (!me) return;
       await alone(async () => {
-        await backend.remove();
+        await removeCopies();
         friendsDb.deleteShares(db, me);
         if (backupOn()) setSetting(db, 'backup', null);
         publish();

@@ -438,7 +438,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Off by default, in Settings, for people who are signed in. Turning it on asks first and says who could see the copies.
 - Every memory is copied to the server, except videos over 50 MB. One that is also shared is stored once.
 - New memories, edits and deletions follow while the app is open, and catch up after being offline.
-- While the app is open, whatever is waiting for signal (sharing, backup, or a friend's memory that failed to load) is tried again by itself, after half a minute and then less often, up to every few minutes. Nothing is sent while the app is closed.
+- While the app is open, whatever is waiting for signal (sharing, backup, friends and their pins, or a friend's memory that failed to load) is tried again by itself, after half a minute and then less often, up to every few minutes. Nothing is sent while the app is closed.
 - On a new phone, signing in offers to bring the backup back. Restored memories are locked like any others.
 - Turning it off removes the copies, except shared memories and any that haven't come back to this phone yet.
 - It is not a way to use two phones at once.
@@ -450,7 +450,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Friends also see each other's bio (160 characters) and since when they are friends. People with an open request, or in Nearby, see only the avatar and username. How many memories someone has is shown to nobody else.
 - **Nearby** works only while both people have it open. It shows usernames and avatars, never distances or positions, and the server forgets a position after 30 seconds.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
-- Once a friend is chosen, the app shows the place name they will see and offers to change it. The new name is the place's name for the owner too. A place saved offline says its name will be added later, and can be named there and then.
+- The same screen shows the place's name and offers to change it, whether or not a friend is chosen. Once one is, it says that friends will see it. There is one name, for the owner and friends alike. Your own places can also be renamed from any open memory, or from the map at any time. A place saved offline says its name will be added later, and can be named there and then.
 - A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - A friend's profile lists what is shared with them by you: place name, number of memories and a map button, never the content. Sharing can be stopped there, per place or all at once, from anywhere. The friendship and what they shared stay. Until the server has been told, the place says it is still stopping.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.

@@ -1,3 +1,5 @@
+import { getPlace, setPlaceName } from '@/db/places';
+
 import { saveMemory, type SaveInput } from '../saveMemory';
 import { fakes, START } from '../testing';
 import { deleteEverything, fillPlaceNames, removeStrayFiles } from '../upkeep';
@@ -46,4 +48,18 @@ test('delete everything leaves no records, files, geofences or notifications', a
   expect(f.media.files.size).toBe(0);
   expect(stop).toHaveBeenCalled();
   expect(cancelAll).toHaveBeenCalled();
+});
+
+test('a name typed while the address is being looked up stays', async () => {
+  const f = fakes();
+  f.geocoder.online = false;
+  const { placeID } = await saveMemory(f, photo);
+  let answer = (_: { name: string; timeZoneID: null }) => undefined as void;
+  const filling = fillPlaceNames(f.db, {
+    ...f.geocoder, describe: () => new Promise((resolve) => void (answer = resolve)),
+  });
+  setPlaceName(f.db, placeID, 'Home');
+  answer({ name: '12 Elm Street', timeZoneID: null });
+  expect(await filling).toBe(false);
+  expect(getPlace(f.db, placeID)!.name).toBe('Home');
 });
