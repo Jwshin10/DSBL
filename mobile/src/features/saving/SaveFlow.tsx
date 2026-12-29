@@ -3,7 +3,7 @@ import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-na
 
 import { plausibleDate } from '@/core/dates';
 import type { Person } from '@/core/friends';
-import { groupByPlace } from '@/core/places';
+import { groupByPlace, roughBy } from '@/core/places';
 import { estimateBytes } from '@/core/scan';
 import { tuning } from '@/core/tuning';
 import { FriendPicker } from '@/features/friends/FriendPicker';
@@ -34,7 +34,7 @@ type Stage =
   | { name: 'asking' }
   | { name: 'saving'; index: number; total: number }
   | { name: 'problem'; full: boolean; count: number }
-  | { name: 'sealed'; placeIDs: string[] };
+  | { name: 'sealed'; placeIDs: string[]; /** How far off the roughest one may be (metres). */ rough: number | null };
 
 /**
  * Takes drafts to memories: asks for anything missing, warns about big batches, saves one at a
@@ -74,6 +74,7 @@ export function SaveFlow({
   const run = useCallback(async (list: Draft[], friends: string[]) => {
     let full = false;
     let failures = 0;
+    let rough: number | null = null;
     const placeIDs = new Set<string>();
     for (const [index, draft] of list.entries()) {
       setStage({ name: 'saving', index, total: list.length });
@@ -83,6 +84,8 @@ export function SaveFlow({
         const { memoryID, placeID } = await saveDraft(draft, abort.signal);
         if (friends.length > 0) shareMemory(memoryID, friends);
         placeIDs.add(placeID);
+        const off = roughBy(draft.locationSource, draft.accuracy);
+        if (off !== null) rough = Math.max(rough ?? 0, off);
         outcome.current.saved.push(draft.key);
       } catch (error) {
         outcome.current.left.push(draft.key);
@@ -100,7 +103,7 @@ export function SaveFlow({
     if (full || failures > 0) {
       setStage({ name: 'problem', full, count: full ? outcome.current.left.length : failures });
     } else if (placeIDs.size > 0) {
-      setStage({ name: 'sealed', placeIDs: [...placeIDs] });
+      setStage({ name: 'sealed', placeIDs: [...placeIDs], rough });
     } else finish();
   }, [finish]);
 
@@ -182,7 +185,7 @@ export function SaveFlow({
         </Screen>
       );
     }
-    if (stage.name === 'sealed') return <Sealed placeIDs={stage.placeIDs} onDone={finish} />;
+    if (stage.name === 'sealed') return <Sealed placeIDs={stage.placeIDs} rough={stage.rough} onDone={finish} />;
     return (
       <Progress
         key={stage.name === 'saving' ? stage.index : 'start'}

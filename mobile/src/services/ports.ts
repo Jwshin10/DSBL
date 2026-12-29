@@ -68,7 +68,7 @@ export interface MediaFiles {
 export type AreaDescription = { name: string | null; timeZoneID: string | null };
 
 export interface Geocoder {
-  /** Null when offline or nothing is known. Never throws. */
+  /** Null when it can't be asked, such as offline. Somewhere without an address has no name. Never throws. */
   describe(at: Coordinate): Promise<AreaDescription | null>;
   search(text: string): Promise<(Coordinate & { label: string })[]>;
 }

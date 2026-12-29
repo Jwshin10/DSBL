@@ -1,12 +1,10 @@
 import { AppState } from 'react-native';
 
 import type { Direction } from '@/core/aim';
-import { inIgnoredArea } from '@/core/scan';
-import type { FoundAsset, IgnoredArea } from '@/core/types';
+import type { Coordinate, IgnoredArea } from '@/core/types';
 import * as areas from '@/db/areas';
 import * as decisions from '@/db/decisions';
 import { openAppDatabase } from '@/db/open';
-import { remember } from '@/db/remember';
 import { getSetting, setSetting, type AppearanceMode, type Settings } from '@/db/settings';
 import { getSpots, keepSpots } from '@/db/spots';
 
@@ -22,6 +20,7 @@ import { photoLibrary } from './native/photos';
 import { clearPreviews } from './native/previews';
 import { makeID, systemClock } from './native/system';
 import { oneAtATime } from './oneAtATime';
+import { createPending } from './pending';
 import { createRetrier, waitingForSignal } from './retry';
 import { saveMemory, type SaveInput, type SaveResult } from './saveMemory';
 import { createScanner } from './scanner';
@@ -139,6 +138,13 @@ export function placesChanged() {
   syncShares();
 }
 
+/** Moves memories to another spot. If that makes a place without a name, it is looked up. */
+export function moveMemories(ids: readonly string[], to: { at: Coordinate; name: string | null }) {
+  gate.moveMemories(ids, to.at, to.name);
+  placesChanged();
+  fillNames().catch(() => undefined);
+}
+
 /** Lets these friends open a memory where it happened, and nobody else. */
 export function shareMemory(memoryID: string, people: readonly string[]) {
   friends.share(memoryID, people);
@@ -162,11 +168,7 @@ export async function save(input: SaveInput, signal?: AbortSignal): Promise<Save
 }
 
 export const suggestions = {
-  /** Photos waiting for an answer. Ignored areas only hide them, so removing one brings them back. */
-  pending: remember(db, ['assetDecision', 'ignoredArea'], (): readonly FoundAsset[] => {
-    const here = areas.ignoredAreas(db);
-    return decisions.pendingAssets(db).filter((a) => !inIgnoredArea(a, here));
-  }),
+  pending: createPending(db),
   near: (from: number, to: number) => decisions.assetsBetween(db, from, to),
   skip(ids: readonly string[]) {
     db.transaction(() => decisions.decide(db, ids, 'skipped', clock.now()));
@@ -209,6 +211,7 @@ export async function eraseEverything() {
   await deleteEverything({
     db, media: mediaFiles, monitor: regionMonitor, notifier: localNotifier,
   });
+  clearPreviews();
   showAppearance();
   gate.reload();
   dataChanged.emit();

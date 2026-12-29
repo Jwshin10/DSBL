@@ -1,7 +1,6 @@
 import { validCoordinate } from '@/core/geo';
-import { inIgnoredArea, modifiedSince, worthSuggesting } from '@/core/scan';
+import { modifiedSince, worthSuggesting } from '@/core/scan';
 import type { FoundAsset } from '@/core/types';
-import { ignoredAreas } from '@/db/areas';
 import { addPending, dropPending, knownAssets, pendingAssets } from '@/db/decisions';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db } from '@/db/types';
@@ -35,24 +34,28 @@ export function createScanner(deps: {
 
     const startedAt = clock.now();
     const last = getSetting(db, 'lastScanAt');
-    // An interrupted first scan never sets `lastScanAt`, so it starts over and skips what it has.
-    const filter = last === null ? { capturedSince: notBefore } : { modifiedSince: modifiedSince(last) };
+    // Allowing Linger to see a photo doesn't change the photo, so what was modified isn't enough
+    // while only some can be seen, or the first time all can. An interrupted first scan never sets
+    // `lastScanAt`, so it starts over. What is known already is skipped.
+    const sawAll = last !== null && access === 'full' && getSetting(db, 'scannedWith') === 'full';
+    const filter = sawAll ? { modifiedSince: modifiedSince(last) } : { capturedSince: notBefore };
 
     for (let offset = 0; ; offset += PAGE) {
       const page = await photos.page({ ...filter, offset, limit: PAGE });
       const known = knownAssets(db, page.map((a) => a.assetID));
       const fresh = page.filter((a) => !known.has(a.assetID) && worthSuggesting(a, notBefore));
       const found = (await inParallel(fresh, PARALLEL, locate)).filter((a) => a !== null);
-      // The user may have deleted everything, or changed ignored areas, while this ran.
+      // The user may have deleted everything while this ran.
       if (getSetting(db, 'lookBackFrom') !== notBefore) return;
-      const areas = ignoredAreas(db);
-      const wanted = found.filter((a) => !inIgnoredArea(a, areas));
-      if (addPending(db, wanted, clock.now()) > 0) deps.onFound();
+      // Ones in an ignored area too: they are only hidden, so removing the area brings them back.
+      if (addPending(db, found, clock.now()) > 0) deps.onFound();
       if (page.length < PAGE) break;
     }
 
     await forgetDeleted();
-    if (getSetting(db, 'lookBackFrom') === notBefore) setSetting(db, 'lastScanAt', startedAt);
+    if (getSetting(db, 'lookBackFrom') !== notBefore) return;
+    setSetting(db, 'lastScanAt', startedAt);
+    setSetting(db, 'scannedWith', access);
   }
 
   async function locate(asset: LibraryAsset): Promise<FoundAsset | null> {

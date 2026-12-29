@@ -9,9 +9,21 @@ import Animated, {
 import { gate } from '@/services/app';
 import { strings } from '@/strings';
 import { Icon, PixelDisc, PixelFrame, space, T, useTheme } from '@/ui';
+import { formatDistance } from '@/ui/format';
+
+const SHOWN = 2600;
+/** Long enough to read the warning too. */
+const SHOWN_ROUGH = 7000;
 
 /** Shown for a moment after saving: the memory closes into its place. */
-export function Sealed({ placeIDs, onDone }: { placeIDs: string[]; onDone: () => void }) {
+export function Sealed({
+  placeIDs, rough, onDone,
+}: {
+  placeIDs: string[];
+  /** How far off it may be (metres), if the location was a rough one. */
+  rough: number | null;
+  onDone: () => void;
+}) {
   const theme = useTheme();
   const still = useReducedMotion();
   const card = useSharedValue(still ? 0 : 1);
@@ -22,15 +34,16 @@ export function Sealed({ placeIDs, onDone }: { placeIDs: string[]; onDone: () =>
       ? strings.saving.sealedMany(placeIDs.length)
       : strings.saving.sealed(places[0]?.name ?? strings.common.unnamedPlace);
   const body = places.some((p) => p.open) ? strings.saving.sealedOpen : strings.saving.sealedBody;
+  const warning = rough === null ? null : strings.saving.sealedRough(formatDistance(rough));
 
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-    AccessibilityInfo.announceForAccessibility(`${title}. ${body}`);
+    AccessibilityInfo.announceForAccessibility([`${title}. ${body}`, warning].filter(Boolean).join(' '));
     if (!still) {
       card.set(withTiming(0, { duration: 650 }));
       seal.set(withDelay(450, withSequence(withSpring(1.15), withSpring(1))));
     }
-    const timer = setTimeout(onDone, 2600);
+    const timer = setTimeout(onDone, warning ? SHOWN_ROUGH : SHOWN);
     return () => clearTimeout(timer);
     // Plays once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -65,6 +78,7 @@ export function Sealed({ placeIDs, onDone }: { placeIDs: string[]; onDone: () =>
       <Animated.View entering={still ? undefined : FadeIn.delay(600)} style={{ gap: space.s, padding: space.l }}>
         <T variant="heading" center>{title}</T>
         <T dim center>{body}</T>
+        {warning && <T variant="small" center>{warning}</T>}
       </Animated.View>
     </Pressable>
   );

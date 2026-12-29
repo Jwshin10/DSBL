@@ -8,6 +8,7 @@ import { friendPlaces, setFriendPlaceOpened } from '@/db/friends';
 import * as memories from '@/db/memories';
 import * as places from '@/db/places';
 import { remember } from '@/db/remember';
+import { getSetting, setSetting } from '@/db/settings';
 import type { Db } from '@/db/types';
 
 import type { Clock, MakeID, MediaFiles } from './ports';
@@ -206,6 +207,14 @@ export function createUnlockGate(deps: {
     if (comebacks.length > 0) returned.emit(comebacks);
   }
 
+  const namedByUser = () => getSetting(db, 'namedPlaces');
+  /** Remembers which names were typed, leaving out places that are gone. */
+  function setNamedByUser(placeID: string, named: boolean) {
+    const known = new Set(places.allPlaces(db).map((p) => p.id));
+    const others = namedByUser().filter((id) => id !== placeID && known.has(id));
+    setSetting(db, 'namedPlaces', named ? [...others, placeID] : others);
+  }
+
   const isOpen = (placeID: string) => running && lock.openIDs.includes(placeID);
 
   function requireOpenMemory(id: string) {
@@ -308,6 +317,7 @@ export function createUnlockGate(deps: {
         leaving.set(row.placeID, (leaving.get(row.placeID) ?? 0) + 1);
       }
       db.transaction(() => {
+        let named = false;
         // A place that would be left empty shouldn't pull them back to where they were.
         const staying = places
           .placeSummaries(db)
@@ -316,10 +326,17 @@ export function createUnlockGate(deps: {
         let placeID = matchPlace(staying, to)?.id;
         if (!placeID) {
           placeID = deps.makeID();
-          places.insertPlace(db, { ...to, id: placeID, name, createdAt: now });
+          // The whole place moves, so a name the user gave it moves along.
+          const [from] = leaving.size === 1 ? [...leaving.keys()] : [];
+          const typed = from !== undefined && !staying.some((p) => p.id === from) && namedByUser().includes(from)
+            ? places.getPlace(db, from)?.name ?? null
+            : null;
+          places.insertPlace(db, { ...to, id: placeID, name: typed ?? name, createdAt: now });
+          named = typed !== null;
         }
         for (const id of ids) memories.moveMemory(db, id, { ...to, placeID });
         places.deleteEmptyPlaces(db);
+        if (named) setNamedByUser(placeID, true);
       });
       evaluate(false);
     },
@@ -356,7 +373,11 @@ export function createUnlockGate(deps: {
     },
 
     renamePlace(placeID: string, name: string) {
-      places.setPlaceName(db, placeID, name.trim() || null);
+      const typed = name.trim() || null;
+      db.transaction(() => {
+        places.setPlaceName(db, placeID, typed);
+        setNamedByUser(placeID, typed !== null);
+      });
       publish();
     },
   };

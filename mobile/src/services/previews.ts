@@ -15,6 +15,8 @@ export function createPreviews(make: MakePreview, { limit = 3, timeout = 20_000 
   const jobs = new Map<string, Job>();
   const queue: Job[] = [];
   let running = 0;
+  /** Grows with every `clear`. */
+  let cleared = 0;
 
   function next() {
     while (running < limit) {
@@ -33,6 +35,7 @@ export function createPreviews(make: MakePreview, { limit = 3, timeout = 20_000 
   }
 
   async function run(job: Job) {
+    const before = cleared;
     let preview: string | null = null;
     try {
       // One stuck on a slow download mustn't hold up the rest.
@@ -42,11 +45,16 @@ export function createPreviews(make: MakePreview, { limit = 3, timeout = 20_000 
     }
     jobs.delete(job.uri);
     // Failures aren't kept, so showing it again tries again.
-    if (preview) ready.set(job.uri, preview);
+    if (preview && before === cleared) ready.set(job.uri, preview);
     for (const listener of job.listeners) listener(preview);
   }
 
   return {
+    /** Forgets every picture, for when their files are removed. */
+    clear() {
+      cleared++;
+      ready.clear();
+    },
     /** The picture, if it was made before. */
     ready: (uri: string) => ready.get(uri) ?? null,
     /** Asks for the picture, or null if there can't be one. Returns a way to stop waiting. */

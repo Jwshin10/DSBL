@@ -1,4 +1,5 @@
 import { offset } from '@/core/geo';
+import { getSetting } from '@/db/settings';
 
 import { saveMemory } from '../saveMemory';
 import { fakes, START } from '../testing';
@@ -197,6 +198,22 @@ describe('correcting a location', () => {
     // The whole place moves a little: nothing stays to pull it back.
     gate.moveMemories(groups[0]!.ids, offset(park, 5, 0), 'Moved');
     expect(gate.getSnapshot().places.map((p) => p.name)).toContain('Moved');
+  });
+  test('a name the user typed moves along with the whole place', async () => {
+    const { f, gate, save } = await setup();
+    const names = () => gate.getSnapshot().places.map((p) => p.name).sort();
+    const { memoryID, placeID } = await save();
+    gate.renamePlace(placeID, 'Home');
+    gate.moveMemories([memoryID], offset(park, 200, 0), null);
+    expect(names()).toEqual(['Home']);
+    // Again, now that it is another place.
+    gate.moveMemories([memoryID], offset(park, 400, 0), 'Found by searching');
+    expect(names()).toEqual(['Home']);
+    expect(getSetting(f.db, 'namedPlaces')).toEqual([gate.getSnapshot().places[0]!.id]);
+    // One of two leaves, so the name stays behind with the other.
+    await save(offset(park, 400, 0));
+    gate.moveMemories([memoryID], park, 'New spot');
+    expect(names()).toEqual(['Home', 'New spot']);
   });
   test('moving next to another place joins it', async () => {
     const { gate, save } = await setup();

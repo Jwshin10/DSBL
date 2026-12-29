@@ -174,6 +174,9 @@ export function createFriends(deps: {
   const uploaded = new Set<string>();
   /** The last time friends and their places were asked for, not all of it arrived. */
   let behind = false;
+  /** Counts questions about friends, and the latest one answered, as answers can arrive out of order. */
+  let overviewsAsked = 0;
+  let overviewAnswered = 0;
   // Known before the server answers, so friends are there when the app opens offline.
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
   /** Memories in the backup that aren't on this phone; null until counted. */
@@ -481,10 +484,32 @@ export function createFriends(deps: {
   async function refreshOverview() {
     const me = accountID;
     if (!me) return;
+    const asked = ++overviewsAsked;
     const overview = await backend.overview();
-    if (accountID !== me) return;
+    // An answer from before the one already shown could miss someone who has just become a friend.
+    if (accountID !== me || asked < overviewAnswered) return;
+    overviewAnswered = asked;
+    const before = getSetting(db, 'friends');
     setSetting(db, 'friends', { ...overview, accountID: me });
     publish();
+    const lost = noLongerSharedWith(me, before?.accountID === me ? before.friends : [], overview.friends);
+    if (lost.length > 0) dropPeople(lost);
+  }
+
+  /**
+   * People something is still shared with here though the friendship ended, perhaps by their doing.
+   * The server has let go of it, and becoming friends again mustn't bring it back.
+   */
+  function noLongerSharedWith(me: string, before: readonly Friend[], now: readonly Friend[]): string[] {
+    const since = new Map(before.map((f) => [f.id, f.since]));
+    const still = new Set(
+      now
+        // A later start means it ended and began again while nobody was looking.
+        .filter((f) => since.get(f.id) === undefined || f.since === undefined || since.get(f.id) === f.since)
+        .map((f) => f.id),
+    );
+    const people = friendsDb.sharesOf(db, me).flatMap((share) => JSON.parse(share.people) as string[]);
+    return [...new Set(people)].filter((id) => !still.has(id));
   }
 
   /** Copies removed since the server last said how many there are. */
@@ -615,12 +640,12 @@ export function createFriends(deps: {
     },
     async removeFriend(id: string) {
       await change(() => backend.removeFriend(id));
-      dropPerson(id);
+      dropPeople([id]);
       await refreshPlaces();
     },
     async block(id: string) {
       await change(() => backend.block(id));
-      dropPerson(id);
+      dropPeople([id]);
       await refreshPlaces();
     },
     unblock: (id: string) => change(() => backend.unblock(id)),
@@ -650,7 +675,7 @@ export function createFriends(deps: {
     },
     /** Takes back what is shared with a friend, at one place or everywhere. They stay a friend. */
     stopSharing(friendID: string, placeID?: string) {
-      dropPerson(friendID, placeID);
+      dropPeople([friendID], placeID);
     },
     /** Remembers who a memory is for. `sync` does the sending. */
     share(memoryID: string, people: readonly string[]) {
@@ -745,14 +770,14 @@ export function createFriends(deps: {
   }
 
   /** Takes someone off what is shared, everywhere or at one place, and tells the server. */
-  function dropPerson(id: string, placeID?: string) {
+  function dropPeople(ids: readonly string[], placeID?: string) {
     const me = accountID;
     if (!me) return;
     db.transaction(() => {
       for (const share of friendsDb.placedSharesOf(db, me)) {
         const people = JSON.parse(share.people) as string[];
-        if (people.includes(id) && (!placeID || share.placeID === placeID)) {
-          friendsDb.setSharePeople(db, me, share.memoryID, people.filter((p) => p !== id));
+        if (people.some((p) => ids.includes(p)) && (!placeID || share.placeID === placeID)) {
+          friendsDb.setSharePeople(db, me, share.memoryID, people.filter((p) => !ids.includes(p)));
         }
       }
     });

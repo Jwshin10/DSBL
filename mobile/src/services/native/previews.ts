@@ -41,7 +41,8 @@ export const previews = createPreviews(async (uri, kind) => {
   }
 });
 
-/** Once per launch: iOS may have removed some, and nothing remembers the rest. */
+/** Once per launch, as iOS may have removed some, and when everything is deleted. */
 export function clearPreviews() {
+  previews.clear();
   if (folder().exists) folder().delete();
 }

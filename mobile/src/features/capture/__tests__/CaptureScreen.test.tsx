@@ -2,10 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
 import { strings } from '@/strings';
+import { formatDistance } from '@/ui/format';
 
 import { CaptureScreen } from '../CaptureScreen';
 
 let mockMode = 'note';
+let mockAccuracy: number | null = null;
+let mockFixArrived: () => void = () => undefined;
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ mode: mockMode }),
@@ -36,10 +39,19 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 jest.mock('@/features/hooks', () => ({ useAppActive: () => true, useAskForLocation: () => undefined }));
-jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: () => null }));
+const mockSaving = jest.fn();
+jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: (props: object) => (mockSaving(props), null) }));
 jest.mock('@/services/app', () => ({ clock: { now: () => 0 } }));
 jest.mock('@/services/native/aim', () => ({ aimAvailable: async () => false, trueHeading: () => null, watchAim: jest.fn() }));
-jest.mock('@/services/native/location', () => ({ location: { currentFix: () => null } }));
+jest.mock('@/services/native/location', () => ({
+  location: {
+    currentFix: () => (mockAccuracy === null ? null : { latitude: 1, longitude: 2, accuracy: mockAccuracy, timestamp: 0 }),
+    onFix: (listener: () => void) => {
+      mockFixArrived = listener;
+      return () => undefined;
+    },
+  },
+}));
 jest.mock('@/services/native/system', () => ({ makeID: () => 'id', openPhoneSettings: jest.fn() }));
 jest.mock('../VideoPreview', () => ({ VideoPreview: () => null }));
 jest.mock('@/ui', () => {
@@ -63,7 +75,46 @@ const answer = (text: string) =>
   act(async () => (alert.mock.lastCall![2] as AlertButton[]).find((b) => b.text === text)!.onPress?.());
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockAccuracy = null;
+});
+
+describe('with a rough location', () => {
+  const warning = /GPS is weak here/;
+
+  test('a note says so while it is rough, and can be saved anyway', async () => {
+    mockMode = 'note';
+    mockAccuracy = 60;
+    await render(<CaptureScreen />);
+    expect(screen.getByText(strings.capture.rough(formatDistance(60)))).toBeTruthy();
+    await act(async () => {
+      mockAccuracy = 8;
+      mockFixArrived();
+    });
+    expect(screen.queryByText(warning)).toBeNull();
+    await act(async () => {
+      mockAccuracy = 40;
+      mockFixArrived();
+    });
+    expect(screen.getByText(warning)).toBeTruthy();
+    await type(strings.capture.noteTitle, 'hello');
+    await tap(strings.common.save);
+    expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ note: 'hello', accuracy: 40 }]);
+  });
+
+  test('a photo says so from when it was taken', async () => {
+    mockMode = 'photo';
+    mockAccuracy = 60;
+    await render(<CaptureScreen />);
+    await tap(strings.capture.takePhoto);
+    mockAccuracy = 5;
+    expect(screen.getByText(warning)).toBeTruthy();
+    await tap(strings.capture.retake);
+    await tap(strings.capture.takePhoto);
+    expect(screen.queryByText(warning)).toBeNull();
+  });
+});
 
 describe('a written note', () => {
   beforeEach(() => (mockMode = 'note'));

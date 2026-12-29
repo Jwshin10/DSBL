@@ -16,3 +16,11 @@ test('asks once for the same spot, and again after a failure', async () => {
   expect(await appleGeocoder.describe(pier)).toEqual(area);
   expect(lookUp).toHaveBeenCalledTimes(2);
 });
+
+test('somewhere without an address is an answer, unlike being offline', async () => {
+  const sea = { latitude: 0.5, longitude: -30 };
+  lookUp.mockRejectedValueOnce(new Error('offline'));
+  expect(await appleGeocoder.describe(sea)).toBeNull();
+  lookUp.mockResolvedValueOnce([]);
+  expect(await appleGeocoder.describe(sea)).toEqual({ name: null, timeZoneID: null });
+});
