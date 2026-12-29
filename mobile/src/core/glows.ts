@@ -30,6 +30,15 @@ export function approximate(at: Coordinate, area = FINEST_AREA): Coordinate {
   return { latitude, longitude: Math.max(-180, Math.min(180, longitude)) };
 }
 
+type Sighted = { coordinate: Coordinate; open: boolean; near: boolean };
+
+/** Out of sight, a place may be shown only roughly. */
+export const inSight = (place: Sighted) => place.open || place.near;
+
+/** Where the app may say a place is: with far places as glows, only roughly until in sight. */
+export const shownAt = (place: Sighted, glowFar: boolean): Coordinate =>
+  glowFar && !inSight(place) ? approximate(place.coordinate) : place.coordinate;
+
 /**
  * Size of the areas to use at this zoom, so glows neither crowd together nor say too much. Glows
  * shrink as the map is zoomed out, so they may then be closer together.

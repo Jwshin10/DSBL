@@ -2,6 +2,8 @@ import { isRunningInExpoGo } from 'expo';
 import { randomUUID } from 'expo-crypto';
 import { Linking } from 'react-native';
 
+import type { Coordinate } from '@/core/types';
+
 import type { Clock, MakeID } from '../ports';
 
 export const systemClock: Clock = {
@@ -16,5 +18,9 @@ export const inExpoGo = isRunningInExpoGo();
 
 /** The developer screen. On while developing and in `development` cloud builds, never in released ones. */
 export const developerTools = __DEV__ || process.env.EXPO_PUBLIC_DEVELOPER === '1';
+
+/** Opens Apple Maps with a route there. Only the coordinate is sent. */
+export const openDirections = ({ latitude, longitude }: Coordinate) =>
+  void Linking.openURL(`http://maps.apple.com/?daddr=${latitude.toFixed(6)},${longitude.toFixed(6)}`);
 
 export const openPhoneSettings = () => void Linking.openSettings();

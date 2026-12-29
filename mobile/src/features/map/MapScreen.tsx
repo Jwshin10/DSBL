@@ -6,7 +6,7 @@ import type { MapPressEvent, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isShown } from '@/core/friends';
-import { approximate, areaGlows, GLOW_LEAST } from '@/core/glows';
+import { areaGlows, GLOW_LEAST, inSight, shownAt } from '@/core/glows';
 import { iconScale, nearestOnScreen, pointsPerMetre, regionAround } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
@@ -50,11 +50,6 @@ const TAP = 32;
 /** The same for a glow at its full size. */
 const TAP_GLOW = 55;
 
-/** Out of sight, a place may be shown only roughly. */
-const inSight = (place: PlaceView) => place.open || place.near;
-/** Where the map may say a place is. */
-const shownAt = (place: PlaceView, glowFar: boolean): Coordinate =>
-  glowFar && !inSight(place) ? approximate(place.coordinate) : place.coordinate;
 
 /** The same list for as long as only distances change, which they do with every fix. */
 function useSteady(next: PlaceView[]): PlaceView[] {

@@ -2,8 +2,11 @@ import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { inSight, shownAt } from '@/core/glows';
+import { useData } from '@/features/hooks';
 import { RenamePlace } from '@/features/saving/RenamePlace';
-import { friends, gate, placesChanged } from '@/services/app';
+import { friends, gate, placesChanged, settings } from '@/services/app';
+import { openDirections } from '@/services/native/system';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, Sheet, T } from '@/ui';
@@ -44,6 +47,7 @@ function Content({
   place, onClose, onGo,
 }: { place: PlaceView; onClose: () => void; onGo: (to: Href) => void }) {
   const [renaming, setRenaming] = useState(false);
+  const glowFar = useData(() => settings.get('glowFar'));
   const title = place.name ?? strings.common.unnamedPlace;
   const fixable = gate.correctable().some((m) => m.placeID === place.id);
 
@@ -103,12 +107,19 @@ function Content({
       </T>
       {place.friend && <T dim>{strings.place.sharedBy(place.friend.username)}</T>}
       <T dim>{place.open ? strings.place.open : place.friend ? strings.place.lockedFriend : strings.place.locked}</T>
-      {(place.open || place.near) && (
+      {inSight(place) ? (
         <Button
           kind="primary"
           icon="camera"
           label={strings.map.lookAround}
           onPress={() => onGo('/look')}
+        />
+      ) : (
+        <Button
+          kind="primary"
+          icon="here"
+          label={glowFar ? strings.place.directionsToArea : strings.place.directions}
+          onPress={() => openDirections(shownAt(place, glowFar))}
         />
       )}
       {place.friend ? (
