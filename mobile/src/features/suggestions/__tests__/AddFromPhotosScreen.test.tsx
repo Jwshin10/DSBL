@@ -79,3 +79,14 @@ test('saves a drawing with the photo it was made on', async () => {
   await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(1) }));
   expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ doodle: '1.1c.1c;s000000' }]);
 });
+
+test('keeps the note and the choice together without going through the photos on each letter', async () => {
+  await open(picked('one', { ...date, ...gps }), picked('two', { ...date, ...gps }));
+  const tiles = jest.spyOn(strings.suggestions, 'item');
+  await fireEvent.changeText(screen.getByLabelText(strings.suggestions.notePlaceholder), 'us');
+  expect(tiles).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getAllByRole('checkbox')[0]!);
+  await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(1) }));
+  expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ key: 'ph://two', note: 'us' }]);
+  tiles.mockRestore();
+});

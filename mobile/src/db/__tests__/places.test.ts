@@ -13,3 +13,16 @@ test('a place from before seals has none, and keeps the one chosen later', () =>
   setPlaceSeal(db, 'p', null);
   expect(placeSummaries(db)[0]!.seal).toBeNull();
 });
+
+test('summaries count each place\'s own memories, empty places included, in order of ID', () => {
+  const db = memoryDb();
+  for (const id of ['c', 'a', 'b']) insertPlace(db, { id, latitude: 1, longitude: 2, name: null, createdAt: 3 });
+  for (const [id, placeID] of [['1', 'c'], ['2', 'c'], ['3', 'a']] as const) {
+    db.run(
+      `INSERT INTO memory (id, kind, capturedAt, timeZoneID, latitude, longitude, locationSource, savedAt, placeID)
+       VALUES (?, 'note', 0, 'UTC', 1, 2, 'userPicked', 0, ?)`,
+      [id, placeID],
+    );
+  }
+  expect(placeSummaries(db).map((p) => [p.id, p.memoryCount])).toEqual([['a', 1], ['b', 0], ['c', 2]]);
+});

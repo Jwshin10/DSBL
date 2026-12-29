@@ -62,6 +62,28 @@ const TIPS: readonly (readonly (readonly [number, number])[])[] = [
   [[0, 0]],
 ];
 
+/** Every cell on the straight way from one to the other, both ends included. */
+function walk(x: number, y: number, endX: number, endY: number, paint: (x: number, y: number) => void) {
+  const dx = Math.abs(endX - x);
+  const dy = -Math.abs(endY - y);
+  const stepX = x < endX ? 1 : -1;
+  const stepY = y < endY ? 1 : -1;
+  let error = dx + dy;
+  paint(x, y);
+  while (x !== endX || y !== endY) {
+    const twice = 2 * error;
+    if (twice >= dy) {
+      error += dy;
+      x += stepX;
+    }
+    if (twice <= dx) {
+      error += dx;
+      y += stepY;
+    }
+    paint(x, y);
+  }
+}
+
 /** The cells a stroke covers, each as `y * width + x`, in order and without repeats. */
 export function strokeCells(stroke: Pick<Stroke, 'points' | 'brush'>, grid: Grid): number[] {
   const cells = new Set<number>();
@@ -73,54 +95,98 @@ export function strokeCells(stroke: Pick<Stroke, 'points' | 'brush'>, grid: Grid
     }
   };
   stroke.points.forEach((to, i) => {
-    let { x, y } = stroke.points[i - 1] ?? to;
-    const dx = Math.abs(to.x - x);
-    const dy = -Math.abs(to.y - y);
-    const stepX = x < to.x ? 1 : -1;
-    const stepY = y < to.y ? 1 : -1;
-    let error = dx + dy;
-    paint(x, y);
-    while (x !== to.x || y !== to.y) {
-      const twice = 2 * error;
-      if (twice >= dy) {
-        error += dy;
-        x += stepX;
-      }
-      if (twice <= dx) {
-        error += dx;
-        y += stepY;
-      }
-      paint(x, y);
-    }
+    const from = stroke.points[i - 1] ?? to;
+    walk(from.x, from.y, to.x, to.y, paint);
   });
   return [...cells].sort((a, b) => a - b);
+}
+
+/**
+ * `strokeCells` for a line that is still growing: each call walks only what is new since the last one,
+ * so a long line is as quick to add to as a short one. `row` turns one row's cells, left to right,
+ * into whatever is wanted, and is asked again only about rows that changed. Returns those from the
+ * top, with a gap for a row never reached. `scale` spreads the points over a finer grid.
+ */
+export function strokeTracer<T>(brush: Brush, grid: Grid, row: (cells: number[]) => T, scale = 1) {
+  const { width, height } = grid;
+  const tip = TIPS[brush]!;
+  const painted: Uint8Array[] = [];
+  const rows: T[] = [];
+  const changed = new Set<number>();
+  /** Points whose way there is painted for good. */
+  const settled: Cell[] = [];
+  /** What only the way to the last point covers, as a longer way may take its place. */
+  let tail: number[] = [];
+  let onTail = false;
+
+  const paint = (x: number, y: number) => {
+    for (let i = 0; i < tip.length; i++) {
+      const px = x + tip[i]![0];
+      const py = y + tip[i]![1];
+      if (px < 0 || py < 0 || px >= width || py >= height) continue;
+      const line = (painted[py] ??= new Uint8Array(width));
+      if (line[px]) continue;
+      line[px] = 1;
+      changed.add(py);
+      if (onTail) tail.push(py * width + px);
+    }
+  };
+  const step = (from: Cell, to: Cell) => walk(from.x * scale, from.y * scale, to.x * scale, to.y * scale, paint);
+
+  return (points: readonly Cell[]): readonly T[] => {
+    for (const at of tail) {
+      const y = Math.floor(at / width);
+      painted[y]![at % width] = 0;
+      changed.add(y);
+    }
+    tail = [];
+    let same = 0;
+    while (same < settled.length && settled[same] === points[same]) same++;
+    // Not the line as it was, grown: start again.
+    if (same < settled.length || (same > 0 && same === points.length)) {
+      painted.length = rows.length = settled.length = 0;
+      changed.clear();
+    }
+    onTail = false;
+    for (let i = settled.length; i < points.length - 1; i++) {
+      step(points[i - 1] ?? points[i]!, points[i]!);
+      settled.push(points[i]!);
+    }
+    const end = points[points.length - 1];
+    onTail = true;
+    if (end) step(points[points.length - 2] ?? end, end);
+    for (const y of changed) {
+      const cells: number[] = [];
+      for (let x = 0; x < width; x++) if (painted[y]![x]) cells.push(y * width + x);
+      rows[y] = row(cells);
+    }
+    changed.clear();
+    return rows;
+  };
 }
 
 const pair = (n: number) => n.toString(36).padStart(2, '0');
 const cell = (c: Cell) => pair(c.x) + pair(c.y);
 
-/**
- * A mark is never changed once made, so each is written out only once: while drawing, the length is
- * checked on every step, and there can be thousands of points already down.
- */
-const written = new WeakMap<Mark, string>();
-
 function writeMark(mark: Mark): string {
-  let text = written.get(mark);
-  if (text === undefined) {
-    text = mark.kind === 'stroke'
-      ? `s${mark.colour}${mark.brush}${mark.points.map(cell).join('')}`
-      : `t${stickers.indexOf(mark.sticker).toString(36)}${mark.colour}${mark.brush}${cell(mark.at)}`;
-    written.set(mark, text);
-  }
-  return text;
+  return mark.kind === 'stroke'
+    ? `s${mark.colour}${mark.brush}${mark.points.map(cell).join('')}`
+    : `t${stickers.indexOf(mark.sticker).toString(36)}${mark.colour}${mark.brush}${cell(mark.at)}`;
 }
 
-const write = (doodle: Doodle) =>
-  [`1.${doodle.width.toString(36)}.${doodle.height.toString(36)}`, ...doodle.marks.map(writeMark)].join(';');
+const header = (grid: Grid) => `1.${grid.width.toString(36)}.${grid.height.toString(36)}`;
 
-/** Whether it is short enough to be kept. */
-export const fits = (doodle: Doodle): boolean => write(doodle).length <= tuning.doodleMaxLength;
+const write = (doodle: Doodle) => [header(doodle), ...doodle.marks.map(writeMark)].join(';');
+
+/**
+ * Whether it is short enough to be kept. Counted, not written out, as it is asked on every step of a
+ * finger: a line is three characters and four to a point, a sticker eight, and each follows a `;`.
+ */
+export const fits = (doodle: Doodle): boolean =>
+  doodle.marks.reduce(
+    (length, mark) => length + 1 + (mark.kind === 'stroke' ? 3 + 4 * mark.points.length : 8),
+    header(doodle).length,
+  ) <= tuning.doodleMaxLength;
 
 /** The text to store, or null if there is nothing drawn. */
 export const writeDoodle = (doodle: Doodle): string | null => (doodle.marks.length > 0 ? write(doodle) : null);

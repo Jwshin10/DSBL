@@ -89,7 +89,7 @@ function setup(server = newServer()) {
     clearDownloads: () => undefined,
   };
   const friends = createFriends({
-    db: f.db, backend, media: f.media, onPlaces: () => gate.reload(), onRestored: () => undefined,
+    db: f.db, backend, media: f.media, onPlaces: () => gate.reload(), onRestored: () => gate.reload(),
   });
   const gate = createUnlockGate({ ...f, friendContent: friends.friendContent });
   gate.onFriendOpened((id) => void friends.load(id, HERE));
@@ -816,6 +816,22 @@ describe('keeping count', () => {
     expect(phone.friends.getSnapshot().backup).toMatchObject({ total: 5, waiting: 0, restoring: 0 });
   });
 
+  test('places are read as memories come back, not once for each', async () => {
+    const old = await withMemories(5);
+    old.friends.setBackup(true);
+    await old.friends.sync();
+
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    let read = 0;
+    phone.gate.subscribe(() => void read++);
+    phone.friends.setBackup(true);
+    await phone.friends.sync();
+    // Once as the first one arrives, and once when all have.
+    expect(read).toBe(2);
+    expect(phone.gate.getSnapshot().places).toMatchObject([{ memoryCount: 5 }]);
+  });
+
   test('screens are not told when nothing they show has changed', async () => {
     const { friends, save } = setup();
     await friends.refresh();
@@ -873,6 +889,32 @@ test('a retry after backup was turned off offline updates the count of copies', 
   await expect(friends.retry()).rejects.toThrow('offline');
   server.online = true;
   await friends.retry();
+  expect(server.shared.size).toBe(0);
+  expect(friends.getSnapshot().overview?.backup).toBe(0);
+});
+
+test('copies this phone never sent are counted once each time the app opens', async () => {
+  const old = setup();
+  await old.friends.refresh();
+  await old.save();
+  old.friends.setBackup(true);
+  await old.friends.sync();
+
+  const phone = setup(old.server);
+  const asked = jest.spyOn(phone.backend, 'overview');
+  await phone.friends.refresh();
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(phone.friends.getSnapshot().overview?.backup).toBe(1);
+});
+
+test('copies removed while the app opens are counted again', async () => {
+  const { friends, save, server } = setup();
+  await friends.refresh();
+  await save();
+  friends.setBackup(true);
+  await friends.sync();
+  friends.setBackup(false);
+  await friends.refresh();
   expect(server.shared.size).toBe(0);
   expect(friends.getSnapshot().overview?.backup).toBe(0);
 });

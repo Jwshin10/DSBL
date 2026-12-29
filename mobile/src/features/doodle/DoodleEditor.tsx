@@ -75,7 +75,11 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
   function move(at: Cell) {
     const mark = drawing.current;
     if (!mark) return;
-    if (mark.kind === 'sticker') return hold({ ...mark, at });
+    if (mark.kind === 'sticker') {
+      // A finger moving within one cell changes nothing, as with the pen.
+      if (at.x !== mark.at.x || at.y !== mark.at.y) hold({ ...mark, at });
+      return;
+    }
     const points = addPoint(mark.points, at);
     if (points !== mark.points) hold({ ...mark, points });
   }

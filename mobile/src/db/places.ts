@@ -12,10 +12,11 @@ export function getPlace(db: Db, id: string): Place | null {
 
 /** What screens may know about any place: nothing about its content. */
 export function placeSummaries(db: Db): LockedPlace[] {
+  // Counted from the index alone: joining read every memory's row, notes and drawings included.
   return db
     .all<{ id: string; name: string | null; latitude: number; longitude: number; seal: Seal | null; n: number }>(
-      `SELECT p.id, p.name, p.latitude, p.longitude, p.seal, COUNT(m.id) AS n
-       FROM place p LEFT JOIN memory m ON m.placeID = p.id GROUP BY p.id`,
+      `SELECT p.id, p.name, p.latitude, p.longitude, p.seal,
+       (SELECT COUNT(*) FROM memory WHERE placeID = p.id) AS n FROM place p ORDER BY p.id`,
     )
     .map((r) => ({
       id: r.id,

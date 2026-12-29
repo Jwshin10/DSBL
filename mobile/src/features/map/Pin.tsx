@@ -17,6 +17,9 @@ const BADGE = 22;
 
 type Props = { place: PlaceView; selected: boolean; onPress: (id: string) => void };
 
+/** Rounded as VoiceOver says it, so the pin is only drawn again when that changes. */
+const spokenDistance = ({ distance }: PlaceView) => (distance === null ? null : formatDistance(distance));
+
 /** A place on the map. Shows only what a locked place may show. */
 export const Pin = memo(
   function Pin({ place, selected, onPress }: Props) {
@@ -36,7 +39,7 @@ export const Pin = memo(
           place.name ?? strings.common.unnamedPlace,
           memoryCount,
           open,
-          place.distance === null ? null : formatDistance(place.distance),
+          spokenDistance(place),
           friend?.username,
           place.seal ? strings.seal.names[place.seal] : undefined,
         )}
@@ -83,7 +86,9 @@ export const Pin = memo(
     a.place.seal === b.place.seal &&
     a.place.memoryCount === b.place.memoryCount &&
     a.place.coordinate.latitude === b.place.coordinate.latitude &&
-    a.place.coordinate.longitude === b.place.coordinate.longitude,
+    a.place.coordinate.longitude === b.place.coordinate.longitude &&
+    a.place.friend?.username === b.place.friend?.username &&
+    spokenDistance(a.place) === spokenDistance(b.place),
 );
 
 function Glow({ coordinate: { latitude }, color }: { coordinate: Coordinate; color: string }) {

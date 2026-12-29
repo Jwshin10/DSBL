@@ -97,11 +97,37 @@ const CardBody = memo(function CardBody({
   theme, assets, missingLocation, title, date, chosen, expanded, note, doodles, canIgnore,
   setChosen, setExpanded, setNote, setDoodles, on,
 }: BodyProps) {
-  const shown = expanded ? assets : assets.slice(0, COLLAPSED);
   const picked = assets.filter((a) => chosen.has(a.assetID));
 
   const missing = useMemo(() => new Set(missingLocation), [missingLocation]);
   const toggle = useCallback((id: string) => setChosen((ids) => toggled(ids, id)), [setChosen]);
+
+  // Kept while nothing in them changes, so a letter of the note doesn't go through every photo.
+  const tiles = useMemo(
+    () => (expanded ? assets : assets.slice(0, COLLAPSED)).map((asset, i) => (
+      <Tile
+        key={asset.assetID}
+        asset={asset}
+        selected={chosen.has(asset.assetID)}
+        label={strings.suggestions.item(asset.kind, i + 1, assets.length, missing.has(asset.assetID))}
+        missing={missing.has(asset.assetID)}
+        onPress={toggle}
+      />
+    )),
+    [assets, expanded, chosen, missing, toggle],
+  );
+  const strip = useMemo(
+    () => (
+      <DoodleStrip
+        items={assets
+          .filter((a) => chosen.has(a.assetID))
+          .map((a) => ({ key: a.assetID, uri: a.assetID, kind: a.kind === 'video' ? 'video' : 'photo' }))}
+        doodles={doodles}
+        onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
+      />
+    ),
+    [assets, chosen, doodles, setDoodles],
+  );
 
   return (
     <Card>
@@ -127,27 +153,12 @@ const CardBody = memo(function CardBody({
       </View>
 
       <T dim variant="small">{strings.suggestions.holdHint}</T>
-      <View style={styles.grid}>
-        {shown.map((asset, i) => (
-          <Tile
-            key={asset.assetID}
-            asset={asset}
-            selected={chosen.has(asset.assetID)}
-            label={strings.suggestions.item(asset.kind, i + 1, assets.length, missing.has(asset.assetID))}
-            missing={missing.has(asset.assetID)}
-            onPress={toggle}
-          />
-        ))}
-      </View>
-      {shown.length < assets.length && (
+      <View style={styles.grid}>{tiles}</View>
+      {tiles.length < assets.length && (
         <Button kind="plain" label={strings.suggestions.showAll(assets.length)} onPress={() => setExpanded(true)} />
       )}
 
-      <DoodleStrip
-        items={picked.map((a) => ({ key: a.assetID, uri: a.assetID, kind: a.kind === 'video' ? 'video' : 'photo' }))}
-        doodles={doodles}
-        onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
-      />
+      {strip}
       {picked.length > 0 && (
         <Input
           value={note}

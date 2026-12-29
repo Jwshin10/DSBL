@@ -149,14 +149,15 @@ async function measure(
   if (!map) return null;
   try {
     const at = region ?? (await around(map));
-    const degrees = at.longitudeDelta / 4;
-    const [point, east] = await Promise.all([
+    // To the east, or west where that would cross the 180° meridian: the map may then answer for
+    // the other side of the world, and the icons would never show.
+    const quarter = at.longitudeDelta / 4;
+    const degrees = at.longitude + quarter > 180 ? -quarter : quarter;
+    const [point, beside] = await Promise.all([
       map.pointForCoordinate({ latitude: at.latitude, longitude: at.longitude }),
-      map.pointForCoordinate({
-        latitude: at.latitude, longitude: ((at.longitude + degrees + 540) % 360) - 180,
-      }),
+      map.pointForCoordinate({ latitude: at.latitude, longitude: at.longitude + degrees }),
     ]);
-    const frame = measuredFrame(at, point, degrees, east);
+    const frame = measuredFrame(at, point, degrees, beside);
     return frame && { frame, latitude: at.latitude };
   } catch {
     // It isn't ready yet, or gone already.

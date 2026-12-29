@@ -1,4 +1,7 @@
-import { addPoint, fits, gridFor, readDoodle, stickers, strokeCells, writeDoodle, type Doodle, type Stamp } from '../doodle';
+import {
+  addPoint, fits, gridFor, readDoodle, stickers, strokeCells, strokeTracer, writeDoodle,
+  type Brush, type Cell, type Doodle, type Stamp,
+} from '../doodle';
 import { tuning } from '../tuning';
 
 const drawing: Doodle = {
@@ -85,4 +88,61 @@ test('a moved copy of a mark is written where it now is', () => {
   const moved: Doodle = { ...drawing, marks: [line!, { ...(flower as Stamp), at: { x: 1, y: 2 } }] };
   expect(readDoodle(writeDoodle(moved))).toEqual(moved);
   expect(writeDoodle(drawing)).toBe(before);
+});
+
+/** The same numbers on every run. */
+function numbers(seed: number) {
+  return (below: number) => (seed = (seed * 16807) % 2147483647) % below;
+}
+
+test('a line grown a step at a time covers the same cells as one worked out at once', () => {
+  const random = numbers(11);
+  const grid = { width: 23, height: 31 };
+  for (let line = 0; line < 120; line++) {
+    const brush = (line % 3) as Brush;
+    const scale = brush === 2 ? 2 : 1;
+    const fine = { width: grid.width * scale, height: grid.height * scale };
+    const trace = strokeTracer(brush, fine, (cells) => cells, scale);
+    let points: readonly Cell[] = [];
+    for (let move = 0; move < 40; move++) {
+      // Mostly short steps, some straight on so that the last point is replaced, some long, and now
+      // and then a shorter or different line altogether.
+      const last = points[points.length - 1] ?? { x: random(grid.width), y: random(grid.height) };
+      const before = points[points.length - 2] ?? last;
+      const near = (at: number, size: number) => Math.min(size - 1, Math.max(0, at));
+      const kind = random(20);
+      const next =
+        kind < 5 ? { x: near(2 * last.x - before.x, grid.width), y: near(2 * last.y - before.y, grid.height) }
+        : kind < 7 ? { x: random(grid.width), y: random(grid.height) }
+        : { x: near(last.x + random(5) - 2, grid.width), y: near(last.y + random(5) - 2, grid.height) };
+      points =
+        kind === 19 ? points.slice(0, random(points.length + 1))
+        : kind === 18 ? [...points.slice(0, 2), next]
+        : addPoint(points, next);
+      const doubled = points.map(({ x, y }) => ({ x: x * scale, y: y * scale }));
+      expect(trace(points).flat()).toEqual(strokeCells({ points: doubled, brush }, fine));
+    }
+  }
+});
+
+test('the length counted to limit a drawing is the length it is written at', () => {
+  const stamp: Stamp = { kind: 'sticker', sticker: 'flower', colour: 5, brush: 2, at: { x: 127, y: 127 } };
+  for (const extra of [0, 1, 2, 3, 4, 5]) {
+    // Lines and stickers, each sticker nine characters with its separator, up to about the limit.
+    const points = Array.from({ length: 3960 + extra }, () => ({ x: 127, y: 0 }));
+    const doodle: Doodle = {
+      width: 128,
+      height: 36,
+      marks: [{ kind: 'stroke', colour: 0, brush: 1, points }, ...Array<Stamp>(14 + extra).fill(stamp)],
+    };
+    expect(fits(doodle)).toBe(writeDoodle(doodle)!.length <= tuning.doodleMaxLength);
+  }
+  const longest = (n: number): Doodle => ({
+    width: 96,
+    height: 128,
+    marks: [{ kind: 'stroke', colour: 0, brush: 0, points: Array.from({ length: n }, () => ({ x: 1, y: 1 })) }],
+  });
+  const most = Math.floor((tuning.doodleMaxLength - '1.2o.3k;s00'.length) / 4);
+  expect([fits(longest(most)), fits(longest(most + 1))]).toEqual([true, false]);
+  expect(writeDoodle(longest(most))!.length).toBeLessThanOrEqual(tuning.doodleMaxLength);
 });

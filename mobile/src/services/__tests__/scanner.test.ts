@@ -164,6 +164,63 @@ test('doesn’t ask again about a photo it has just listed', async () => {
   expect(pending()).toEqual(['b']);
 });
 
+test('a later scan checks many pending photos by listing them, not one call each', async () => {
+  const { f, scanner, add, pending } = setup();
+  for (let i = 0; i < 900; i++) add(`p${i}`, { modifiedAt: START - 3 * DAY });
+  await scanner.run();
+  f.clock.at += 1000;
+  const page = jest.spyOn(f.photos, 'page');
+  const exists = jest.spyOn(f.photos, 'exists');
+  // Gone, and still there but not listed, as a hidden photo isn't.
+  f.photos.library.delete('p3');
+  add('p500', { capturedAt: START - 40 * DAY, modifiedAt: START - 3 * DAY });
+  await scanner.run();
+  expect(exists.mock.calls.map(([id]) => id).sort()).toEqual(['p3', 'p500']);
+  // One for what was modified, then five to go through the rest.
+  expect(page).toHaveBeenCalledTimes(6);
+  expect(pending()).toHaveLength(899);
+  expect(pending()).not.toContain('p3');
+});
+
+test('stops listing when a page answers for few, and asks about the rest', async () => {
+  const { f, scanner, add, pending } = setup();
+  for (let i = 0; i < 600; i++) add(`p${i}`, { modifiedAt: START - 3 * DAY });
+  await scanner.run();
+  // All but the last 100 answered.
+  decide(f.db, Array.from({ length: 500 }, (_, i) => `p${i}`), 'skipped', START);
+  f.clock.at += 1000;
+  const page = jest.spyOn(f.photos, 'page');
+  const exists = jest.spyOn(f.photos, 'exists');
+  await scanner.run();
+  expect(page).toHaveBeenCalledTimes(2);
+  expect(exists).toHaveBeenCalledTimes(100);
+  expect(pending()).toHaveLength(100);
+});
+
+test('asks about each if the library changes while it is being listed', async () => {
+  const { f, scanner, add, pending } = setup();
+  for (let i = 0; i < 100; i++) add(`p${i}`, { modifiedAt: START - 3 * DAY });
+  await scanner.run();
+  f.clock.at += 1000;
+  let changed = () => undefined as void;
+  f.photos.onChange = (listener) => {
+    changed = listener;
+    return () => undefined;
+  };
+  const page = f.photos.page;
+  f.photos.page = async (query) => {
+    const found = await page(query);
+    // Deleted just after being listed.
+    if (query.capturedSince !== undefined) {
+      f.photos.library.delete('p3');
+      changed();
+    }
+    return found;
+  };
+  await scanner.run();
+  expect(pending()).toHaveLength(99);
+});
+
 test('forgets a photo deleted while the scan was running', async () => {
   const { f, scanner, add, pending } = setup();
   add('a');

@@ -4,10 +4,10 @@ import { Alert, View } from 'react-native';
 
 import type { Avatar as Looks } from '@/core/avatar';
 import { ABOUT_LIMIT, type Friend } from '@/core/friends';
-import { useFriends, useGate, useOwnMemoryCount } from '@/features/hooks';
+import { useFriends, useOwnMemoryCount } from '@/features/hooks';
 import { mapFocus } from '@/features/map/focus';
 import { friends, gate } from '@/services/app';
-import type { Overview } from '@/services/friends';
+import type { Overview, SharedPlace } from '@/services/friends';
 import { strings } from '@/strings';
 import { Avatar, Button, Input, RoundButton, Screen, Section, space, T, useTheme } from '@/ui';
 import { formatDistance, formatMonth } from '@/ui/format';
@@ -21,6 +21,34 @@ const s = strings.profile;
 /** Like `useOwnMemoryCount`: a number, so a new location doesn't redraw the profile. */
 const useOwnPlaceCount = () =>
   useSyncExternalStore(gate.subscribe, () => gate.getSnapshot().places.filter((p) => !p.friend).length);
+
+/**
+ * The places, for a friend's profile, which is drawn again when what it says about them would change
+ * and not on every location fix. Distances are left out: `PlaceDetails` follows its own.
+ */
+function useProfilePlaces(friendID: string, sharedByYou: readonly SharedPlace[]) {
+  useSyncExternalStore(gate.subscribe, () => {
+    const { places } = gate.getSnapshot();
+    const own = new Map(places.filter((p) => !p.friend).map((p) => [p.id, p.name]));
+    return JSON.stringify([
+      places
+        .filter((p) => p.friend?.id === friendID)
+        .map((p) => [p.id, p.name, p.memoryCount]),
+      // Missing and unnamed places read differently: only one of them is listed.
+      sharedByYou.map(({ placeID }) => [own.has(placeID), own.get(placeID)]),
+    ]);
+  });
+  return gate.getSnapshot().places;
+}
+
+/** How many memories and how far. Apart, so that walking redraws this line and nothing else. */
+function PlaceDetails({ placeID, memoryCount }: { placeID: string; memoryCount: number }) {
+  const away = useSyncExternalStore(gate.subscribe, () => {
+    const distance = gate.getSnapshot().places.find((p) => p.id === placeID)?.distance;
+    return distance == null ? null : strings.map.away(formatDistance(distance));
+  });
+  return <T dim variant="small">{[strings.common.memories(memoryCount), away].filter(Boolean).join(' · ')}</T>;
+}
 
 /** The user's own profile or, with an ID, a friend's. Nobody else has one that can be opened. */
 export function ProfileScreen() {
@@ -118,11 +146,11 @@ function FriendProfile({ friend, looks }: { friend: Friend; looks: Looks }) {
   const { busy, message, run } = useTask();
   const name = friend.username;
   const state = useFriends();
-  const { places } = useGate();
-  const shared = places.filter((p) => p.friend?.id === friend.id);
   // Read again when something is shared, taken back or sent, not on every location fix.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sharedByYou = useMemo(() => friends.sharedPlaces(friend.id), [state, friend.id]);
+  const places = useProfilePlaces(friend.id, sharedByYou);
+  const shared = places.filter((p) => p.friend?.id === friend.id);
   const yours = sharedByYou.flatMap((entry) => {
     const place = places.find((p) => !p.friend && p.id === entry.placeID);
     return place ? [{ ...entry, name: place.name ?? strings.common.unnamedPlace }] : [];
@@ -158,10 +186,7 @@ function FriendProfile({ friend, looks }: { friend: Friend; looks: Looks }) {
             <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
               <View style={{ flex: 1 }}>
                 <T>{place}</T>
-                <T dim variant="small">
-                  {[strings.common.memories(p.memoryCount), p.distance !== null && strings.map.away(formatDistance(p.distance))]
-                    .filter(Boolean).join(' · ')}
-                </T>
+                <PlaceDetails placeID={p.id} memoryCount={p.memoryCount} />
               </View>
               {mapButton(p.id, place)}
             </View>
