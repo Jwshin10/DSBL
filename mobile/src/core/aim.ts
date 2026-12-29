@@ -201,3 +201,30 @@ export function layoutCards(
   }
   return result;
 }
+
+/** Where someone stands: below the cards that way, `place` widths to the side of the middle. */
+export type Standing = { direction: Direction; place: number };
+
+/**
+ * A spot for each of `ids`, which are cards in `layout`: under their own card, and under any card
+ * below it, so no card is covered. Those who would stand on each other line up side by side.
+ */
+export function standingSpots(layout: ReadonlyMap<string, Direction>, ids: readonly string[]): Map<string, Standing> {
+  const near = (a: number, b: number) => Math.abs(turnBetween(a, b)) < CARD_SPACING;
+  const groups: { heading: number; ids: string[] }[] = [];
+  for (const id of ids) {
+    const { heading } = layout.get(id)!;
+    const group = groups.find((g) => near(g.heading, heading));
+    if (group) group.ids.push(id);
+    else groups.push({ heading, ids: [id] });
+  }
+  const cards = [...layout.values()];
+  const result = new Map<string, Standing>();
+  for (const group of groups) {
+    const tilt = Math.min(...cards.filter((c) => near(c.heading, group.heading)).map((c) => c.tilt));
+    group.ids.forEach((id, i) => {
+      result.set(id, { direction: { heading: group.heading, tilt }, place: i - (group.ids.length - 1) / 2 });
+    });
+  }
+  return result;
+}

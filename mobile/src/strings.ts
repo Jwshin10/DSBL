@@ -286,6 +286,8 @@ export const strings = {
     you: 'You',
     orb: (name: string) => `Memory from ${name}`,
     orbHint: 'Shows what it is',
+    character: (name: string) => `${name}, waving`,
+    characterHint: 'Opens what they left',
     closer: (togo: string) => `${togo} closer to open`,
     lockedOrb: (name: string, togo: string) => `Locked memory from ${name}, ${togo} closer to open`,
     nothingClose: 'No memories close by. Walk a little and they’ll appear.',

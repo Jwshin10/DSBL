@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { Button, Toggle } from '@/ui';
 import { icons } from '@/ui/pixel/icons';
+import { BODY_POSES, bodyRows } from '@/ui/pixel/PixelBody';
 import { cellsToPath, discRows, isDarkColor } from '@/ui/pixel/shapes';
 
 test.each(Object.entries(icons))('the drawing of %s fits its square and has straight sides', (_, { rows }) => {
@@ -37,4 +38,12 @@ test('a disabled button does nothing', async () => {
   await render(<Button label="Save" disabled onPress={onPress} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(onPress).not.toHaveBeenCalled();
+});
+
+test('each pose of the body keeps to its grid, and only the waving arm moves', () => {
+  const [rest, out, waveIn] = BODY_POSES.map(bodyRows);
+  for (const rows of [rest!, out!, waveIn!]) expect(new Set(rows.map((r) => r.length))).toEqual(new Set([24]));
+  expect(out).not.toEqual(waveIn);
+  const feet = (rows: string[]) => rows.slice(-5);
+  expect(feet(out!)).toEqual(feet(rest!));
 });

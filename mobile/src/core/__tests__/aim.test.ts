@@ -1,6 +1,6 @@
 import {
   cameraDirection, declinationFrom, directionVector, easeMatrix, focalLength, layoutCards,
-  projectToScreen, rotationMatrix, turnBetween, wayTo, type Matrix,
+  projectToScreen, rotationMatrix, standingSpots, turnBetween, wayTo, type Matrix,
 } from '../aim';
 
 const RAD = Math.PI / 180;
@@ -148,5 +148,27 @@ describe('the way to a card out of view', () => {
     const angle = to(side, 80).angle;
     const p = projectToScreen(side, directionVector({ heading: 20, tilt: 0 }), focal, W, H);
     expect(Math.abs(turnBetween(angle, p.y < H / 2 ? 0 : 180))).toBeLessThan(1e-6);
+  });
+});
+
+describe('standing under cards', () => {
+  const layout = new Map([
+    ['a', { heading: 350, tilt: 0 }],
+    ['b', { heading: 350, tilt: 24 }],
+    ['c', { heading: 10, tilt: -24 }],
+    ['d', { heading: 180, tilt: 24 }],
+  ]);
+
+  test('under their own card, but never over one below it', () => {
+    expect(standingSpots(layout, ['d']).get('d')).toEqual({ direction: { heading: 180, tilt: 24 }, place: 0 });
+    expect(standingSpots(layout, ['b']).get('b')).toEqual({ direction: { heading: 350, tilt: -24 }, place: 0 });
+  });
+
+  test('those who would overlap stand side by side, across north too', () => {
+    const spots = standingSpots(layout, ['a', 'c', 'd']);
+    const shared = { heading: 350, tilt: -24 };
+    expect(spots.get('a')).toEqual({ direction: shared, place: -0.5 });
+    expect(spots.get('c')).toEqual({ direction: shared, place: 0.5 });
+    expect(spots.get('d')!.place).toBe(0);
   });
 });
