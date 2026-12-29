@@ -55,6 +55,10 @@ Mina can hire up to six specialists, for one task or until you let them go. She 
 
 The team shares one notebook: short lessons, and a note from each builder for whoever works on that part next. You can read it under Notes and remove a line.
 
+## Saving tokens
+
+Reading code costs the most, so the office watches it. A file over 300 lines is read in parts, after a list of what is where. An agent that opens the same unchanged file again is told it already has it. Planning, research, building and helpers each have a number of files that should do. None of this blocks the work: whoever asks for exactly the same thing again gets it. A big job gets two helpers at most, each with its own files, thinking at medium effort. The rules are in `lib/reads.mjs`.
+
 ## The meters
 
 - **Today's tokens** counts what the office used against your daily budget. Text that Claude reads again from its cache is much cheaper, so it is shown apart.

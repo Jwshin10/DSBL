@@ -57,7 +57,7 @@ Choose improvements a person using the app would notice, or that protect them. S
 
 ${goal}
 
-This round, start from ${lens}. Use the map of the code to see what is already there, and open only the few files your ideas touch. Look up a few pages on the web at most. Then think wider than the first idea that comes up.
+This round, start from ${lens}. Use the map of the code to see what is already there, search with Grep, and open at most about six files, only the parts your ideas touch. Look up a few pages on the web at most. Then think wider than the first idea that comes up.
 
 Pitch up to ${count} ideas, best first, with pitch_idea once for each. For each one, ${mode === 'polish' ? 'fill in improves, and ' : ''}imagine a person using it and say what changes for them. The plan must be clear enough that a builder can start from it without asking.
 Sizes:
@@ -110,13 +110,13 @@ Do not change files. Your final message is the report the owner reads: start wit
   }
   const pace = {
     fix: 'This is a quick fix. Go straight to the cause, change as little as possible, and stop when it works.',
-    feature: 'Decide on the approach in a few lines, then build it. If two parts can truly be built side by side, you can give one to a helper with the Agent tool; for anything you would only wait for, do it yourself.',
-    big: 'The owner approved this one. Begin with a short plan of the parts and their order. Then give parts that do not depend on each other to helpers with the Agent tool, in the same message so they run together, and fit the results together yourself.',
+    feature: 'Decide on the approach in a few lines, then build it. If two parts can truly be built side by side, you can give one to a helper with the Agent tool, naming the files it needs; for anything you would only wait for, do it yourself.',
+    big: 'The owner approved this one. Begin with a short plan of the parts and their order. A helper costs as much as a small job, so use the Agent tool only for a large part that stands on its own, two at most, in the same message. Give each its own list of files, without overlap, and build on their reports instead of reading those files again. Look only where the assignment points: search first, then open what matters.',
   }[job.lane]
   return `${top}
 
 ${pace}
-You are at your own desk, a copy of the repository on its own branch with packages installed. Change only what this assignment needs. Read several files in one step when you know you need them.
+You are at your own desk, a copy of the repository on its own branch with packages installed. Change only what this assignment needs. Read several files in one step when you know you need them, but of a long file only the part you need, and nothing twice.
 While you work, test only what you touched: from the mobile folder, npx jest --findRelatedTests <files>. When you finish, the office runs types, lint and the full tests by itself, and a colleague reviews the change, so do not run the whole suite. Add tests for new logic.
 Do not commit, push or open pull requests; the office does that.
 Finish with a note to the owner in at most 120 words: what a person can do now that they couldn't before, anything you decided for them, and steps to try it on an iPhone. No headings.`

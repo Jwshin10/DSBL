@@ -6,6 +6,7 @@ import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import { Inbox } from './inbox.mjs'
 import { emptyTokens } from './office.mjs'
+import { readGuard } from './reads.mjs'
 
 const READ = ['Read', 'Grep', 'Glob', 'Bash']
 const WEB = ['WebSearch', 'WebFetch']
@@ -26,6 +27,12 @@ const KINDS = {
 }
 // Everyone is shown all of these, in the same order: see tools.mjs. What isn't in someone's own list is refused.
 const EVERY = [...KINDS.build.tools, 'Agent']
+// The one kind of helper. Its effort is a step below its boss's on big work, because it gets a clear part to do.
+const HELPER = {
+  description: 'Does one clearly described part of the work and reports back.',
+  prompt: 'You help a colleague with one part of their work, in the same copy of the repository. Start from the files they name, open others only when your part needs them, and change nothing outside your part. Do not run the whole test suite, commit or push. Finish with a short report: what you changed or found, with file names and line numbers, so your colleague does not have to read those files again.',
+  effort: 'medium',
+}
 // Only the office sends work out, after its checks. Agents also get no GitHub sign-in: see childEnv.
 const NEVER = ['Bash(git push *)', 'Bash(gh *)', 'PowerShell(git push *)', 'PowerShell(gh *)']
 
@@ -35,6 +42,17 @@ export function onlyOwn(own) {
     const known = EVERY.includes(name) || name.startsWith('mcp__office__')
     if (!known || own.includes(name)) return {}
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'That tool is not part of this work. Go on without it.' } }
+  }
+}
+
+/** Asks each guard in turn and stops at the first with something to say. */
+export function firstNo(...guards) {
+  return async (input) => {
+    for (const guard of guards) {
+      const answer = await guard(input)
+      if (answer.hookSpecificOutput) return answer
+    }
+    return {}
   }
 }
 
@@ -159,7 +177,7 @@ export function createRunner({ root, home }) {
   const totals = new Map() // session id -> tokens already counted, for work that is picked up again
   const noKeys = path.join(home, 'no-keys')
 
-  return async function run({ kind, title, helpers = false, model, effort, system, prompt, cwd = root, resume, maxTurns, officeTools = {}, inbox = new Inbox(), signal, onEvent }) {
+  return async function run({ kind, title, helpers = false, model, effort, system, prompt, cwd = root, resume, maxTurns, mostFiles, officeTools = {}, inbox = new Inbox(), signal, onEvent }) {
     const rules = KINDS[kind]
     const abortController = new AbortController()
     const stop = () => {
@@ -196,7 +214,8 @@ export function createRunner({ root, home }) {
         mcpServers: names.length ? { office: officeServer(officeTools) } : {},
         tools: kind === 'talk' ? [] : EVERY,
         allowedTools: [...rules.allowed, ...extra, ...ours],
-        hooks: { PreToolUse: [{ hooks: [onlyOwn(own)] }] },
+        agents: { helper: HELPER },
+        hooks: { PreToolUse: [{ hooks: [firstNo(onlyOwn(own), readGuard({ most: mostFiles }))] }] },
         disallowedTools: NEVER,
         permissionMode: rules.mode,
         canUseTool: async () => ({ behavior: 'deny', message: 'That is not allowed here, and nobody is around to ask. Find another way. If there is none, finish what you can and say what is missing.' }),

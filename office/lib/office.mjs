@@ -530,6 +530,7 @@ export class Office {
         }),
         cwd,
         maxTurns: 50,
+        mostFiles: 8,
         officeTools: {
           ...this.ownerTool(theo),
           pitch_idea: {
@@ -767,7 +768,7 @@ export class Office {
     const cwd = await this.workspace.readingRoom()
     this.phase(job, 'building')
     const result = await this.runAs(person, {
-      title: job.title, job, kind: 'study', model: this.state.settings.models.builder, effort: 'medium', cwd, maxTurns: 100,
+      title: job.title, job, kind: 'study', model: this.state.settings.models.builder, effort: 'medium', cwd, maxTurns: 100, mostFiles: 12,
       prompt: prompts.jobPrompt({ who: person, job, fresh: true, colleagues: this.colleagues(job), lessons: this.lessons(job.area) }),
       officeTools: this.notebookTools(person, job),
     })
@@ -803,7 +804,7 @@ export class Office {
       job.status = 'working'
       const { effort, maxTurns, helpers } = PACE[job.lane]
       const result = await this.runAs(person, {
-        title: job.title, job, kind: 'build', helpers, effort, maxTurns, model: this.state.settings.models.builder,
+        title: job.title, job, kind: 'build', helpers, effort, maxTurns, mostFiles: 30, model: this.state.settings.models.builder,
         prompt, resume, cwd: job.place.cwd, officeTools: this.notebookTools(person, job),
       })
       this.addTokens(job, result.tokens)
