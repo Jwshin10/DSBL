@@ -2,10 +2,11 @@ import { useRouter, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { RenamePlace } from '@/features/saving/RenamePlace';
 import { friends, gate, placesChanged } from '@/services/app';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, Input, Sheet, T } from '@/ui';
+import { Button, Sheet, T } from '@/ui';
 import { formatDistance } from '@/ui/format';
 
 /** What can be known and done about a place without opening it. */
@@ -42,7 +43,7 @@ export function PlaceSheet({ place, onClose }: { place: PlaceView | null; onClos
 function Content({
   place, onClose, onGo,
 }: { place: PlaceView; onClose: () => void; onGo: (to: Href) => void }) {
-  const [name, setName] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const title = place.name ?? strings.common.unnamedPlace;
   const fixable = gate.correctable().some((m) => m.placeID === place.id);
 
@@ -75,29 +76,17 @@ function Content({
     ]);
   }
 
-  if (name !== null) {
+  if (renaming) {
     return (
-      <>
-        <T variant="heading">{strings.place.rename}</T>
-        <Input
-          autoFocus
-          value={name}
-          onChangeText={setName}
-          maxLength={80}
-          accessibilityLabel={strings.place.renameLabel}
-        />
-        <Button
-          kind="primary"
-          label={strings.common.save}
-          disabled={!name.trim()}
-          onPress={() => {
-            gate.renamePlace(place.id, name);
-            placesChanged();
-            setName(null);
-          }}
-        />
-        <Button kind="plain" label={strings.common.cancel} onPress={() => setName(null)} />
-      </>
+      <RenamePlace
+        name={place.name}
+        onSave={(name) => {
+          gate.renamePlace(place.id, name);
+          placesChanged();
+          setRenaming(false);
+        }}
+        onCancel={() => setRenaming(false)}
+      />
     );
   }
 
@@ -126,7 +115,7 @@ function Content({
         <Button kind="danger" icon="trash" label={strings.place.remove} onPress={() => confirmRemove(place.friend!.username)} />
       ) : (
         <>
-          <Button icon="pencil" label={strings.place.rename} onPress={() => setName(place.name ?? '')} />
+          <Button icon="pencil" label={strings.place.rename} onPress={() => setRenaming(true)} />
           {fixable && (
             <Button
               icon="place"

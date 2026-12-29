@@ -82,8 +82,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] At the place, the friend's photo, video and note open, also in Look around. Away from it they lock.
 - [ ] Shared in flight mode, a memory arrives within about 4 minutes of turning flight mode off, with Linger left open.
 - [ ] Open Linger in flight mode after a friend shared something new, then turn flight mode off and leave Linger open: the new pin appears within about 4 minutes.
-- [ ] After ticking a friend while saving, the place name they'll see shows and can be changed. The friend's pin has the new name.
+- [ ] While saving, the place name shows and can be changed, with a friend ticked or with "Keep to myself". Your map has the new name, and so does the friend's pin if you shared it.
 - [ ] In flight mode at a new place, "Name it now" works while saving. The name you typed is still there after turning flight mode off and reopening Linger.
+- [ ] The pin button on an open memory of yours renames its place, or moves the memory. The move map opens after the sheet has closed.
 - [ ] Sharing an existing memory shows the place name too, and "Use this name" renames the place right away.
 - [ ] Editing the note, moving, unsharing and deleting reach the friend after they reopen Linger.
 - [ ] A video over 50 MB saves, and Friends says it couldn't be shared.

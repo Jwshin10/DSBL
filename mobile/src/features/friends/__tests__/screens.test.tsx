@@ -319,15 +319,17 @@ describe('saving', () => {
     expect(mockDescribe).toHaveBeenCalledTimes(1);
   });
 
-  test('renames nothing for a memory kept private', async () => {
+  test('a memory kept private can have its place renamed too', async () => {
     mockFriends.state = signedIn({ friends: [ANA] });
+    mockGate.places = [];
     mockDescribe.mockResolvedValue({ name: 'Elm Park' });
     await save([at('a', here)]);
-    await press('ana');
+    expect(screen.getByText(strings.place.seeNamed('Elm Park'))).toBeTruthy();
+    expect(screen.queryByText(strings.share.seeNamed('Elm Park'))).toBeNull();
     await rename('Home');
-    await press('ana');
     await press(strings.share.justMe);
-    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ placeName: undefined }));
+    expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ placeName: 'Home' }));
+    expect(mockShare).not.toHaveBeenCalled();
   });
 
   test('keeps it private if nobody is chosen', async () => {
