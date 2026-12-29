@@ -21,6 +21,7 @@ jest.mock('@/features/hooks', () => ({
   useGate: () => ({ places: mockPlaces, status: 'ready', fix: null }),
   useLocationState: () => ({ permission: 'granted', servicesOn: true, fake: false }),
 }));
+jest.mock('@/features/useArrivalsBlocked', () => ({ useArrivalsBlocked: () => null }));
 jest.mock('@/features/suggestions/moments', () => ({ useMoments: () => [] }));
 jest.mock('@/services/app', () => ({
   gate: { getSnapshot: () => ({ places: mockPlaces }), onReturn: () => () => {} },
