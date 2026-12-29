@@ -318,6 +318,7 @@ This is the heart of the app. When a place is open or within 100 m, the main but
 4. Small arrows and a faint glow at the screen edge point toward memories out of view.
 5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
 6. Show at most 8 cards at once, with a control for the next set.
+7. In an open friend's place, a little pixel character with their avatar for a head stands under their first card there, with their name. It waves when it comes into view and then bobs gently, or stands still with Reduce Motion on. Friends who would overlap stand side by side. Tapping one makes it hop, and opens that memory if its card is showing. This isn't where they are now: nothing about their position is sent or stored.
 
 **Details**
 
