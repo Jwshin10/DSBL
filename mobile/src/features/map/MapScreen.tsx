@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { MapPressEvent, Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,7 +18,7 @@ import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/s
 import { createSignal } from '@/services/signal';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, Card, RoundButton, Sheet, space, T, useTheme } from '@/ui';
+import { Button, Card, PIXEL, RoundButton, Sheet, space, T, useTheme } from '@/ui';
 import { formatDistance, formatToGo } from '@/ui/format';
 
 import { AreaGlows } from './AreaGlows';
@@ -284,7 +284,7 @@ export function MapScreen() {
             onPress={() => setAdding(true)}
           />
         </View>
-        <StatusCard />
+        <StatusCard onShow={focus} />
       </View>
 
       <PlaceSheet place={places.find((p) => p.id === selected) ?? null} onClose={() => setSelected(null)} />
@@ -310,7 +310,7 @@ export function MapScreen() {
 }
 
 /** The card at the bottom: what is open, how far the nearest place is, or what is in the way. */
-function StatusCard() {
+function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
   const router = useRouter();
   const { places, status, fix } = useGate();
   const { permission, servicesOn, fake } = useLocationState();
@@ -417,17 +417,24 @@ function StatusCard() {
     );
   }
   return (
-    <Card>
-      <View style={{ gap: 2 }}>
-        <T dim variant="small">{strings.map.nearest}</T>
-        <T variant="heading">{next.name ?? strings.common.unnamedPlace}</T>
-        <T dim>
-          {next.distance <= NEARLY
-            ? strings.map.nearly(formatToGo(next.distance))
-            : strings.map.away(formatDistance(next.distance))}
-        </T>
-      </View>
-    </Card>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint={strings.map.nearestHint}
+      onPress={() => onShow(next.id)}
+      style={({ pressed }) => pressed && styles.pressed}
+    >
+      <Card>
+        <View style={{ gap: 2 }}>
+          <T dim variant="small">{strings.map.nearest}</T>
+          <T variant="heading">{next.name ?? strings.common.unnamedPlace}</T>
+          <T dim>
+            {next.distance <= NEARLY
+              ? strings.map.nearly(formatToGo(next.distance))
+              : strings.map.away(formatDistance(next.distance))}
+          </T>
+        </View>
+      </Card>
+    </Pressable>
   );
 }
 
@@ -441,4 +448,5 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.m, gap: space.m },
   tools: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  pressed: { transform: [{ translateY: PIXEL }] },
 });

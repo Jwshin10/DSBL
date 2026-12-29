@@ -64,6 +64,7 @@ export const strings = {
     away: (distance: string) => `${distance} away`,
     nearly: (distance: string) => `Nearly there. ${distance} to go.`,
     nearest: 'Nearest place',
+    nearestHint: 'Shows it on the map',
     closeTitle: 'A memory is close',
     closeBody: (togo: string) => `Go ${togo} closer to open it. Look around to see which way.`,
     emptyTitle: 'No memories yet',
