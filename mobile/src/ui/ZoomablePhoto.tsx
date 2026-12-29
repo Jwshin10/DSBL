@@ -69,7 +69,8 @@ export function ZoomablePhoto({
           else zoomTo(locationX, locationY, DOUBLE_TAP);
         }}
       >
-        <Image {...image} contentFit="contain" style={StyleSheet.absoluteFill} />
+        {/* Kept at full size, so there is detail to zoom into. */}
+        <Image {...image} allowDownscaling={false} contentFit="contain" style={StyleSheet.absoluteFill} />
       </Pressable>
     </ScrollView>
   );
