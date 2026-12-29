@@ -9,7 +9,7 @@ import * as prompts from './prompts.mjs'
 import { builds, LANES, NAMING, toolShapes } from './tools.mjs'
 
 const MINUTE = 60_000
-const KEEP = { chat: 60, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, hired: 6, names: 60 }
+const KEEP = { chat: 60, log: 200, pitches: 80, jobs: 60, days: 30, lessons: 30, names: 60 }
 /** How much thought, how many steps and how much help each lane gets. */
 const PACE = {
   fix: { effort: 'low', maxTurns: 60, helpers: false },
@@ -33,11 +33,13 @@ export const DEFAULT_SETTINGS = {
   maxJobs: 3,
   maxWaiting: 5,
   maxIdeas: 3,
+  maxHired: 12,
   stopAtPlanPercent: 60,
   models: { builder: 'sonnet', reviewer: 'opus', scout: 'sonnet', talk: 'haiku' },
 }
 
-const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxIdeas: [1, 10], stopAtPlanPercent: [10, 100] }
+// Up to 20 hired: beyond that the office has too few places to stand, and each builder's desk is a full copy of the project.
+const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxIdeas: [1, 10], maxHired: [0, 20], stopAtPlanPercent: [10, 100] }
 
 export const emptyTokens = () => ({ input: 0, output: 0, cacheWrite: 0, cacheRead: 0 })
 /** The tokens worth counting. Re-read cache is far cheaper, so it is shown apart. */
@@ -506,7 +508,11 @@ export class Office {
    */
   hire({ name: wish, chosen = false, role, focus, dept, area = null, forTask = false }) {
     const hired = this.state.staff.filter((s) => s.hired)
-    if (hired.length >= KEEP.hired) throw new Error(`There is room for ${KEEP.hired} extra employees. Let someone go first.`)
+    const { maxHired } = this.state.settings
+    if (hired.length >= maxHired) {
+      const more = maxHired < LIMITS.maxHired[1] ? `The owner can raise that in Settings, up to ${LIMITS.maxHired[1]}, or let someone go.` : 'That is the most there can be, so someone has to go first.'
+      throw new Error(`Nobody was hired. ${hired.length} hired people work here and the limit is ${maxHired}. ${more}`)
+    }
     if (!DEPARTMENTS[dept]) throw new Error('There is no such department.')
     if (chosen && !tidyName(wish)) throw new Error('A name can have up to 24 letters. Ask the owner for another one.')
     if (chosen && this.isTaken(tidyName(wish))) throw new Error(`Someone here is already called ${tidyName(wish)}. Nobody was hired. Tell the owner, and ask which other name they would like.`)
@@ -514,7 +520,7 @@ export class Office {
     const name = chosen ? this.remember(tidyName(wish)) : this.freeName(wish)
     const person = { id, name, look: this.newLook(name), role: clip(role, 40), dept, trait: clip(focus, 400), area, forTask, hired: true, status: 'idle', task: '', activity: '', since: this.now() }
     // Guest desks are reused, so their packages are usually there already.
-    if (builds(dept)) person.desk = Array.from({ length: KEEP.hired }, (_, i) => `guest-${i + 1}`).find((d) => !hired.some((h) => h.desk === d))
+    if (builds(dept)) person.desk = Array.from({ length: hired.length + 1 }, (_, i) => `guest-${i + 1}`).find((d) => !hired.some((h) => h.desk === d))
     this.state.staff.push(person)
     this.say('mina', `Welcome ${person.name}, our new ${person.role.toLowerCase()}!`)
     return person

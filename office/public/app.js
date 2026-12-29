@@ -556,6 +556,7 @@ function settings() {
     number('maxJobs', 'Jobs at once, up to 6', 'More is faster and uses your plan faster.'),
     number('maxWaiting', 'Rest when this many wait', 'No new ideas come while this many finished pieces wait for you.'),
     number('maxIdeas', 'Ideas at a time, up to 10', 'Theo finds more once you have answered most of them.'),
+    number('maxHired', 'Hired people, up to 20', 'Mina can hire this many beside the core team. A lower number sends nobody away.'),
     model('builder', 'Who does the work', 'Used by the departments.'),
     model('reviewer', 'Who checks the work', 'Reviews each change before it reaches you.'),
     model('scout', 'Who finds ideas', 'Used by Theo.'),

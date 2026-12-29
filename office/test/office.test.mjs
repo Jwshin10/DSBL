@@ -578,6 +578,29 @@ test('someone hired by name gets exactly that name, or nobody is hired', () => {
   assert.deepEqual(again.state.staff.filter((s) => s.hired).map((s) => [s.name, s.look]), office.state.staff.filter((s) => s.hired).map((s) => [s.name, s.look]))
 })
 
+test('the owner decides how many people can be hired, and a lower number sends nobody away', () => {
+  const { office } = setup()
+  const hire = () => office.hire({ role: 'Animator', focus: 'x', dept: 'coding' })
+  const hired = (o = office) => o.state.staff.filter((s) => s.hired)
+  for (let i = 0; i < 12; i++) hire()
+  assert.throws(hire, /limit is 12.*Settings, up to 20/)
+  office.setting({ maxHired: 99 })
+  assert.equal(office.state.settings.maxHired, 20)
+  for (let i = 0; i < 8; i++) hire()
+  assert.throws(hire, /most there can be/)
+  assert.equal(new Set(hired().map((s) => s.desk)).size, 20)
+  office.setting({ maxHired: 2 })
+  const again = setup({ saved: JSON.parse(JSON.stringify(office.toSave())) }).office
+  assert.equal(hired(again).length, 20)
+  assert.equal(again.state.settings.maxHired, 2)
+  assert.throws(() => again.hire({ role: 'Animator', focus: 'x', dept: 'coding' }), /limit is 2/)
+  // A desk that comes free is used again, so no two people ever share one
+  office.setting({ maxHired: 20 })
+  const [first] = hired()
+  office.fire({ id: first.id })
+  assert.equal(hire().desk, first.desk)
+})
+
 test('people in the office at the same time do not look alike', () => {
   const { office } = setup()
   for (let i = 0; i < 12; i++) office.bringIn({ dept: 'coding', role: 'Helper' })
