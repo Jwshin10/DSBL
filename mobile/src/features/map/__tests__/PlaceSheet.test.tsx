@@ -33,8 +33,8 @@ jest.mock('@/ui', () => {
 });
 
 const at = { latitude: 40.01, longitude: -73.9712 };
-const place = { id: 'p', name: 'Pier', coordinate: at, friend: null, distance: 900, open: false, near: false, memoryCount: 1 };
-const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+const place = { id: 'p', name: 'Pier', coordinate: at, friend: null, fetched: null, distance: 900, open: false, near: false, memoryCount: 1 };
+const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
 const url = (c: typeof at) => `http://maps.apple.com/?daddr=${c.latitude.toFixed(6)},${c.longitude.toFixed(6)}`;
 
 beforeEach(() => openURL.mockClear());
