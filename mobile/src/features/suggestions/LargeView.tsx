@@ -11,6 +11,7 @@ import { previews } from '@/services/native/previews';
 import type { PreviewKind } from '@/services/previews';
 import { strings } from '@/strings';
 import { darkTheme, RoundButton, space, T } from '@/ui';
+import { ZoomablePhoto } from '@/ui/ZoomablePhoto';
 
 /**
  * A photo or video that hasn't been saved yet, full screen. Never for saved memories: those only
@@ -62,14 +63,12 @@ export function LargeView({
           <Image source={still} contentFit="contain" style={StyleSheet.absoluteFill} />
         )}
         {!failed && source && kind === 'photo' && (
-          <Image
+          <ZoomablePhoto
             // A new view for the second try, so the first one's error can't count against it.
             key={source}
             source={source}
             placeholder={still}
             placeholderContentFit="contain"
-            contentFit="contain"
-            style={StyleSheet.absoluteFill}
             onLoad={() => setLoaded(true)}
             onError={onError}
             accessible

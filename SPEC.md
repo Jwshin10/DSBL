@@ -307,6 +307,8 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 
 Full screen, a photo or video shows two lines of its note. A longer one has "Read more", which opens it in a scrolling panel; "Show less" or swiping away closes it.
 
+Pinch a photo, or double-tap it, to look closer (up to 4×). While zoomed, its note, date and buttons are hidden and dragging moves around the photo. The larger preview zooms the same way.
+
 This is the heart of the app. When a place is open or within 100 m, the main button becomes **Look around**.
 
 1. The camera opens full screen.
