@@ -340,7 +340,7 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 - New captures use the current time, location and camera direction.
 - Videos can be up to 3 minutes.
-- Any memory can be drawn on before saving, shared or not: after taking it, on the note form, or for items chosen from Photos or Suggestions. A finger draws pixel strokes in six faded colours and two sizes, or places one of eight stickers, with undo and clear. A note's drawing goes on a sheet of brown paper of its own.
+- Any memory can be drawn on before saving, shared or not: after taking it, on the note form, or for items chosen from Photos or Suggestions. A finger draws pixel strokes in white, red, yellow, blue, green or black and three sizes, or places one of eight stickers (in the same three sizes), with undo and clear. A note's drawing goes on a sheet of brown paper of its own.
 - Pinch the camera to zoom in, up to a few times. While zoomed a label says how far and a tap on it resets. VoiceOver adjusts the zoom on the picture. Switching cameras resets it.
 - On the back camera a button gives flash Off, Auto or On for photos, and a light On or Off for video, also while recording. The front camera has no button. Neither zoom nor flash is remembered after the screen is closed.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.

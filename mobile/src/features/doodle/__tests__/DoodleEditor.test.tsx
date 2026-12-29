@@ -45,6 +45,14 @@ test('a finger draws a line in the chosen colour and size', async () => {
   ]);
 });
 
+test('the pen starts medium, and can be made smaller', async () => {
+  const { done } = await open();
+  await draw([1, 1], [5, 1]);
+  await press(strings.doodle.sizes[2]!);
+  await draw([1, 9], [5, 9]);
+  expect((await done())!.marks.map((mark) => mark.brush)).toEqual([0, 2]);
+});
+
 test('a sticker goes where the finger lifts', async () => {
   const { done } = await open();
   await press(strings.doodle.stickers.heart);
