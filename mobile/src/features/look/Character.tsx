@@ -8,12 +8,11 @@ import Animated, {
 
 import type { Avatar as Looks } from '@/core/avatar';
 import { strings } from '@/strings';
-import { Avatar, darkTheme, PixelFrame, space, T } from '@/ui';
+import { darkTheme, PixelFrame, space, T } from '@/ui';
 import { BODY, BODY_POSES, PixelBody, type BodyPose } from '@/ui/pixel/PixelBody';
 
 /** Room for each, with their name, when several stand side by side. */
 export const CHARACTER_WIDTH = 92;
-const HEAD = 36;
 /** A wave is this many swings of the arm, then rest. */
 const SWINGS = 6;
 const SWING_MS = 200;
@@ -21,8 +20,8 @@ const BOB_MS = 700;
 const HOP_MS = 140;
 
 /**
- * A friend as a little pixel person: what they left is theirs to show. It waves on coming into
- * view, then bobs. Tapping it makes it hop, and opens the memory if there is something to open.
+ * A friend as a little pixel person, beside what they left once its orb is opened. It waves on
+ * coming into view, then bobs. Tapping it makes it hop, and opens the memory.
  */
 export function Character({
   name, avatar, inView, onOpen,
@@ -30,8 +29,7 @@ export function Character({
   name: string;
   avatar: Looks;
   inView: SharedValue<boolean>;
-  /** Null while the memory above is still an orb. */
-  onOpen: (() => void) | null;
+  onOpen: () => void;
 }) {
   const still = useReducedMotion();
   /** Swings made so far. At `SWINGS` the arm is down. */
@@ -61,24 +59,21 @@ export function Character({
   function press() {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     clearTimeout(opening.current);
-    if (still) return onOpen?.();
+    if (still) return onOpen();
     hop.set(withSequence(withTiming(-12, { duration: HOP_MS }), withTiming(0, { duration: HOP_MS })));
     // After landing, so the hop is seen.
-    if (onOpen) opening.current = setTimeout(onOpen, 2 * HOP_MS);
+    opening.current = setTimeout(onOpen, 2 * HOP_MS);
   }
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={strings.look.character(name)}
-      accessibilityHint={onOpen ? strings.look.characterHint : undefined}
+      accessibilityHint={strings.look.characterHint}
       onPress={press}
       style={styles.target}
     >
       <Animated.View style={[BODY, moving]}>
-        <View style={styles.head}>
-          <Avatar avatar={avatar} size={HEAD} />
-        </View>
         {BODY_POSES.map((pose) => <Pose key={pose} pose={pose} avatar={avatar} wave={wave} />)}
       </Animated.View>
       <View style={styles.tag}>
@@ -105,7 +100,6 @@ function Pose({ pose, avatar, wave }: { pose: BodyPose; avatar: Looks; wave: Sha
 
 const styles = StyleSheet.create({
   target: { alignSelf: 'center', alignItems: 'center', minWidth: 48, maxWidth: CHARACTER_WIDTH - space.xs },
-  head: { position: 'absolute', top: 0, left: (BODY.width - HEAD) / 2 },
   pose: { position: 'absolute', left: 0, top: 0 },
   tag: { paddingHorizontal: space.s, paddingVertical: space.xs },
 });

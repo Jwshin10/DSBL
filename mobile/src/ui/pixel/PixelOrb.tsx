@@ -49,6 +49,8 @@ export const PixelOrb = memo(function PixelOrb() {
 const RING = [[AVATAR_GRID + 4, '#A8662B'], [AVATAR_GRID + 2, '#F4C45C']] as const;
 const RING_CELLS = RING[0][0];
 export const AVATAR_ORB = RING_CELLS * CELL;
+/** One pixel of the avatar on an orb, in points. */
+export const AVATAR_CELL = CELL;
 const ring = RING.map(([size, color]) => ({ color, path: discPath(size, (RING_CELLS - size) / 2, (RING_CELLS - size) / 2) }));
 
 /** An orb with its owner in it. */

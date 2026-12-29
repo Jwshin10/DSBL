@@ -3,14 +3,14 @@ import { memo, useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
-  useAnimatedStyle, useDerivedValue, useFrameCallback, useSharedValue, withTiming,
-  type FrameInfo, type SharedValue,
+  Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useFrameCallback, useReducedMotion,
+  useSharedValue, withTiming, type FrameInfo, type SharedValue,
 } from 'react-native-reanimated';
 
 import type { Avatar } from '@/core/avatar';
 import {
-  directionVector, easeMatrix, focalLength, layoutCards, projectToScreen,
-  sameAim, standingSpots, wayTo, type Matrix, type Vector,
+  directionVector, easeMatrix, focalLength, hopPoint, landingSide, layoutCards, projectToScreen,
+  sameAim, wayTo, type Matrix, type Vector,
 } from '@/core/aim';
 import { edgePoint } from '@/core/hints';
 import { tuning } from '@/core/tuning';
@@ -21,14 +21,24 @@ import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { darkTheme, Icon, PixelDisc, PixelFrame, space, T } from '@/ui';
 import { Glow } from '@/ui/Glow';
+import { BODY, CELL, FACE_ROW } from '@/ui/pixel/PixelBody';
+import { AVATAR_CELL } from '@/ui/pixel/PixelOrb';
 
 import { CARD, CardFace, LockedOrb } from './CardFace';
 import { Character, CHARACTER_WIDTH } from './Character';
 import { useCardFrame } from './useCardFrame';
 
 const EDGE_GLOW = 340;
-/** Between a card and whoever stands under it. */
-const BELOW_CARD = 6;
+/** From the middle of a card to the middle of whoever stands beside it. */
+const BESIDE_CARD = (CARD.width + CHARACTER_WIDTH) / 2;
+/** How far down a character their face is. It starts on the orb, at the middle of the card. */
+const FACE = FACE_ROW * CELL;
+/** Feet level with the bottom of the card, with room for the name. */
+const LANDED = CARD.height / 2 - BODY.height - 24;
+/** How big a character starts, so its head matches the avatar on the orb. */
+const FROM_ORB = AVATAR_CELL / CELL;
+const HOP_HEIGHT = 90;
+const HOP_MS = 650;
 
 export type NearPlace = {
   id: string;
@@ -100,17 +110,6 @@ export const CameraCards = memo(function CameraCards({
       vector: directionVector(layout.get(memory.id)!, frame.declination),
     }));
   }, [frame, layout, memories]);
-  // A friend stands under the first card of each of their places.
-  const friends = useMemo(() => {
-    if (!frame || !layout) return [];
-    const first = new Map<string, OpenMemory>();
-    for (const memory of memories) if (memory.from && !first.has(memory.placeID)) first.set(memory.placeID, memory);
-    const spots = standingSpots(layout, [...first.values()].map((m) => m.id));
-    return [...first.values()].map((memory) => {
-      const { direction, place } = spots.get(memory.id)!;
-      return { memory, place, vector: directionVector(direction, frame.declination) };
-    });
-  }, [frame, layout, memories]);
   // Without the compass, the way to a place can't be shown.
   const orbs = useMemo(
     () =>
@@ -163,30 +162,29 @@ export const CameraCards = memo(function CameraCards({
 
   const characters = useMemo(
     () =>
-      friends.map(({ memory, place, vector }) => {
-        const avatar = looksOf(people, memory.from!.id);
+      // Only once their orb is opened: until then the avatar on it is all there is of them.
+      cards.map(({ memory, vector }) => {
+        const avatar = memory.from && revealed.has(memory.id) ? looksOf(people, memory.from.id) : null;
         return avatar && (
           <FloatingFriend
-            key={memory.placeID}
+            key={memory.id}
             vector={vector}
             matrix={current}
             focal={focal}
             width={width}
             height={height}
-            place={place}
             name={memory.from!.username}
             avatar={avatar}
-            onOpen={revealed.has(memory.id) ? () => onOpen(memory) : null}
+            onOpen={() => onOpen(memory)}
           />
         );
       }),
-    [friends, current, focal, width, height, people, revealed, onOpen],
+    [cards, current, focal, width, height, people, revealed, onOpen],
   );
 
   return (
     <View style={styles.fill}>
       <CameraView style={StyleSheet.absoluteFill} facing="back" active={!paused} animateShutter={false} />
-      {characters}
       {orbs.map(({ place, vector }) => (
         <EdgeGlow
           key={place.id} vector={vector} light={place.light}
@@ -200,6 +198,7 @@ export const CameraCards = memo(function CameraCards({
       ))}
       {cardGlows}
       {floatingCards}
+      {characters}
       <EdgeArrow side="left" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       <EdgeArrow side="right" vectors={vectors} matrix={current} focal={focal} width={width} height={height} />
       {message && (
@@ -245,25 +244,53 @@ function FloatingCard({
   return <Animated.View pointerEvents="box-none" style={[styles.card, style]}>{children}</Animated.View>;
 }
 
-/** A friend's character, moving with the cards but lower down. */
+/**
+ * A friend's character. It hops out of the orb to the side of the card, then moves with it. It
+ * waves once it has landed.
+ */
 function FloatingFriend({
-  vector, matrix, focal, width, height, place, name, avatar, onOpen,
-}: { vector: Vector; place: number; name: string; avatar: Avatar; onOpen: (() => void) | null } & View3D) {
+  vector, matrix, focal, width, height, name, avatar, onOpen,
+}: { vector: Vector; name: string; avatar: Avatar; onOpen: () => void } & View3D) {
   const glide = useGlide(vector);
-  const dx = place * CHARACTER_WIDTH;
-  const dy = CARD.height / 2 + BELOW_CARD;
-  const inView = useDerivedValue(() => {
+  const still = useReducedMotion();
+  /** How much of the hop is done. */
+  const jump = useSharedValue(still ? 1 : 0);
+  /** 1 to the right of the card, -1 to the left. 0 until the card is first seen. */
+  const side = useSharedValue(0);
+  const spot = useDerivedValue(() => {
     const m = matrix.get();
     const p = m && projectToScreen(m, glide.get(), focal, width, height);
-    return !!p && p.inFront && p.x + dx > 0 && p.x + dx < width && p.y + dy > 0 && p.y + dy < height;
+    return p && p.inFront ? p : null;
+  });
+  useAnimatedReaction(
+    () => spot.get(),
+    (p) => {
+      if (!p || side.get() !== 0) return;
+      side.set(landingSide(p.x, BESIDE_CARD + CHARACTER_WIDTH / 2, width));
+      if (!still) jump.set(withTiming(1, { duration: HOP_MS, easing: Easing.linear }));
+    },
+  );
+  const inView = useDerivedValue(() => {
+    const p = spot.get();
+    if (!p || jump.get() < 1) return false;
+    const x = p.x + side.get() * BESIDE_CARD;
+    const y = p.y + LANDED;
+    return x > 0 && x < width && y > 0 && y < height;
   });
   const style = useAnimatedStyle(() => {
-    const m = matrix.get();
-    const p = m && projectToScreen(m, glide.get(), focal, width, height);
-    if (!p || !p.inFront) return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }] };
+    const p = spot.get();
+    if (!p || side.get() === 0) {
+      return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }, { scale: 1 }] };
+    }
+    const t = jump.get();
+    const at = hopPoint(t, { x: 0, y: -FACE }, { x: side.get() * BESIDE_CARD, y: LANDED }, HOP_HEIGHT);
     return {
       opacity: 1,
-      transform: [{ translateX: p.x + dx - CHARACTER_WIDTH / 2 }, { translateY: p.y + dy }],
+      transform: [
+        { translateX: p.x + at.x - CHARACTER_WIDTH / 2 },
+        { translateY: p.y + at.y },
+        { scale: FROM_ORB + (1 - FROM_ORB) * t },
+      ],
     };
   });
   return (
@@ -336,7 +363,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#000', overflow: 'hidden' },
   card: { position: 'absolute', left: 0, top: 0, ...CARD },
   glow: { position: 'absolute', left: 0, top: 0 },
-  friend: { position: 'absolute', left: 0, top: 0, width: CHARACTER_WIDTH },
+  // Grows and shrinks around the face.
+  friend: { position: 'absolute', left: 0, top: 0, width: CHARACTER_WIDTH, transformOrigin: ['50%', FACE, 0] },
   arrow: {
     position: 'absolute', top: '46%', width: 44, height: 44,
     alignItems: 'center', justifyContent: 'center',

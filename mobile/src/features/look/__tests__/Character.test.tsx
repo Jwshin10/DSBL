@@ -24,12 +24,12 @@ jest.mock('react-native-reanimated', () => {
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: {} }));
 jest.mock('@/ui', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => null, darkTheme: {}, space: { xs: 4, s: 8 }, PixelFrame: () => null, T: Text };
+  return { darkTheme: {}, space: { xs: 4, s: 8 }, PixelFrame: () => null, T: Text };
 });
 jest.mock('@/ui/pixel/PixelBody', () => ({ BODY: { width: 48, height: 62 }, BODY_POSES: ['rest'], PixelBody: () => null }));
 
 const inView = { get: () => true } as never;
-const character = (onOpen: (() => void) | null) => (
+const character = (onOpen: () => void) => (
   <Character name="sam" avatar={avatarOf({ id: 'a' })} inView={inView} onOpen={onOpen} />
 );
 const tap = () => fireEvent.press(screen.getByRole('button', { name: 'sam, waving' }));
@@ -56,11 +56,4 @@ test('with Reduce Motion on it opens at once', async () => {
   await render(character(open));
   await tap();
   expect(open).toHaveBeenCalledTimes(1);
-});
-
-test('while the memory is still an orb, a tap opens nothing', async () => {
-  await render(character(null));
-  await tap();
-  await act(() => jest.runAllTimers());
-  expect(screen.queryByHintText('Opens what they left')).toBeNull();
 });
