@@ -202,29 +202,50 @@ export function layoutCards(
   return result;
 }
 
-/** Where someone stands: below the cards that way, `place` widths to the side of the middle. */
+/**
+ * How many degrees of the view a character takes up, and how close to one a card must point to
+ * cover it. From their widths on screen (92 and 156 points) on a phone 844 points tall.
+ */
+const CHARACTER_SPAN = 8;
+const COVER_WITHIN = 11;
+
+/** Where someone stands: by `direction`, `place` character widths to the side of it. */
 export type Standing = { direction: Direction; place: number };
 
 /**
- * A spot for each of `ids`, which are cards in `layout`: under their own card, and under any card
- * below it, so no card is covered. Those who would stand on each other line up side by side.
+ * A spot for each of `ids`, which are cards in `layout`: under their own card, or under a lower
+ * one that would cover them. Those who would stand on each other line up side by side, in the
+ * order of their cards and centred between them.
  */
 export function standingSpots(layout: ReadonlyMap<string, Direction>, ids: readonly string[]): Map<string, Standing> {
-  const near = (a: number, b: number) => Math.abs(turnBetween(a, b)) < CARD_SPACING;
-  const groups: { heading: number; ids: string[] }[] = [];
-  for (const id of ids) {
-    const { heading } = layout.get(id)!;
-    const group = groups.find((g) => near(g.heading, heading));
-    if (group) group.ids.push(id);
-    else groups.push({ heading, ids: [id] });
-  }
   const cards = [...layout.values()];
-  const result = new Map<string, Standing>();
-  for (const group of groups) {
-    const tilt = Math.min(...cards.filter((c) => near(c.heading, group.heading)).map((c) => c.tilt));
-    group.ids.forEach((id, i) => {
-      result.set(id, { direction: { heading: group.heading, tilt }, place: i - (group.ids.length - 1) / 2 });
-    });
+  const line = (members: readonly string[]) => {
+    const from = layout.get(members[0]!)!.heading;
+    const sorted = members
+      .map((id) => ({ id, turn: turnBetween(from, layout.get(id)!.heading) }))
+      .sort((a, b) => a.turn - b.turn);
+    const heading = normalizeDegrees(from + (sorted[0]!.turn + sorted[sorted.length - 1]!.turn) / 2);
+    const places = sorted.map(({ id }, i) => ({ id, place: i - (sorted.length - 1) / 2 }));
+    const covering = cards.filter((card) =>
+      places.some((p) => Math.abs(turnBetween(heading + p.place * CHARACTER_SPAN, card.heading)) < COVER_WITHIN),
+    );
+    const tilt = Math.min(...members.map((id) => layout.get(id)!.tilt), ...covering.map((c) => c.tilt));
+    return { members, places, direction: { heading, tilt } };
+  };
+
+  const groups = ids.map((id) => line([id]));
+  // A longer line, or one that moved down a row, can reach the next: join until none overlap.
+  for (let i = 0; i < groups.length; i++) {
+    const a = groups[i]!;
+    const j = groups.findIndex((b, k) =>
+      k > i && b.direction.tilt === a.direction.tilt &&
+      Math.abs(turnBetween(a.direction.heading, b.direction.heading)) <
+        ((a.members.length + b.members.length) / 2) * CHARACTER_SPAN,
+    );
+    if (j < 0) continue;
+    groups[i] = line([...a.members, ...groups[j]!.members]);
+    groups.splice(j, 1);
+    i = -1;
   }
-  return result;
+  return new Map(groups.flatMap(({ places, direction }) => places.map(({ id, place }) => [id, { direction, place }])));
 }

@@ -152,23 +152,39 @@ describe('the way to a card out of view', () => {
 });
 
 describe('standing under cards', () => {
-  const layout = new Map([
-    ['a', { heading: 350, tilt: 0 }],
-    ['b', { heading: 350, tilt: 24 }],
-    ['c', { heading: 10, tilt: -24 }],
-    ['d', { heading: 180, tilt: 24 }],
-  ]);
+  const cards = (...list: [string, number, number][]) =>
+    new Map(list.map(([id, heading, tilt]) => [id, { heading, tilt }]));
+  const at = (heading: number, tilt: number, place = 0) => ({ direction: { heading, tilt }, place });
 
-  test('under their own card, but never over one below it', () => {
-    expect(standingSpots(layout, ['d']).get('d')).toEqual({ direction: { heading: 180, tilt: 24 }, place: 0 });
-    expect(standingSpots(layout, ['b']).get('b')).toEqual({ direction: { heading: 350, tilt: -24 }, place: 0 });
+  test('under their own card, or a lower one only if it would cover them', () => {
+    const layout = cards(['a', 100, 24], ['b', 110, 0], ['c', 200, 24], ['d', 212, 0]);
+    expect(standingSpots(layout, ['a']).get('a')).toEqual(at(100, 0));
+    expect(standingSpots(layout, ['c']).get('c')).toEqual(at(200, 24));
   });
 
-  test('those who would overlap stand side by side, across north too', () => {
-    const spots = standingSpots(layout, ['a', 'c', 'd']);
-    const shared = { heading: 350, tilt: -24 };
-    expect(spots.get('a')).toEqual({ direction: shared, place: -0.5 });
-    expect(spots.get('c')).toEqual({ direction: shared, place: 0.5 });
-    expect(spots.get('d')!.place).toBe(0);
+  test('cards 20° apart each keep their own friend', () => {
+    const spots = standingSpots(cards(['a', 350, 0], ['c', 10, -24]), ['a', 'c']);
+    expect(spots.get('a')).toEqual(at(350, 0));
+    expect(spots.get('c')).toEqual(at(10, -24));
+  });
+
+  test('those who would overlap stand side by side between their cards, across north too', () => {
+    const spots = standingSpots(cards(['a', 357, 0], ['b', 3, 24]), ['a', 'b']);
+    expect(spots.get('a')).toEqual(at(0, 0, -0.5));
+    expect(spots.get('b')).toEqual(at(0, 0, 0.5));
+  });
+
+  test('a second friend whose card is to the left stands on the left', () => {
+    const spots = standingSpots(cards(['a', 40, 0], ['b', 36, 24]), ['a', 'b']);
+    expect(spots.get('b')).toEqual(at(38, 0, -0.5));
+    expect(spots.get('a')).toEqual(at(38, 0, 0.5));
+  });
+
+  test('a line that grows takes in whoever it would now reach', () => {
+    // 'c' is clear of each of the others, but not of the two side by side.
+    const layout = cards(['a', 100, 0], ['b', 100, 24], ['c', 111, 0]);
+    const spots = standingSpots(layout, ['c', 'a', 'b']);
+    expect([...spots.values()].map((s) => s.place).sort()).toEqual([-1, 0, 1]);
+    expect(spots.get('c')!.place).toBe(1);
   });
 });
