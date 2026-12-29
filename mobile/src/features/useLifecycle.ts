@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { enterForeground, gate, leaveForeground, tidyUp } from '@/services/app';
+import { coverInAppSwitcher } from '@/services/native/appSwitcher';
 import { registerBackgroundScan } from '@/services/tasks';
 
 import { mapFocus } from './map/focus';
@@ -13,6 +14,7 @@ export function useLifecycle() {
   const router = useRouter();
 
   useEffect(() => {
+    void coverInAppSwitcher();
     tidyUp();
     void registerBackgroundScan();
     if (AppState.currentState !== 'background') void enterForeground();
