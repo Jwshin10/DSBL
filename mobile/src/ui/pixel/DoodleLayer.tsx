@@ -2,7 +2,10 @@ import { memo, useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { readDoodle, strokeCells, type Doodle, type Grid, type Mark, type Stamp, type Stroke } from '@/core/doodle';
+import {
+  readDoodle, strokeCells, strokeTracer,
+  type Brush, type Cell, type Doodle, type Grid, type Mark, type Stamp,
+} from '@/core/doodle';
 import { strings } from '@/strings';
 
 import { doodlePalette, kraft, useTheme } from '../theme';
@@ -28,14 +31,28 @@ function cellsPath(cells: readonly number[], grid: Grid, size = 1, inset = 0): s
 }
 
 /**
- * The small pen is half a cell wide: its line is worked out on a grid twice as fine, between the
- * same points, and sits in the middle of the cells the finger passed.
+ * Writes out a line's outline. The small pen is half a cell wide: its line is worked out on a grid
+ * twice as fine, between the same points, and sits in the middle of the cells the finger passed.
+ * A line asked for again has grown under the finger, and from then on only what is new is walked.
  */
-function strokePath(stroke: Stroke, grid: Grid): string {
-  if (stroke.brush !== 2) return cellsPath(strokeCells(stroke, grid), grid);
-  const fine = { width: grid.width * 2, height: grid.height * 2 };
-  const points = stroke.points.map(({ x, y }) => ({ x: x * 2, y: y * 2 }));
-  return cellsPath(strokeCells({ brush: stroke.brush, points }, fine), fine, 0.5, 0.25);
+function lineWriter(brush: Brush, width: number, height: number) {
+  const fine = brush === 2;
+  const scale = fine ? 2 : 1;
+  const grid = { width: width * scale, height: height * scale };
+  const outline = (cells: readonly number[]) =>
+    (fine ? cellsPath(cells, grid, 0.5, 0.25) : cellsPath(cells, grid));
+  let asked = false;
+  let trace: ((points: readonly Cell[]) => readonly string[]) | undefined;
+  return (points: readonly Cell[]): string => {
+    // Most lines are only ever shown, never added to, and need nothing kept for them.
+    if (!asked) {
+      asked = true;
+      const spread = fine ? points.map(({ x, y }) => ({ x: x * 2, y: y * 2 })) : points;
+      return outline(strokeCells({ brush, points: spread }, grid));
+    }
+    trace ??= strokeTracer(brush, grid, outline, scale);
+    return trace(points).join('');
+  };
 }
 
 /** Cells to each pixel of a sticker, by brush. */
@@ -57,12 +74,11 @@ function stampPath({ sticker, brush, at }: Stamp): string {
   return path;
 }
 
-/** Worked out once per mark, so only the line under the finger is redone while drawing. */
+/** Worked out once per mark, so only the newest part of the line under the finger is redone. */
 const MarkPath = memo(function MarkPath({ mark, width, height }: { mark: Mark } & Grid) {
-  const path = useMemo(
-    () => (mark.kind === 'sticker' ? stampPath(mark) : strokePath(mark, { width, height })),
-    [mark, width, height],
-  );
+  // Kept from one step of a finger to the next.
+  const line = useMemo(() => lineWriter(mark.brush, width, height), [mark.brush, width, height]);
+  const path = useMemo(() => (mark.kind === 'sticker' ? stampPath(mark) : line(mark.points)), [mark, line]);
   const colour = doodlePalette[mark.colour] ?? doodlePalette[0];
   return (
     <>

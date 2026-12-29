@@ -47,13 +47,17 @@ export const Gallery = memo(function Gallery({
         windowSize={3}
         renderItem={({ item, index }) => (
           <View style={{ width, height }}>
-            <MemoryPage
-              memory={item}
-              active={index === current}
-              onZoom={(next) => setZoomed(next ? item.id : null)}
-            >
-              <MemoryActions memory={item} onGone={() => undefined} />
-            </MemoryPage>
+            {/* The list never drops its first page, so that one lets go of its photo or video here
+                once it is as far away as any other page would be dropped. */}
+            {(index > 0 || current <= 1 || current >= pages.length) && (
+              <MemoryPage
+                memory={item}
+                active={index === current}
+                onZoom={(next) => setZoomed(next ? item.id : null)}
+              >
+                <MemoryActions memory={item} onGone={() => undefined} />
+              </MemoryPage>
+            )}
           </View>
         )}
       />

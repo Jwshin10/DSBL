@@ -9,6 +9,7 @@ import { getSetting, setSetting, type AppearanceMode, type Settings } from '@/db
 import { getSpots, keepSpots } from '@/db/spots';
 
 import { createArrivals } from './arrivals';
+import { atMostEvery } from './atMostEvery';
 import { createFriends } from './friends';
 import { applyAppearance } from './native/appearance';
 import { localNotifier, regionMonitor } from './native/arrivals';
@@ -58,7 +59,9 @@ dataChanged.subscribe(() => void version++);
 /** Grows with every change, so screens know when to read again. */
 export const dataVersion = () => version;
 
-export const scanner = createScanner({ db, photos, clock, onFound: dataChanged.emit });
+// A long scan finds more every moment, and each time screens sort through everything waiting again.
+// The end of a scan is told at once, by `scan`.
+export const scanner = createScanner({ db, photos, clock, onFound: atMostEvery(2000, dataChanged.emit) });
 
 location.onFix(gate.onFix);
 location.subscribe(() => {

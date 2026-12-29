@@ -47,3 +47,14 @@ test('still does what the screen last asked of it', async () => {
   expect(skip).toHaveBeenCalled();
   expect(old).not.toHaveBeenCalled();
 });
+
+test('typing a note doesn’t go through the photos again', async () => {
+  await render(card(['one', 'two']));
+  await fireEvent.press(screen.getByText(strings.suggestions.selectAll));
+  const [tiles, strips] = [jest.spyOn(strings.suggestions, 'item'), mockDrawn.mock.calls.length];
+  await fireEvent.changeText(screen.getByLabelText(strings.suggestions.notePlaceholder), 'us');
+  expect(screen.getByDisplayValue('us')).toBeTruthy();
+  expect(tiles).not.toHaveBeenCalled();
+  expect(mockDrawn).toHaveBeenCalledTimes(strips);
+  tiles.mockRestore();
+});

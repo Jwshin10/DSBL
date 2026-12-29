@@ -33,6 +33,22 @@ test('the colours and stickers are not drawn again as a finger moves', async () 
   expect(screen.getByRole('button', { name: strings.doodle.undo })).toBeEnabled();
 });
 
+test('a sticker is drawn again only when it reaches another cell', async () => {
+  await render(<DoodleEditor uri={null} initial={null} onDone={jest.fn()} onCancel={jest.fn()} />);
+  const canvas = () => screen.getByTestId('doodle-canvas');
+  await act(async () => void fireEvent(canvas().parent!, 'layout', { nativeEvent: { layout: { width: 128, height: 128 } } }));
+  const touch = (event: string, at: number) =>
+    act(async () => void fireEvent(canvas(), event, { nativeEvent: { locationX: at, locationY: at } }));
+  await act(async () => void fireEvent.press(screen.getByRole('button', { name: strings.doodle.stickers.heart })));
+  await touch('responderGrant', 20);
+  mockStickers = 0;
+  await touch('responderMove', 20.2);
+  await touch('responderMove', 20.8);
+  expect(mockStickers).toBe(0);
+  await touch('responderMove', 40);
+  expect(mockStickers).toBeGreaterThan(0);
+});
+
 test('a row of pictures is drawn again only where a drawing changed', async () => {
   const strip = (doodles: [string, string][]) => (
     <DoodleStrip
@@ -48,4 +64,16 @@ test('a row of pictures is drawn again only where a drawing changed', async () =
   await view.rerender(strip([['b', '1.1c.1c;s000000']]));
   expect(mockPreview).toHaveBeenCalledTimes(1);
   expect(screen.getByRole('button', { name: strings.doodle.drawOn('photo', 2) })).toBeSelected();
+});
+
+test('a row of hundreds of pictures makes only those near the screen', async () => {
+  await render(
+    <DoodleStrip
+      items={Array.from({ length: 300 }, (_, i) => ({ key: `${i}`, uri: `${i}`, kind: 'photo' }))}
+      doodles={new Map()}
+      onChange={() => undefined}
+    />,
+  );
+  expect(screen.getByRole('button', { name: strings.doodle.drawOn('photo', 1) })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: strings.doodle.drawOn('photo', 300) })).toBeNull();
 });

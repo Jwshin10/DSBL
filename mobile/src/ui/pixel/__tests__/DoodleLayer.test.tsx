@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 
+import type { Doodle } from '@/core/doodle';
+
 import { DoodleLayer } from '../DoodleLayer';
 
 /** The outlines drawn, shadows included. */
@@ -20,4 +22,17 @@ test('the medium pen is still a cell wide', async () => {
 test('a small sticker is half the size of a medium one', async () => {
   expect(await paths('1.3k.3k;t0021e1e')).toContain('h-');
   expect(await paths('1.3k.3k;t0021e1e')).toContain('v0.5');
+});
+
+test.each([0, 1, 2] as const)('a line that grows looks as one drawn at once (brush %i)', async (brush) => {
+  const way = [{ x: 1, y: 1 }, { x: 9, y: 4 }, { x: 3, y: 12 }, { x: 14, y: 12 }, { x: 2, y: 2 }];
+  const drawing = (n: number): Doodle => ({
+    width: 16, height: 16, marks: [{ kind: 'stroke', colour: 1, brush, points: way.slice(0, n) }],
+  });
+  const growing = await render(<DoodleLayer doodle={drawing(1)} />);
+  for (let n = 2; n <= way.length; n++) await growing.rerender(<DoodleLayer doodle={drawing(n)} />);
+  const grown = JSON.stringify(screen.toJSON());
+  await growing.unmount();
+  await render(<DoodleLayer doodle={drawing(way.length)} />);
+  expect(grown).toBe(JSON.stringify(screen.toJSON()));
 });

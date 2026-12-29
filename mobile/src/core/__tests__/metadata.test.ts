@@ -27,6 +27,17 @@ describe('EXIF', () => {
     expect(exifDate({ DateTimeOriginal: '0000:00:00 00:00:00' })).toBeNull();
     expect(exifDate({})).toBeNull();
   });
+  test('a date or time that doesn’t exist is no date, rather than another one', () => {
+    for (const bad of [
+      '2024:02:30 12:00:00', '2023:02:29 12:00:00', '2024:04:31 12:00:00',
+      '2024:05:01 24:00:00', '2024:05:01 12:60:00', '2024:05:01 12:00:60', '0095:05:01 12:00:00',
+    ]) {
+      expect(exifDate({ DateTimeOriginal: bad })).toBeNull();
+      expect(exifDate({ DateTimeOriginal: bad, OffsetTimeOriginal: '+09:00' })).toBeNull();
+    }
+    expect(exifDate({ DateTimeOriginal: '2024:02:29 23:59:59', OffsetTimeOriginal: '+00:00' }))
+      .toBe(Date.UTC(2024, 1, 29, 23, 59, 59));
+  });
 });
 
 describe('dates', () => {

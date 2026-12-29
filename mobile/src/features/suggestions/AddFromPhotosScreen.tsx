@@ -41,6 +41,38 @@ export function AddFromPhotosScreen() {
     [drafts],
   );
   const toggle = useCallback((key: string) => setChosen((keys) => toggled(keys, key)), []);
+  // This and the strip are kept while nothing in them changes, so a letter of the note doesn't go
+  // through every photo.
+  const grid = useMemo(
+    () => tiles.map(({ asset, uri, missing }, i) => (
+      <Tile
+        key={asset.assetID}
+        asset={asset}
+        uri={uri}
+        selected={chosen.has(asset.assetID)}
+        missing={missing}
+        label={strings.suggestions.item(asset.kind, i + 1, tiles.length, missing)}
+        onPress={toggle}
+      />
+    )),
+    [tiles, chosen, toggle],
+  );
+  const strip = useMemo(
+    () => {
+      const drawable = (drafts ?? []).flatMap((d): Drawable[] => {
+        const uri = chosen.has(d.key) ? previewUri(d) : null;
+        return uri ? [{ key: d.key, uri, kind: d.kind === 'video' ? 'video' : 'photo' }] : [];
+      });
+      return (
+        <DoodleStrip
+          items={drawable}
+          doodles={doodles}
+          onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
+        />
+      );
+    },
+    [drafts, chosen, doodles],
+  );
 
   const pick = useCallback(async () => {
     setFailed(false);
@@ -97,10 +129,6 @@ export function AddFromPhotosScreen() {
   }
 
   const picked = drafts.filter((d) => chosen.has(d.key));
-  const drawable = picked.flatMap((d): Drawable[] => {
-    const uri = previewUri(d);
-    return uri ? [{ key: d.key, uri, kind: d.kind === 'video' ? 'video' : 'photo' }] : [];
-  });
   const first = drafts.find((d) => d.capturedAt !== null)?.capturedAt ?? null;
   if (dating) {
     return (
@@ -137,25 +165,9 @@ export function AddFromPhotosScreen() {
     >
       <T dim>{first === null ? strings.suggestions.unknownDate : formatDateTime(first)}</T>
       <T dim variant="small">{strings.suggestions.holdHint}</T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {tiles.map(({ asset, uri, missing }, i) => (
-          <Tile
-            key={asset.assetID}
-            asset={asset}
-            uri={uri}
-            selected={chosen.has(asset.assetID)}
-            missing={missing}
-            label={strings.suggestions.item(asset.kind, i + 1, tiles.length, missing)}
-            onPress={toggle}
-          />
-        ))}
-      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid}</View>
       <Button kind="plain" icon="calendar" label={strings.suggestions.changeDate} onPress={() => setDating(true)} />
-      <DoodleStrip
-        items={drawable}
-        doodles={doodles}
-        onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
-      />
+      {strip}
       <Input
         style={{ marginTop: space.s }}
         value={note}

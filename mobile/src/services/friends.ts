@@ -7,6 +7,7 @@ import { allPlaces, getPlace } from '@/db/places';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db, Table } from '@/db/types';
 
+import { atMostEvery } from './atMostEvery';
 import { inParallel } from './parallel';
 import type { MediaFiles } from './ports';
 import { restoreMemory } from './restore';
@@ -158,6 +159,9 @@ function withoutRude(overview: Overview): Overview {
 
 /** Memories at a friend's place fetched at the same time. */
 const DOWNLOADS = 3;
+
+/** While memories come back, the places are read again at most this often, in ms. */
+const RESTORED_EVERY = 1000;
 
 /** Where everything that sharing and backup are about is kept. */
 const TABLES: readonly Table[] = ['place', 'memory', 'share'];
@@ -365,6 +369,8 @@ export function createFriends(deps: {
   let again = false;
   /** Set while everything is being removed, so nothing is sent behind its back. */
   let halted = false;
+  /** Grows with each thing sent or taken off, which can change how many copies the server has. */
+  let sends = 0;
 
   /** Brings the server and the phone up to date with each other. Rejects if anything is left to do; safe to repeat. */
   function sync(): Promise<void> {
@@ -404,6 +410,7 @@ export function createFriends(deps: {
         failure = error;
         await refreshOverview();
       }
+      sends++;
       publish();
     }
     if (failure) throw failure;
@@ -461,6 +468,8 @@ export function createFriends(deps: {
     toRestore = missing.length;
     publish();
     let failure: unknown = null;
+    // Every place is read again each time, too much to do for each of thousands of memories.
+    const placed = atMostEvery(RESTORED_EVERY, deps.onPlaces);
     for (const memory of missing) {
       const stopped = () => accountID !== me || halted || !backupOn();
       if (stopped()) return;
@@ -472,7 +481,7 @@ export function createFriends(deps: {
         failure = error;
         await refreshOverview();
       }
-      deps.onPlaces();
+      placed();
       publish();
     }
     if (missing.length > 0) deps.onRestored();
@@ -488,6 +497,7 @@ export function createFriends(deps: {
       await work();
     } finally {
       halted = false;
+      sends++;
     }
   }
 
@@ -544,6 +554,7 @@ export function createFriends(deps: {
   async function refresh() {
     if (!backend.configured) return;
     let unread = 2;
+    const sentBefore = sends;
     const read = async (work: () => Promise<void>) => {
       await work();
       if (--unread === 0) behind = false;
@@ -575,8 +586,8 @@ export function createFriends(deps: {
       if (unread > 0) behind = true;
       throw error;
     }
-    // Sync may just have removed the copies it counted.
-    await recount();
+    // Sync may just have removed copies that were counted before it did.
+    if (sends !== sentBefore) await recount();
   }
 
   /** Forgets the account on this phone. What was shared stays with friends. */

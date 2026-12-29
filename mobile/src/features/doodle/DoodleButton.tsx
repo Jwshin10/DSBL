@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
 import { Preview } from '@/features/saving/Preview';
 import { strings } from '@/strings';
@@ -85,19 +85,24 @@ export function DoodleStrip({
   return (
     <View style={{ gap: space.s }}>
       <T dim variant="small">{items.length === 1 ? strings.doodle.tapToChange : strings.doodle.drawOnAny}</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.s }}>
-        {items.map((item, i) => (
+      {/* A list, so that only the pictures near the screen are made: there can be hundreds. */}
+      <FlatList
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        data={items}
+        keyExtractor={(item) => item.key}
+        ItemSeparatorComponent={Gap}
+        renderItem={({ item, index }) => (
           <StripTile
-            key={item.key}
             id={item.key}
             uri={item.uri}
             kind={item.kind}
-            number={i + 1}
+            number={index + 1}
             doodle={doodles.get(item.key)}
             onOpen={setOpen}
           />
-        ))}
-      </ScrollView>
+        )}
+      />
       {editing && (
         <DoodleEditor
           uri={editing.uri}
@@ -113,6 +118,8 @@ export function DoodleStrip({
     </View>
   );
 }
+
+const Gap = () => <View style={{ width: space.s }} />;
 
 /** One picture in the row. Drawn again only when it changes, not with every letter of the note. */
 const StripTile = memo(function StripTile({

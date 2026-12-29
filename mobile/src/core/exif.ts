@@ -42,7 +42,10 @@ export function exifHeading(exif: Exif | null | undefined): number | null {
   return direction % 360;
 }
 
-/** Capture time in UTC milliseconds. Without an offset the phone's own time zone is assumed. */
+/**
+ * Capture time in UTC milliseconds, or null if there is none or it names no real date and time.
+ * Without an offset the phone's own time zone is assumed.
+ */
 export function exifDate(exif: Exif | null | undefined): number | null {
   if (!exif) return null;
   const inner = section(exif, '{Exif}');
@@ -53,12 +56,19 @@ export function exifDate(exif: Exif | null | undefined): number | null {
   const [year, month, day, hour, minute, second] = m.slice(1).map(Number) as [
     number, number, number, number, number, number,
   ];
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  // `Date` would roll 30 February or 25:00 over into another day.
+  const written = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  if (
+    written.getUTCFullYear() !== year || written.getUTCMonth() !== month - 1 ||
+    written.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59
+  ) {
+    return null;
+  }
   const offset = exif.OffsetTimeOriginal ?? inner.OffsetTimeOriginal;
   const o = typeof offset === 'string' ? /^([+-])(\d{2}):?(\d{2})$/.exec(offset.trim()) : null;
   if (o) {
     const minutes = (Number(o[2]) * 60 + Number(o[3])) * (o[1] === '-' ? -1 : 1);
-    return Date.UTC(year, month - 1, day, hour, minute, second) - minutes * 60_000;
+    return written.getTime() - minutes * 60_000;
   }
   return new Date(year, month - 1, day, hour, minute, second).getTime();
 }

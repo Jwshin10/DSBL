@@ -17,6 +17,8 @@ const MOST_BACK = 100;
 const PARALLEL = 6;
 /** Pending photos checked for deletion on each scan, newest first. */
 const RECHECK = 1000;
+/** A page of the library is worth reading to check for deletion while it lists this many of them. */
+const WORTH_A_PAGE = 20;
 
 export type Scanner = ReturnType<typeof createScanner>;
 
@@ -73,7 +75,11 @@ export function createScanner(deps: {
         offset += STEP;
       }
 
-      await forgetDeleted(changed ? new Set() : listed);
+      const pending = pendingAssets(db, RECHECK).map((a) => a.assetID);
+      let unlisted = pending.filter((id) => !listed.has(id));
+      // Only what was modified has been listed, which leaves most to ask about.
+      if (sawAll && !changed) unlisted = await notListed(unlisted, notBefore);
+      await forgetDeleted(changed ? pending : unlisted);
     } finally {
       unwatch();
     }
@@ -102,10 +108,24 @@ export function createScanner(deps: {
     }
   }
 
-  async function forgetDeleted(listed: ReadonlySet<string>) {
-    const pending = pendingAssets(db, RECHECK).filter((a) => !listed.has(a.assetID));
-    const gone = await inParallel(pending, PARALLEL, async (a) =>
-      (await photos.exists(a.assetID)) ? null : a.assetID,
+  /**
+   * Those of `wanted` not found by listing the library, newest first. A page is one call and can
+   * answer for many, where asking takes a call each. Not being listed doesn't mean deleted.
+   */
+  async function notListed(wanted: readonly string[], notBefore: number): Promise<string[]> {
+    const unseen = new Set(wanted);
+    for (let offset = 0; unseen.size >= WORTH_A_PAGE; offset += PAGE) {
+      const page = await photos.page({ capturedSince: notBefore, offset, limit: PAGE });
+      let found = 0;
+      for (const a of page) if (unseen.delete(a.assetID)) found++;
+      if (found < WORTH_A_PAGE || page.length < PAGE) break;
+    }
+    return [...unseen];
+  }
+
+  async function forgetDeleted(unlisted: readonly string[]) {
+    const gone = await inParallel(unlisted, PARALLEL, async (id) =>
+      (await photos.exists(id)) ? null : id,
     );
     const ids = gone.filter((id) => id !== null);
     if (ids.length > 0) {
