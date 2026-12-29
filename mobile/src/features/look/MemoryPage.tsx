@@ -13,6 +13,8 @@ import { strings } from '@/strings';
 import { darkTheme, space, T } from '@/ui';
 import { formatDate } from '@/ui/format';
 
+import { NoteCaption } from './NoteCaption';
+
 /** One open memory, full screen. Only the `active` one plays. */
 export function MemoryPage({
   memory, active, children,
@@ -54,7 +56,7 @@ export function MemoryPage({
           memory.kind === 'video' && styles.aboveControls,
         ]}
       >
-        {!isNote && memory.note && <T color="#fff" style={styles.shadow}>{memory.note}</T>}
+        {!isNote && memory.note && <NoteCaption note={memory.note} active={active} />}
         <T variant="label" color={darkTheme.text} style={styles.shadow}>{caption}</T>
         {children}
       </View>
