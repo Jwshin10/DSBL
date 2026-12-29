@@ -1,5 +1,5 @@
 import { offset } from '../geo';
-import { whyNotNotify, type NotifyInput } from '../notify';
+import { arrivalsBlocked, whyNotNotify, type NotifyInput } from '../notify';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -62,5 +62,21 @@ describe('daylight saving days in New York', () => {
     const start = Date.UTC(2025, 2, 9, 5, 30);
     expect(run(start + 23 * HOUR - 1 - 30 * 60_000, start)).toBe('daily-limit');
     expect(run(start + 23 * HOUR, start)).toBeNull();
+  });
+});
+
+describe('arrivalsBlocked', () => {
+  const fine = { alertsOn: true, notifications: true, always: true, precise: true };
+
+  it('says nothing when alerts work or are switched off', () => {
+    expect(arrivalsBlocked(fine)).toBeNull();
+    expect(arrivalsBlocked({ ...fine, alertsOn: false, notifications: false })).toBeNull();
+  });
+
+  it('names everything that is off', () => {
+    expect(arrivalsBlocked({ ...fine, notifications: false })).toEqual(['notifications']);
+    expect(arrivalsBlocked({ ...fine, precise: false })).toEqual(['precise']);
+    expect(arrivalsBlocked({ ...fine, notifications: false, always: false, precise: false }))
+      .toEqual(['notifications', 'always']);
   });
 });

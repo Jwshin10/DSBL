@@ -128,6 +128,14 @@ export const strings = {
     offerNo: 'No thanks',
     needsAlways: 'Choose “Always” for Location in iPhone Settings to be told when you’re back.',
     needsNotifications: 'Turn on notifications in iPhone Settings to be told when you’re back.',
+    paused: (off: readonly ('notifications' | 'always' | 'precise')[]) => {
+      const why = {
+        notifications: 'notifications are off',
+        always: '“Always” location is off',
+        precise: 'Precise Location is off',
+      };
+      return `Alerts are paused: ${off.map((o) => why[o]).join(' and ')}.`;
+    },
   },
 
   add: {

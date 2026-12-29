@@ -21,6 +21,25 @@ export type NotifyRefusal =
   | 'daily-limit'
   | 'ignored-area';
 
+export type ArrivalBlock = 'notifications' | 'always' | 'precise';
+
+/** What in iPhone Settings stops arrival alerts that are switched on. Null when nothing does. */
+export function arrivalsBlocked(phone: {
+  alertsOn: boolean;
+  notifications: boolean;
+  always: boolean;
+  precise: boolean;
+}): ArrivalBlock[] | null {
+  if (!phone.alertsOn) return null;
+  const off: ArrivalBlock[] = [];
+  if (!phone.notifications) off.push('notifications');
+  // Without any background access, whether it would be precise doesn't come up yet.
+  if (!phone.always) off.push('always');
+  // iOS monitors no areas with an approximate location.
+  else if (!phone.precise) off.push('precise');
+  return off.length > 0 ? off : null;
+}
+
 /** Null when an arrival notification may be sent, otherwise the first rule against it. */
 export function whyNotNotify(input: NotifyInput): NotifyRefusal | null {
   const { place, now } = input;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
+import type { ArrivalBlock } from '@/core/notify';
 import { refreshArrivals, settings } from '@/services/app';
 import { requestNotifications } from '@/services/native/arrivals';
 import { location } from '@/services/native/location';
@@ -27,6 +28,22 @@ export async function turnOnArrivals(): Promise<boolean> {
   settings.set('arrivalAlerts', true);
   refreshArrivals();
   return true;
+}
+
+/** While alerts are on but iPhone Settings stops them. */
+export function ArrivalsPaused({ off }: { off: readonly ArrivalBlock[] }) {
+  return (
+    <Card>
+      <T variant="heading">{strings.settings.arrivals}</T>
+      <T dim>{strings.arrival.paused(off)}</T>
+      <Button kind="primary" icon="bell" label={strings.common.openSettings} onPress={openPhoneSettings} />
+      <Button
+        kind="plain"
+        label={strings.common.close}
+        onPress={() => settings.set('arrivalPauseDismissed', true)}
+      />
+    </Card>
+  );
 }
 
 /** Shown once, after the first memory is saved. */

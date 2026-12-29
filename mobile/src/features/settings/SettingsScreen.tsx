@@ -7,6 +7,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { lookBackStart } from '@/core/scan';
 import { tuning } from '@/core/tuning';
 import { useAppActive, useData, useFriends, useLocationState, useOwnMemoryCount } from '@/features/hooks';
+import { useArrivalsBlocked } from '@/features/useArrivalsBlocked';
 import { askToTurnOff, askToTurnOn, backupStatus } from '@/features/friends/backup';
 import { turnOnArrivals } from '@/features/map/ArrivalOffer';
 import { MapFilterSheet } from '@/features/map/MapFilterSheet';
@@ -29,6 +30,7 @@ export function SettingsScreen() {
   const router = useRouter();
   const memoryCount = useOwnMemoryCount();
   const alerts = useData(() => settings.get('arrivalAlerts'));
+  const blocked = useArrivalsBlocked();
   const saveCaptures = useData(() => settings.get('saveCapturesToPhotos'));
   const mapFilter = useData(() => settings.get('mapFilter'));
   const glowFar = useData(() => settings.get('glowFar'));
@@ -83,7 +85,11 @@ export function SettingsScreen() {
       <Section title={s.notifications}>
         <Toggle
           label={s.arrivals}
-          body={inExpoGo ? strings.common.needsFullBuild : s.arrivalsBody}
+          body={
+            inExpoGo ? strings.common.needsFullBuild
+            : blocked ? strings.arrival.paused(blocked)
+            : s.arrivalsBody
+          }
           value={alerts}
           disabled={inExpoGo}
           onChange={(on) => {
@@ -92,6 +98,7 @@ export function SettingsScreen() {
             refreshArrivals();
           }}
         />
+        {blocked && <Button icon="bell" label={strings.common.openSettings} onPress={openPhoneSettings} />}
       </Section>
 
       <Section title={s.memories}>

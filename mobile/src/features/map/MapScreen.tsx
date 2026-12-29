@@ -11,6 +11,7 @@ import { iconScale, nearestOnScreen, pointsPerMetre, regionAround } from '@/core
 import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
 import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
+import { useArrivalsBlocked } from '@/features/useArrivalsBlocked';
 import { useMoments } from '@/features/suggestions/moments';
 import { gate, refreshArrivals, settings } from '@/services/app';
 import { location } from '@/services/native/location';
@@ -23,7 +24,7 @@ import { formatDistance, formatToGo } from '@/ui/format';
 
 import { AreaGlows } from './AreaGlows';
 import { AreaSheet } from './AreaSheet';
-import { ArrivalOffer } from './ArrivalOffer';
+import { ArrivalOffer, ArrivalsPaused } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
 import { MapFilterSheet } from './MapFilterSheet';
@@ -316,6 +317,8 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
   const { permission, servicesOn, fake } = useLocationState();
   const offered = useData(() => settings.get('arrivalOffered') || settings.get('arrivalAlerts'));
   const filter = useData(() => settings.get('mapFilter'));
+  const blocked = useArrivalsBlocked();
+  const pauseDismissed = useData(() => settings.get('arrivalPauseDismissed'));
   const open = useMemo(() => places.filter((p) => p.open), [places]);
 
   if (open.length > 0) {
@@ -372,6 +375,7 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
     );
   }
   if (!offered && !inExpoGo) return <ArrivalOffer />;
+  if (blocked && !pauseDismissed) return <ArrivalsPaused off={blocked} />;
   if (status === 'approximate') {
     return (
       <Card>

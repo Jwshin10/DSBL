@@ -346,6 +346,7 @@ If the user allows it, the phone notices when they return to a memory, even with
 
 - **Text:** "You left something near here." with the place name. Never include the photo, date or note. Tapping it opens the app, which checks precise location before unlocking.
 - **Background access:** this needs "Always" location permission. Without it the app works fully, just without arrival notifications.
+- **Paused alerts:** the switch stays on if notifications, "Always" or Precise Location are later turned off in iPhone Settings. Settings and a dismissible map card say which, with a button to iPhone Settings. Alerts resume once it is fixed; a dismissed card returns only if they break again.
 
 ### Working within the 20-geofence limit
 

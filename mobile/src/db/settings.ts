@@ -28,6 +28,8 @@ export type Settings = {
   arrivalAlerts: boolean;
   /** Whether "Tell me when I'm back" has been offered. */
   arrivalOffered: boolean;
+  /** The map's "alerts are paused" card was closed. Cleared once alerts can work again. */
+  arrivalPauseDismissed: boolean;
   /** Times of recent arrival notifications. */
   arrivalsSentAt: number[];
   /** What was last sent to iOS to monitor, and which side of each area the user was on. */
@@ -49,6 +51,7 @@ export const defaultSettings: Settings = {
   backup: null,
   arrivalAlerts: false,
   arrivalOffered: false,
+  arrivalPauseDismissed: false,
   arrivalsSentAt: [],
   geofences: { registeredAt: 0, presence: {} },
   skippedAt: [],
