@@ -30,7 +30,7 @@ The app starts with an empty office. Press **Open the Office** and everyone walk
 
 The **Build / Polish** switch changes which ideas you get. On Build they are new features. On Polish they improve what exists; something new is fine when it makes an existing feature better or safer. What you approved or asked for is done on either.
 
-No new ideas come while five finished pieces wait for you. All new work waits when the daily budget is used up or a plan limit passes the stop line. **Autopilot off** stops Theo from looking for ideas by himself; work you approved goes on.
+No new ideas come while five finished pieces wait for you. All new work waits when a plan limit passes the stop line. **Autopilot off** stops Theo from looking for ideas by himself; work you approved goes on.
 
 ## The rooms
 
@@ -56,10 +56,10 @@ The team shares one notebook: short lessons, and a note from each builder for wh
 
 ## The meters
 
-- **Today's tokens** counts what the office used against your daily budget. Text that Claude reads again from its cache is much cheaper, so it is shown apart. Under Usage you can switch between today, the last 7 days, the last 30 days and everything since the count began.
 - **5-hour and weekly limits** are your real Claude plan limits, as percentages. They include everything you do with Claude, not only the office. New work waits once one passes the stop line (60% unless you change it).
+- **Usage** counts the tokens this office used today, in the last 7 days, in the last 30 days, or since the count began. They limit nothing. Text that Claude reads again from its cache is much cheaper, so it is shown apart.
 
-Work already under way may finish, so it can go a little past either line. The plan limits come from a part of the Claude Agent SDK that is marked experimental. If it changes, the meter says so and the daily budget still works.
+Work already under way may finish, so it can go a little past the line. The plan limits come from a part of the Claude Agent SDK that is marked experimental. When they can't be read for an hour, new work waits and the office tries again every few minutes. **Work without it** goes on without the stop line until they can be read again.
 
 An `ANTHROPIC_API_KEY` on the computer is ignored, so work uses your plan and not pay-per-token billing. Set `OFFICE_USE_API_KEY=1` to use the key.
 

@@ -278,22 +278,51 @@ test('no new ideas come while enough finished work waits, but approved work goes
   await until(planned, 'planning again')
 })
 
-test('a failed opening check, a used-up budget and a nearly full plan all stop new work', async () => {
+test('a failed opening check and a nearly full plan both stop new work', async () => {
   const broken = setup({ health: [{ name: 'Claude', needed: true, ok: false, note: 'Sign in.' }, { name: 'PRs', needed: false, ok: false, note: 'x' }] })
   await broken.office.open()
   assert.equal(ask(broken.office).status, 'queued')
   assert.match(broken.office.state.hold, /Claude: Sign in/)
   await assert.rejects(broken.office.act({ type: 'plan' }), /Sign in/)
 
-  const spentAll = setup()
-  spentAll.office.today().input = 9e9
-  assert.equal(ask(spentAll.office).status, 'queued')
-  assert.match(spentAll.office.state.hold, /budget/)
-
   const full = setup({ percent: 70 })
   await full.office.refreshPlan()
   assert.equal(ask(full.office).status, 'queued')
   assert.match(full.office.state.hold, /5-hour limit is 70% used/)
+})
+
+test('no number of tokens stops the office, also when an older version saved a budget', () => {
+  const { office } = setup({ saved: { settings: { dailyBudget: 50_000 } }, build: () => new Promise(() => {}) })
+  office.today().input = 9e9
+  assert.equal(ask(office).status, 'working')
+  assert.ok(!('dailyBudget' in office.toSave().settings))
+})
+
+test('when the plan cannot be read, new work waits until it can or the owner goes on without it', async () => {
+  let time = Date.now()
+  let works = true
+  const { office } = setup({ build: () => new Promise(() => {}) })
+  office.now = () => time
+  const read = office.readPlan
+  office.readPlan = async () => (works ? read() : Promise.reject(new Error('No answer')))
+  await office.refreshPlan()
+  works = false
+  time += 30 * 60_000
+  await office.refreshPlan()
+  assert.equal(office.block(), null, 'one failed look changes nothing')
+  time += 40 * 60_000
+  await office.refreshPlan()
+  const job = ask(office)
+  assert.equal(job.status, 'queued')
+  assert.match(office.state.hold, /can't read how full/)
+  await office.act({ type: 'setting', withoutPlan: true })
+  assert.equal(job.status, 'working')
+  works = true
+  await office.refreshPlan()
+  works = false
+  time += 70 * 60_000
+  await office.refreshPlan()
+  assert.match(office.block(), /can't read/, 'it asks again next time')
 })
 
 test('the stopwatch and the meter add up a job', async () => {

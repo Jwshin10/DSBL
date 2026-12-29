@@ -16,14 +16,14 @@ const point = ([x, y]) => ({ x: px(x), y: px(y) })
 
 // Where people can walk: points, and which of them connect. Doors are the only way between rooms.
 const WAYS = {
-  conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], codingEast: [1199, 300], codingEastDoor: [1199, 442],
+  conference: [466, 298], conferenceDoor: [466, 442], coding: [655, 296], codingDoor: [655, 442], codingEast: [1499, 300], codingEastDoor: [1499, 442],
   west: [413, 442], studioDoor: [413, 594], studio: [413, 748], studioLane: [413, 822],
   left: [664, 474], middle: [836, 474], right: [980, 474], rightLow: [980, 597], aisle: [1199, 597], cross: [1199, 474], east: [1366, 474], breakDoor: [1366, 597], breakRoom: [1366, 768], breakMid: [1230, 782], breakLow: [1230, 824],
   entrance: [836, 640], outside: [836, 862], gusSide: [413, 494],
 }
 const LINKS = [
   ['conference', 'conferenceDoor'], ['conferenceDoor', 'west'], ['conferenceDoor', 'codingDoor'], ['coding', 'codingDoor'], ['codingDoor', 'left'],
-  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['cross', 'codingEastDoor'], ['codingEast', 'codingEastDoor'], ['cross', 'east'], ['east', 'breakDoor'],
+  ['left', 'middle'], ['middle', 'right'], ['right', 'rightLow'], ['rightLow', 'aisle'], ['aisle', 'cross'], ['east', 'codingEastDoor'], ['codingEast', 'codingEastDoor'], ['cross', 'east'], ['east', 'breakDoor'],
   ['aisle', 'breakDoor'], ['breakDoor', 'breakRoom'], ['breakRoom', 'breakMid'], ['breakMid', 'breakLow'], ['west', 'studioDoor'], ['studioDoor', 'studio'], ['studio', 'studioLane'],
   ['middle', 'entrance'], ['rightLow', 'entrance'], ['entrance', 'outside'], ['west', 'gusSide'],
 ]
@@ -37,15 +37,15 @@ const BACK = { back: true }
 const chair = (way, x, y, faces, out, label, more) => at(way, x, y, out, { sit: true, faces, label, cozy: true, stay: [25, 60], ...more })
 
 /** The middle of each group table in Coding. */
-const GROUPS = [812, 1302]
+const GROUPS = [815, 1302]
 
 export const SEATS = {
   coding: GROUPS.flatMap((c) => {
-    const way = c === GROUPS[0] ? 'coding' : 'codingEast'
+    // Each table has its own door, and its own way around to the back
+    const [way, end] = c === GROUPS[0] ? ['coding', 1063] : ['codingEast', 1531]
     return [
-      ...[-48, 48, -143, 143].map((d) => at(way, c + d, 236, [[c + d, 180], [1057, 180], [1057, 300]], { label: 240 })),
-      ...[0, -96, 96].map((d) => at(way, c + d, 294, [[c + d, 304]], { ...BACK, label: 300 })),
-      ...[1, -1].map((faces) => chair(way, c - 194 * faces, 268, faces, [[c - 220 * faces, 300]], 281)),
+      ...[0, -94, 94, -188, 188].map((d) => at(way, c + d, 236, [[c + d, 180], [end, 180], [end, 300]], { label: 240 })),
+      ...[-47, 47, -141, 141].map((d) => at(way, c + d, 294, [[c + d, 304]], { ...BACK, label: 300 })),
     ]
   }),
   studio: [
@@ -75,7 +75,7 @@ export const LOBBY = [
   // A drink of water, something to read, a game, the fish
   at('cross', 1266, 446, [[1266, 474]], { back: true, stay: [8, 16] }),
   at('codingDoor', 560, 446, [], { back: true, stay: [12, 25] }),
-  at('east', 1515, 448, [[1366, 458]], { back: true, stay: [12, 25] }),
+  at('cross', 1184, 446, [[1199, 474]], { back: true, stay: [12, 25] }),
   at('east', 1396, 456, [[1366, 458]], { back: true, stay: [20, 45], stars: 4 }),
   at('aisle', 1208, 590, [], { faces: 1, stay: [10, 25], stars: 7 }),
   // Two who stop for a chat
@@ -114,8 +114,8 @@ const FRONT = [
   { line: 742, parts: [[126, 734, 157, 756], [157, 715, 210, 742], [221, 719, 273, 742], [278, 716, 318, 742], [112, 741, 326, 768]] },
   { line: 742, parts: [[479, 710, 526, 742], [526, 710, 577, 742], [591, 710, 630, 742], [474, 741, 637, 768]] },
   ...GROUPS.flatMap((c) => [
-    { line: 262, parts: [[c - 184, 206, c + 184, 272]] },
-    ...[-96, 0, 96].map((d) => ({ line: 298, parts: [[c + d - 17, 267, c + d + 17, 293]] })),
+    { line: 262, parts: [[c - 215, 206, c + 215, 272]] },
+    ...[-141, -47, 47, 141].map((d) => ({ line: 298, parts: [[c + d - 17, 267, c + d + 17, 293]] })),
   ]),
   ...[197, 253, 309].map((x) => ({ line: 803, parts: [[x - 16, 768, x + 16, 796]] })),
   // The round table in Marketing & Research
@@ -127,7 +127,7 @@ const FRONT = [
   { line: 800, parts: [[1414, 794, 1443, 806], [1530, 794, 1560, 806]] },
   { line: 532, parts: [[263, 451, 313, 484], [324, 463, 352, 486], [249, 482, 361, 541]] },
   // Walls hide whoever walks through behind them, except where the doors are.
-  { line: 422, parts: [[112, 309, 1562, 343], [112, 343, 440, 423], [492, 343, 629, 423], [681, 343, 1173, 423], [1225, 343, 1566, 423]] },
+  { line: 422, parts: [[112, 309, 1562, 343], [112, 343, 440, 423], [492, 343, 629, 423], [681, 343, 1473, 423], [1525, 343, 1566, 423]] },
   { line: 718, parts: [[94, 600, 692, 642], [92, 642, 387, 722], [439, 642, 692, 722]] },
   { line: 730, parts: [[987, 600, 1582, 650], [987, 650, 1340, 734], [1392, 650, 1588, 734]] },
   // Above the front doors. It reaches past the wall, so a head comes out from under the frame.
@@ -135,12 +135,12 @@ const FRONT = [
 ]
 
 /** The openings in the walls: [middle, top, bottom]. Whoever is in one shows only below its top, not above the wall as well. */
-const DOORS = [[466, 343, 423], [655, 343, 423], [1199, 343, 423], [413, 642, 722], [1366, 650, 734], [836, 717, 792]].map((door) => door.map(px))
+const DOORS = [[466, 343, 423], [655, 343, 423], [1499, 343, 423], [413, 642, 722], [1366, 650, 734], [836, 717, 792]].map((door) => door.map(px))
 
 /** The outline of each room with a light switch, and of its doorway where that shows in the lobby. The lobby is always lit. */
 const LIGHTS = {
   conference: [[[125, 48], [558, 48], [556, 309], [113, 309]], [[440, 343], [492, 343], [492, 423], [440, 423]]],
-  coding: [[[577, 48], [1550, 48], [1559, 309], [577, 309]], [[629, 343], [681, 343], [681, 423], [629, 423]], [[1173, 343], [1225, 343], [1225, 423], [1173, 423]]],
+  coding: [[[577, 48], [1550, 48], [1559, 309], [577, 309]], [[629, 343], [681, 343], [681, 423], [629, 423]], [[1473, 343], [1525, 343], [1525, 423], [1473, 423]]],
   studio: [[[94, 615], [672, 615], [672, 628], [692, 628], [692, 827], [80, 827]]],
   breakRoom: [[[987, 636], [1002, 615], [1581, 615], [1596, 827], [987, 827]]],
 }
@@ -584,7 +584,7 @@ export function createScene(canvas, { onPick }) {
 
   /** The time on the wall is the real time. */
   function wallClock(date) {
-    const [x, y] = [px(1449), px(351)]
+    const [x, y] = [px(1441), px(357)]
     for (const [color, size] of [[INK, 7], ['#c9744a', 6.2], ['#fff8e8', 4.9]]) {
       ctx.fillStyle = color
       ctx.beginPath()
