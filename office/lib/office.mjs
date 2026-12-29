@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   maxIdeas: 3,
   dailyBudget: 3_000_000,
   stopAtPlanPercent: 60,
-  models: { builder: 'sonnet', scout: 'sonnet', talk: 'haiku' },
+  models: { builder: 'sonnet', reviewer: 'opus', scout: 'sonnet', talk: 'haiku' },
 }
 
 const LIMITS = { maxJobs: [1, 6], maxWaiting: [1, 30], maxIdeas: [1, 10], dailyBudget: [50_000, 100_000_000], stopAtPlanPercent: [10, 100] }
@@ -880,9 +880,11 @@ export class Office {
     const again = before?.status === 'idle'
     const reviewer = again ? before : this.state.staff.find((s) => s.dept === 'board' && s.status === 'idle') ?? this.bringIn({ dept: 'board', role: 'Reviewer' })
     let verdict = null
-    const result = await this.runAs(reviewer, {
-      title: `Reviewing: ${job.title}`, job, kind: 'read', model: this.state.settings.models.builder, effort: job.lane === 'fix' ? 'low' : 'medium',
-      prompt: again ? prompts.reviewAgainPrompt({ job, since: await this.workspace.since(job, job.review.head) }) : prompts.reviewPrompt({ who: reviewer, job }),
+    const { models } = this.state.settings
+    const prompt = again ? prompts.reviewAgainPrompt({ job, since: await this.workspace.since(job, job.review.head) }) : prompts.reviewPrompt({ who: reviewer, job })
+    const look = (model) => this.runAs(reviewer, {
+      title: `Reviewing: ${job.title}`, job, kind: 'read', model, effort: job.lane === 'fix' ? 'low' : 'medium',
+      prompt,
       resume: again ? job.review.sessionId : undefined, cwd: job.place.cwd, maxTurns: 25,
       officeTools: {
         ...this.ownerTool(reviewer),
@@ -895,6 +897,12 @@ export class Office {
         },
       },
     })
+    let result = await look(models.reviewer)
+    // When that model can't be used, for example past its own limit, the builders' model takes a look instead.
+    if (!verdict && !result.ok && !result.stopped && models.reviewer !== models.builder) {
+      this.addTokens(job, result.tokens)
+      result = await look(models.builder)
+    }
     this.addTokens(job, result.tokens)
     if (reviewer.temp) this.leave(reviewer)
     const by = { by: reviewer.name, staffId: reviewer.id, sessionId: result.sessionId, head: job.change.head }

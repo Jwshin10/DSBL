@@ -37,7 +37,7 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 | Room | What you see there |
 | --- | --- |
 | Lobby | Mina's desk, new employees arriving, and one parcel for each finished piece waiting for you |
-| Coding Department | Builders at work, and reviewers checking it |
+| Coding Department | Builders at work, and reviewers checking it. Sonnet writes and Opus reviews, unless you change that in Settings |
 | Design | Work on how the app looks and moves |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |
 | Conference Room | Planning and talks with you, ideas on the screen, and the shared notebook |
