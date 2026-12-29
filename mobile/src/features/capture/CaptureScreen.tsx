@@ -146,6 +146,19 @@ function Camera({
     if (mode === 'video' && camera?.granted && microphone?.status === 'undetermined') void askForMicrophone();
   }, [askForMicrophone, camera?.granted, microphone?.status, mode]);
 
+  // The camera library applies "which camera", "running" and "light" in no set order and never retries
+  // the light. So it is sent off, then on a moment after the camera is ready for it.
+  const wantsLight = mode === 'video' && facing === 'back' && flash !== 'off' && active && ready;
+  const [lightDue, setLightDue] = useState(false);
+  useEffect(() => {
+    if (!wantsLight) return;
+    const timer = setTimeout(() => setLightDue(true), tuning.torchDelay);
+    return () => {
+      clearTimeout(timer);
+      setLightDue(false);
+    };
+  }, [wantsLight]);
+
   // The front camera faces the other way, so its direction isn't what the picture shows.
   const heading = () => (facing === 'back' ? trueHeading(aim.current) : null);
 
@@ -243,8 +256,7 @@ function Camera({
         active={active}
         zoom={zoom}
         flash={mode === 'photo' && back ? flash : 'off'}
-        // Turned off and on with the app, as the camera forgets it when it stops.
-        enableTorch={mode === 'video' && back && flash !== 'off' && active}
+        enableTorch={wantsLight && lightDue}
         onCameraReady={() => setReady(true)}
         onMountError={() => setFailed(true)}
       />

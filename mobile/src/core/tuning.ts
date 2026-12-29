@@ -69,6 +69,8 @@ export const tuning = {
   /** How long a picture is held before it opens large (ms). Shorter than the usual half second. */
   holdToViewMs: 300,
   maxVideoSeconds: 180,
+  /** How long the camera is left before the video light is asked for again (ms). */
+  torchDelay: 300,
   /** How far the camera zooms in, in times, on a phone whose own range is `cameraZoomRange`. */
   cameraMaxZoom: 5,
   /**

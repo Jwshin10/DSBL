@@ -6,6 +6,7 @@ import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { zoomLimit } from '@/core/camera';
+import { tuning } from '@/core/tuning';
 import { strings } from '@/strings';
 import { formatDistance } from '@/ui/format';
 
@@ -19,6 +20,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ mode: mockMode }),
   useRouter: () => ({ back: mockBack }),
 }));
+let mockActive = true;
 let mockCamera: { zoom: number; flash: string; enableTorch: boolean };
 let mockFinishRecording: (video: { uri: string }) => void;
 jest.mock('expo-camera', () => {
@@ -46,7 +48,7 @@ jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-jest.mock('@/features/hooks', () => ({ useAppActive: () => true, useAskForLocation: () => undefined }));
+jest.mock('@/features/hooks', () => ({ useAppActive: () => mockActive, useAskForLocation: () => undefined }));
 const mockSaving = jest.fn();
 jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: (props: object) => (mockSaving(props), null) }));
 jest.mock('@/services/app', () => ({ clock: { now: () => 0 } }));
@@ -83,7 +85,10 @@ const answer = (text: string) =>
   act(async () => (alert.mock.lastCall![2] as AlertButton[]).find((b) => b.text === text)!.onPress?.());
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 
+const wait = () => act(async () => void jest.advanceTimersByTime(tuning.torchDelay));
+
 beforeEach(() => {
+  mockActive = true;
   jest.clearAllMocks();
   mockAccuracy = null;
 });
@@ -247,13 +252,65 @@ describe('the flash', () => {
     expect(screen.queryByRole('button', { name: /^Flash/ })).toBeNull();
   });
 
-  test('is a light for video, which can be switched while recording', async () => {
+});
+
+describe('the video light', () => {
+  beforeEach(() => {
     mockMode = 'video';
-    await render(<CaptureScreen />);
+    jest.useFakeTimers();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  async function turnOn() {
+    const view = await render(<CaptureScreen />);
     await tap(strings.capture.light.off);
+    await wait();
     expect(mockCamera.enableTorch).toBe(true);
+    return view;
+  }
+
+  /** Off first, so the camera sees a change, then on again. */
+  async function relights() {
+    expect(mockCamera.enableTorch).toBe(false);
+    await wait();
+    expect(mockCamera.enableTorch).toBe(true);
+  }
+
+  test('can be switched while recording', async () => {
+    await turnOn();
     await tap(strings.capture.record);
     await tap(strings.capture.light.on);
     expect(mockCamera.enableTorch).toBe(false);
+    await wait();
+    expect(mockCamera.enableTorch).toBe(false);
+  });
+
+  test('is asked for again after switching to the front and back', async () => {
+    await turnOn();
+    await tap(strings.capture.flip);
+    await wait();
+    expect(mockCamera.enableTorch).toBe(false);
+    await tap(strings.capture.flip);
+    await relights();
+  });
+
+  test('is asked for again on coming back to the app', async () => {
+    const view = await turnOn();
+    mockActive = false;
+    await view.rerender(<CaptureScreen />);
+    await wait();
+    expect(mockCamera.enableTorch).toBe(false);
+    mockActive = true;
+    await view.rerender(<CaptureScreen />);
+    await relights();
+  });
+
+  test('is asked for again after a retake', async () => {
+    await turnOn();
+    await tap(strings.capture.record);
+    await act(async () => mockFinishRecording({ uri: 'file:///a.mov' }));
+    await tap(strings.capture.retake);
+    await answer(strings.capture.discard);
+    await relights();
   });
 });
