@@ -58,6 +58,14 @@ export type ShareRow = {
 export const sharesOf = (db: Db, accountID: string) =>
   db.all<ShareRow>('SELECT * FROM share WHERE accountID = ?', [accountID]);
 
+/** The same, each with where its memory is now, in one read; null if it has been deleted. */
+export const placedSharesOf = (db: Db, accountID: string) =>
+  db.all<ShareRow & { placeID: string | null }>(
+    `SELECT share.*, memory.placeID FROM share LEFT JOIN memory ON memory.id = share.memoryID
+     WHERE share.accountID = ?`,
+    [accountID],
+  );
+
 export const getShare = (db: Db, accountID: string, memoryID: string) =>
   db.first<ShareRow>('SELECT * FROM share WHERE accountID = ? AND memoryID = ?', [accountID, memoryID]);
 

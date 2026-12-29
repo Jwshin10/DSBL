@@ -4,8 +4,7 @@ import * as friendsDb from '@/db/friends';
 import { allMemories, getMemory, type MemoryRow } from '@/db/memories';
 import { allPlaces, getPlace } from '@/db/places';
 import { getSetting, setSetting } from '@/db/settings';
-import { remember } from '@/db/remember';
-import type { Db } from '@/db/types';
+import type { Db, Table } from '@/db/types';
 
 import { inParallel } from './parallel';
 import type { MediaFiles } from './ports';
@@ -141,8 +140,14 @@ export type SharedPlace = {
   stopping: number;
 };
 
+/** A memory the server has yet to be told about. `want` is false if it should be gone from there. */
+type Todo = { id: string; want: boolean; people: string[] };
+
 /** Memories at a friend's place fetched at the same time. */
 const DOWNLOADS = 3;
+
+/** Where everything that sharing and backup are about is kept. */
+const TABLES: readonly Table[] = ['place', 'memory', 'share'];
 
 export type Friends = ReturnType<typeof createFriends>;
 
@@ -167,9 +172,10 @@ export function createFriends(deps: {
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
   /** Memories in the backup that aren't on this phone; null until counted. */
   let toRestore: number | null = null;
-  /** What `compare` found, for each account and with or without backup. */
-  const compared = remember(db, ['place', 'memory', 'share'], () => new Map<string, ReturnType<typeof compareAll>>());
+  /** What `compare` found last, and how often its tables had been written to by then. */
+  let compared: (ReturnType<typeof compareAll> & { at: number; accountID: string; on: boolean }) | null = null;
   let snapshot = build();
+  let published = stamp(snapshot);
 
   /** The backup, if it is on for the signed-in account. */
   function backupOn() {
@@ -196,8 +202,17 @@ export function createFriends(deps: {
       },
     };
   }
+  /** Screens read shares and memories through here too, so a write to those counts as a change. */
+  function stamp(state: FriendsState) {
+    return `${db.writes(TABLES)} ${JSON.stringify(state)}`;
+  }
+  /** Tells screens, unless there is nothing new for them to draw. */
   function publish() {
-    snapshot = build();
+    const next = build();
+    const now = stamp(next);
+    if (now === published) return;
+    published = now;
+    snapshot = next;
     changed.emit();
   }
 
@@ -205,29 +220,70 @@ export function createFriends(deps: {
   function compare() {
     if (!accountID) return { on: false, total: 0, todo: [], tooLarge: [] };
     const on = backupOn() !== null;
-    const key = `${accountID} ${on}`;
-    const known = compared().get(key) ?? compareAll(accountID, on);
-    compared().set(key, known);
-    return known;
+    const at = db.writes(TABLES);
+    if (compared?.at !== at || compared.accountID !== accountID || compared.on !== on) {
+      compared = { ...compareAll(accountID, on), at, accountID, on };
+    }
+    // Without backup or anything shared, the memories aren't even counted.
+    const total = on || compared.shared.size > 0 ? compared.memories : 0;
+    return { on, total, todo: compared.todo, tooLarge: compared.tooLarge };
   }
 
   /** Reads everything at once: there can be thousands. */
   function compareAll(accountID: string, on: boolean) {
     const shares = new Map(friendsDb.sharesOf(db, accountID).map((s) => [s.memoryID, s]));
-    if (!on && shares.size === 0) return { on, total: 0, todo: [], tooLarge: [] };
+    const todo: Todo[] = [];
+    const tooLarge: friendsDb.ShareRow[] = [];
+    const found = { memories: 0, shared: new Set(shares.keys()), todo, tooLarge };
+    if (!on && shares.size === 0) return found;
     const memories = new Map(allMemories(db).map((m) => [m.id, m]));
     const places = new Map(allPlaces(db).map((p) => [p.id, p]));
-    const todo = [];
-    const tooLarge = [];
+    found.memories = memories.size;
     for (const id of new Set([...shares.keys(), ...(on ? memories.keys() : [])])) {
-      const share = shares.get(id);
       const row = memories.get(id) ?? null;
-      const people = share ? (JSON.parse(share.people) as string[]) : [];
-      const want = wanted(row, row && (places.get(row.placeID) ?? null), people, on);
-      if (want && share?.problem) tooLarge.push(share);
-      else if (!want || share?.sent !== want.key) todo.push({ id, want, people });
+      consider(found, id, shares.get(id) ?? null, row, row && (places.get(row.placeID) ?? null), on);
     }
-    return { on, total: memories.size, todo, tooLarge };
+    return found;
+  }
+
+  /** Notes what, if anything, is to be done about one memory. */
+  function consider(
+    found: { todo: Todo[]; tooLarge: friendsDb.ShareRow[] },
+    id: string, share: friendsDb.ShareRow | null, row: MemoryRow | null, place: Place | null, on: boolean,
+  ) {
+    const people = share ? (JSON.parse(share.people) as string[]) : [];
+    const want = wanted(row, place, people, on);
+    if (want && share?.problem) found.tooLarge.push(share);
+    else if (!want || share?.sent !== want.key) found.todo.push({ id, want: want !== null, people });
+  }
+
+  /**
+   * Makes a write that is about one memory only, then looks again at just that one. Reading
+   * everything after each of thousands of memories would make sending and restoring crawl.
+   */
+  function writeAbout(me: string, memoryID: string, write: () => void) {
+    const on = backupOn() !== null;
+    // Only if nothing else has been written since, and it is still the same account.
+    const current =
+      accountID === me && compared?.accountID === me && compared.on === on && compared.at === db.writes(TABLES);
+    const known = current && (on || compared!.shared.size > 0) ? compared : null;
+    const had = known !== null && getMemory(db, memoryID) !== null;
+    write();
+    if (!known) return;
+    const share = friendsDb.getShare(db, me, memoryID);
+    const row = getMemory(db, memoryID);
+    const found = {
+      todo: known.todo.filter((t) => t.id !== memoryID),
+      tooLarge: known.tooLarge.filter((s) => s.memoryID !== memoryID),
+    };
+    if (share || (on && row)) consider(found, memoryID, share, row, row && getPlace(db, row.placeID), on);
+    if (share) known.shared.add(memoryID);
+    else known.shared.delete(memoryID);
+    compared = {
+      ...known, ...found,
+      memories: known.memories + Number(row !== null) - Number(had),
+      at: db.writes(TABLES),
+    };
   }
 
   /** What the server should have; null if nothing, because the memory or every reason is gone. */
@@ -334,16 +390,18 @@ export function createFriends(deps: {
       await backend.remove(memoryID);
       // Unless it is wanted again in the meantime. Then everything has to be sent again.
       const now = wantedNow(me, memoryID);
-      friendsDb.deleteShare(db, me, memoryID);
-      if (now.want) {
-        friendsDb.setSharePeople(db, me, memoryID, now.people);
-        again = true;
-      }
+      writeAbout(me, memoryID, () => {
+        friendsDb.deleteShare(db, me, memoryID);
+        if (now.want) {
+          friendsDb.setSharePeople(db, me, memoryID, now.people);
+          again = true;
+        }
+      });
       return;
     }
     if (share?.problem || share?.sent === want.key) return;
     // Before anything is sent, so it is known to need removing if the memory is deleted.
-    if (!share) friendsDb.setSharePeople(db, me, memoryID, people);
+    if (!share) writeAbout(me, memoryID, () => friendsDb.setSharePeople(db, me, memoryID, people));
     try {
       // A video can turn out to be too large. Then its thumbnail has no business on the server.
       const together = want.row.kind === 'video' ? 1 : 2;
@@ -352,10 +410,10 @@ export function createFriends(deps: {
         if (path && !share?.sent) await backend.upload(path, deps.media.uri(want.row[field]!));
       });
       await backend.save(want.memory, want.people, want.backup);
-      friendsDb.setShareSent(db, me, memoryID, want.key);
+      writeAbout(me, memoryID, () => friendsDb.setShareSent(db, me, memoryID, want.key));
     } catch (error) {
       if (!(error instanceof TooLargeError)) throw error;
-      friendsDb.setShareProblem(db, me, memoryID, 'tooLarge');
+      writeAbout(me, memoryID, () => friendsDb.setShareProblem(db, me, memoryID, 'tooLarge'));
     }
   }
 
@@ -372,7 +430,8 @@ export function createFriends(deps: {
       const stopped = () => accountID !== me || halted || !backupOn();
       if (stopped()) return;
       try {
-        await restoreMemory({ db, me, media: deps.media, download: backend.download, stopped }, memory);
+        const record = (write: () => void) => writeAbout(me, memory.id, write);
+        await restoreMemory({ db, me, media: deps.media, download: backend.download, stopped, record }, memory);
         toRestore--;
       } catch (error) {
         failure = error;
@@ -531,11 +590,11 @@ export function createFriends(deps: {
     sharedPlaces(friendID: string): SharedPlace[] {
       if (!accountID) return [];
       const places = new Map<string, SharedPlace>();
-      for (const share of friendsDb.sharesOf(db, accountID)) {
+      for (const share of friendsDb.placedSharesOf(db, accountID)) {
         const shared = (JSON.parse(share.people) as string[]).includes(friendID);
         // Too large to send, so the friend never gets it.
         if (shared ? share.problem && !share.sent : !sentPeople(share.sent).includes(friendID)) continue;
-        const placeID = getMemory(db, share.memoryID)?.placeID;
+        const { placeID } = share;
         if (!placeID) continue;
         const place = places.get(placeID) ?? { placeID, count: 0, stopping: 0 };
         place[shared ? 'count' : 'stopping']++;
@@ -633,9 +692,9 @@ export function createFriends(deps: {
     const me = accountID;
     if (!me) return;
     db.transaction(() => {
-      for (const share of friendsDb.sharesOf(db, me)) {
+      for (const share of friendsDb.placedSharesOf(db, me)) {
         const people = JSON.parse(share.people) as string[];
-        if (people.includes(id) && (!placeID || getMemory(db, share.memoryID)?.placeID === placeID)) {
+        if (people.includes(id) && (!placeID || share.placeID === placeID)) {
           friendsDb.setSharePeople(db, me, share.memoryID, people.filter((p) => p !== id));
         }
       }

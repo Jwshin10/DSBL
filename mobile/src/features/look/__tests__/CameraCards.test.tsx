@@ -1,0 +1,72 @@
+import { render, screen } from '@testing-library/react-native';
+
+import type { OpenMemory } from '@/services/unlockGate';
+
+import { CameraCards, type NearPlace } from '../CameraCards';
+
+// Reanimated's own mock needs its native part. Nothing here depends on the movement.
+jest.mock('react-native-reanimated', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const shared = { get: () => null, set: () => undefined };
+  return {
+    __esModule: true,
+    default: { View },
+    useAnimatedStyle: () => ({}),
+    useDerivedValue: () => shared,
+    useFrameCallback: () => undefined,
+    useSharedValue: () => shared,
+    withTiming: () => 0,
+  };
+});
+jest.mock('expo-camera', () => ({ CameraView: () => null }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+let mockPeople = { accountID: null, overview: null as null | { username: string } };
+jest.mock('@/features/hooks', () => ({ useFriends: () => mockPeople }));
+jest.mock('@/features/friends/looks', () => ({ looksOf: () => null }));
+jest.mock('@/services/app', () => ({ cardSpots: { get: () => new Map(), keep: () => undefined } }));
+const mockFrame = { reliable: true, declination: 0, facing: 0 };
+jest.mock('../useCardFrame', () => ({ useCardFrame: () => mockFrame }));
+const mockDrawn = jest.fn();
+jest.mock('../CardFace', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    CARD: { width: 156, height: 208 },
+    CardFace: ({ owner, revealed }: { owner: string; revealed: boolean }) => {
+      mockDrawn();
+      return <Text>{`${owner} ${revealed ? 'card' : 'orb'}`}</Text>;
+    },
+    LockedOrb: ({ togo }: { togo: string }) => <Text>{togo}</Text>,
+  };
+});
+jest.mock('@/ui', () => ({
+  darkTheme: {}, space: {}, Icon: () => null, PixelDisc: () => null, PixelFrame: () => null, T: () => null,
+}));
+jest.mock('@/ui/Glow', () => ({ Glow: () => null }));
+
+const memories: OpenMemory[] = [{
+  id: 'm', placeID: 'p', kind: 'note', capturedAt: 0, timeZoneID: 'UTC', heading: null,
+  note: 'hello', mediaUri: null, thumbnailUri: null, from: null,
+}];
+const near = (togo: string): NearPlace[] => [{ id: 'q', owner: null, heading: 90, togo, light: 0.5 }];
+const nothing = () => undefined;
+const none = new Set<string>();
+const cards = (places: NearPlace[], revealed: ReadonlySet<string> = none) => (
+  <CameraCards memories={memories} near={places} revealed={revealed} paused={false} onReveal={nothing} onOpen={nothing} />
+);
+
+test('a step towards a locked place redraws its orb, not the open cards', async () => {
+  const { rerender } = await render(cards(near('40 m')));
+  expect(screen.getByText('40 m')).toBeTruthy();
+  mockDrawn.mockClear();
+
+  await rerender(cards(near('30 m')));
+  expect(screen.getByText('30 m')).toBeTruthy();
+  expect(mockDrawn).not.toHaveBeenCalled();
+
+  // What the cards show still arrives.
+  await rerender(cards(near('30 m'), new Set(['m'])));
+  expect(screen.getByText(/card$/)).toBeTruthy();
+  mockPeople = { accountID: null, overview: { username: 'sam' } };
+  await rerender(cards(near('20 m'), new Set(['m'])));
+  expect(screen.getByText('sam card')).toBeTruthy();
+});

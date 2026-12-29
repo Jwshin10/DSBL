@@ -18,6 +18,8 @@ export async function restoreMemory(
     download: (path: string) => Promise<string>;
     /** Signed out, turned off or erased while the files were on their way. */
     stopped: () => boolean;
+    /** Runs what writes the memory down, for a caller that keeps count. */
+    record: (write: () => void) => void;
   },
   memory: BackedUpMemory,
 ): Promise<void> {
@@ -34,7 +36,7 @@ export async function restoreMemory(
     const [mediaFilename = null, thumbnailFilename = null] =
       await inParallel([memory.media_path, memory.thumbnail_path], 2, fetch);
     if (deps.stopped()) return media.remove(files);
-    db.transaction(() => {
+    deps.record(() => db.transaction(() => {
       const at = { latitude: memory.latitude, longitude: memory.longitude };
       // This phone may already have a place there, from before the backup was turned on.
       const place = getPlace(db, memory.place_id) ?? matchPlace(allPlaces(db), at);
@@ -65,7 +67,7 @@ export async function restoreMemory(
       // The server has the files, so only what is written about them is sent again.
       // Shaped like what `sync` records, so who has it is known until then.
       setShareSent(db, me, memory.id, JSON.stringify([null, memory.people]));
-    });
+    }));
   } catch (error) {
     media.remove(files);
     throw error;

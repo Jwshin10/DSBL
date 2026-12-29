@@ -550,3 +550,132 @@ test('hiding memories on the map survives the update to four choices', () => {
   migrate(db);
   expect(getSetting(db, 'mapFilter')).toBe('none');
 });
+
+describe('keeping count', () => {
+  type Phone = ReturnType<typeof setup>;
+
+  /** Every state screens were told of is what counting everything afresh would have said. */
+  function watch({ db, backend, media, friends }: Phone) {
+    const told = { times: 0 };
+    friends.subscribe(() => {
+      told.times++;
+      const fresh = createFriends({ db, backend, media, onPlaces: () => undefined, onRestored: () => undefined });
+      const now = friends.getSnapshot();
+      // Only the phone that is restoring knows how many are still to come.
+      expect(now).toEqual({ ...fresh.getSnapshot(), backup: { ...fresh.getSnapshot().backup, restoring: now.backup.restoring } });
+    });
+    return told;
+  }
+  /** How often every memory was read at once. */
+  const fullReads = (reads: jest.SpyInstance) => reads.mock.calls.filter(([sql]) => sql === 'SELECT * FROM memory').length;
+
+  async function withMemories(count: number) {
+    const phone = setup();
+    await phone.friends.refresh();
+    const ids: string[] = [];
+    for (let i = 0; i < count; i++) ids.push((await phone.save(`note ${i}`)).memoryID);
+    return { ...phone, ids };
+  }
+
+  test('backing up and turning it off again keep the counts right at every step', async () => {
+    const phone = await withMemories(6);
+    const { friends, ids, server } = phone;
+    friends.share(ids[0]!, ['ana']);
+    const told = watch(phone);
+
+    friends.setBackup(true);
+    await friends.sync();
+    expect(server.shared.size).toBe(6);
+    expect(friends.getSnapshot().backup).toMatchObject({ total: 6, waiting: 0 });
+
+    friends.setBackup(false);
+    await friends.sync();
+    expect([...server.shared.keys()]).toEqual([ids[0]]);
+    expect(friends.getSnapshot().backup).toMatchObject({ removing: 0 });
+    expect(told.times).toBeGreaterThan(10);
+  });
+
+  test('how often everything is read does not grow with how much there is', async () => {
+    const readsFor = async (count: number) => {
+      const phone = await withMemories(count);
+      const reads = jest.spyOn(phone.db, 'all');
+      phone.friends.setBackup(true);
+      await phone.friends.sync();
+      phone.friends.setBackup(false);
+      await phone.friends.sync();
+      expect(phone.server.shared.size).toBe(0);
+      const total = fullReads(reads);
+      reads.mockRestore();
+      return total;
+    };
+    expect(await readsFor(8)).toBe(await readsFor(2));
+  });
+
+  test('what is too large or refused is still counted right', async () => {
+    const phone = await withMemories(3);
+    const { friends, server, ids } = phone;
+    watch(phone);
+    server.refuse = ids[1]!;
+    friends.setBackup(true);
+    await expect(friends.sync()).rejects.toThrow('refused');
+    expect(friends.getSnapshot().backup).toMatchObject({ total: 3, waiting: 1 });
+    server.refuse = null;
+    await friends.sync();
+    server.tooLarge = true;
+    friends.share((await phone.save('large')).memoryID, ['ben']);
+    await friends.sync();
+    expect(friends.getSnapshot()).toMatchObject({ tooLarge: 1, waiting: 0, backup: { total: 4, waiting: 0, tooLarge: 1 } });
+  });
+
+  test('a memory deleted while it is on its way is counted right', async () => {
+    const phone = await withMemories(2);
+    const { friends, server, gate, goTo, ids } = phone;
+    gate.begin();
+    goTo(HERE);
+    watch(phone);
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.gate = () => held;
+    friends.setBackup(true);
+    const sending = friends.sync();
+    await settle();
+    gate.deleteMemory(ids[0]!);
+    release();
+    void friends.sync();
+    await sending;
+    expect([...server.shared.keys()]).toEqual([ids[1]]);
+    expect(friends.getSnapshot().backup).toMatchObject({ total: 1, waiting: 0, removing: 0 });
+  });
+
+  test('restoring on a new phone reads every memory once, not once for each', async () => {
+    const old = await withMemories(5);
+    old.friends.setBackup(true);
+    await old.friends.sync();
+
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    const reads = jest.spyOn(phone.db, 'all');
+    phone.friends.setBackup(true);
+    await phone.friends.sync();
+    expect(fullReads(reads)).toBeLessThanOrEqual(3);
+    reads.mockRestore();
+    expect(phone.friends.getSnapshot().backup).toMatchObject({ total: 5, waiting: 0, restoring: 0 });
+  });
+
+  test('screens are not told when nothing they show has changed', async () => {
+    const { friends, save } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    friends.share(memoryID, ['ana', 'ben']);
+    const before = friends.getSnapshot();
+    let told = 0;
+    friends.subscribe(() => void told++);
+    await friends.refreshOverview();
+    expect(told).toBe(0);
+    expect(friends.getSnapshot()).toBe(before);
+    // The counts stay as they were, but a profile now has something else to show.
+    friends.share(memoryID, ['ben']);
+    expect(told).toBe(1);
+    expect(friends.getSnapshot()).toEqual(before);
+  });
+});

@@ -325,7 +325,8 @@ export function createUnlockGate(deps: {
     },
 
     correctable(): Correctable[] {
-      const names = new Map(places.placeSummaries(db).map((p) => [p.id, p.name]));
+      // Screens ask on every fix, so the places come from what is remembered.
+      const names = new Map(summaries().map((p) => [p.id, p.name]));
       const groups: Correctable[] = [];
       for (const m of memories.savedSince(db, clock.now() - tuning.correctionWindow)) {
         const last = groups.findLast((g) => g.placeID === m.placeID);

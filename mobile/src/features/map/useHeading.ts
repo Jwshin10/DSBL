@@ -19,10 +19,19 @@ export function useHeading(on: boolean) {
   useEffect(() => {
     if (!on) return;
     let last: number | null = null;
+    // Readings come many times a second, and these two rarely differ from the one before.
+    let known: boolean | null = null;
+    let sure: number | null = null;
     const stop = watchHeading((reading) => {
-      shown.set(withTiming(reading ? 1 : 0, FADE));
+      if (known !== (reading !== null)) {
+        known = reading !== null;
+        shown.set(withTiming(known ? 1 : 0, FADE));
+      }
       if (!reading) return;
-      within.set(withTiming(reading.within, FADE));
+      if (sure !== reading.within) {
+        sure = reading.within;
+        within.set(withTiming(sure, FADE));
+      }
       const next: number = last === null ? reading.heading : last + turnBetween(last, reading.heading);
       turn.set(last === null ? next : withTiming(next, TURN));
       last = next;
