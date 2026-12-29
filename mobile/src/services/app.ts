@@ -22,6 +22,7 @@ import { photoLibrary } from './native/photos';
 import { clearPreviews } from './native/previews';
 import { makeID, systemClock } from './native/system';
 import { oneAtATime } from './oneAtATime';
+import { createRetrier, waitingForSignal } from './retry';
 import { saveMemory, type SaveInput, type SaveResult } from './saveMemory';
 import { createScanner } from './scanner';
 import { createSignal } from './signal';
@@ -95,12 +96,22 @@ export const refreshArrivals = oneAtATime(() =>
 
 /** Fetches what friends left at a place that is open. */
 export function loadFriendPlace(id: string) {
+  void fetchFriendPlace(id);
+}
+async function fetchFriendPlace(id: string, quiet = false) {
   const { fix } = gate.getSnapshot();
-  if (fix && gate.isOpen(id)) void friends.load(id, fix);
+  if (fix && gate.isOpen(id)) await friends.load(id, fix, quiet);
 }
 gate.onFriendOpened(loadFriendPlace);
 
-/** Without a connection, sharing and backup wait until the app is next opened. */
+const failedPlaces = () => gate.getSnapshot().places.filter((p) => p.friend && p.fetched === 'failed');
+/** What had no signal is tried again while the app is open. */
+const retrier = createRetrier({
+  pending: () => waitingForSignal(friends.getSnapshot(), failedPlaces().length),
+  attempt: () => Promise.all([friends.retry(), ...failedPlaces().map((p) => fetchFriendPlace(p.id, true))]),
+});
+
+/** Without a connection, this is left to `retrier`. */
 function syncShares() {
   friends.sync().catch((error: unknown) => {
     if (__DEV__) console.warn('Could not share yet', error);
@@ -229,11 +240,14 @@ export async function enterForeground() {
   refreshArrivals();
   scan();
   refreshFriends();
+  // Not if the app was left while the location was starting.
+  if (foreground) retrier.start();
   fillNames().catch(() => undefined);
 }
 
 export function leaveForeground() {
   foreground = false;
+  retrier.stop();
   gate.end();
   location.stop();
 }

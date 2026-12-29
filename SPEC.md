@@ -438,6 +438,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Off by default, in Settings, for people who are signed in. Turning it on asks first and says who could see the copies.
 - Every memory is copied to the server, except videos over 50 MB. One that is also shared is stored once.
 - New memories, edits and deletions follow while the app is open, and catch up after being offline.
+- While the app is open, whatever is waiting for signal (sharing, backup, or a friend's memory that failed to load) is tried again by itself, after half a minute and then less often, up to every few minutes. Nothing is sent while the app is closed.
 - On a new phone, signing in offers to bring the backup back. Restored memories are locked like any others.
 - Turning it off removes the copies, except shared memories and any that haven't come back to this phone yet.
 - It is not a way to use two phones at once.

@@ -46,7 +46,8 @@ function setup(server = newServer()) {
     deleteAccount: nothing,
     overview: async () => {
       reach();
-      return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [], backup: 0 };
+      const backup = [...server.shared.values()].filter((m) => m.backup).length;
+      return { username: 'me', friends: [ANA, BEN], incoming: [], outgoing: [], blocked: [], backup };
     },
     setUsername: async () => 'ok',
     setAvatar: nothing, setAbout: nothing,
@@ -678,4 +679,47 @@ describe('keeping count', () => {
     expect(told).toBe(1);
     expect(friends.getSnapshot()).toEqual(before);
   });
+});
+
+test('a quiet retry keeps saying a friend’s place failed until it arrives', async () => {
+  const { friends, gate, goTo, server } = setup();
+  server.pins = [PIN];
+  await friends.refresh();
+  server.online = false;
+  gate.begin();
+  goTo(HERE);
+  await settle();
+  expect(friends.friendContent.status(PIN_ID)).toBe('failed');
+
+  const failing = friends.load(PIN_ID, HERE, true);
+  expect(friends.friendContent.status(PIN_ID)).toBe('failed');
+  await failing;
+
+  server.online = true;
+  const retry = friends.load(PIN_ID, HERE, true);
+  expect(friends.friendContent.status(PIN_ID)).toBe('failed');
+  // Try again pressed meanwhile.
+  await friends.load(PIN_ID, HERE);
+  expect(friends.friendContent.status(PIN_ID)).toBe('loading');
+  await retry;
+  expect(friends.friendContent.status(PIN_ID)).toBe('ready');
+  expect(server.opened).toBe(1);
+});
+
+test('a retry after backup was turned off offline updates the count of copies', async () => {
+  const { friends, save, server } = setup();
+  await friends.refresh();
+  await save();
+  friends.setBackup(true);
+  await friends.sync();
+  await friends.refreshOverview();
+  expect(friends.getSnapshot().overview?.backup).toBe(1);
+
+  server.online = false;
+  friends.setBackup(false);
+  await expect(friends.retry()).rejects.toThrow('offline');
+  server.online = true;
+  await friends.retry();
+  expect(server.shared.size).toBe(0);
+  expect(friends.getSnapshot().overview?.backup).toBe(0);
 });
