@@ -536,7 +536,8 @@ function settings() {
     number('maxJobs', 'Jobs at once, up to 6', 'More is faster and uses your plan faster.'),
     number('maxWaiting', 'Rest when this many wait', 'No new ideas come while this many finished pieces wait for you.'),
     number('maxIdeas', 'Ideas at a time, up to 10', 'Theo finds more once you have answered most of them.'),
-    model('builder', 'Who does the work', 'Used by the departments and the reviewers.'),
+    model('builder', 'Who does the work', 'Used by the departments.'),
+    model('reviewer', 'Who checks the work', 'Reviews each change before it reaches you.'),
     model('scout', 'Who finds ideas', 'Used by Theo.'),
     model('talk', 'Who talks', 'Used by Mina, the groups and board meetings.')),
   el('div', { class: 'row' }, el('button', { class: 'main' }, 'Save'), closer('Cancel')))

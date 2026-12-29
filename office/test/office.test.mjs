@@ -148,6 +148,23 @@ test('switching modes sends Theo to plan for the new one', async () => {
   assert.ok(calls[0].officeTools.pitch_idea.fields.improves)
 })
 
+test('Opus reviews what Sonnet wrote, and Sonnet steps in when Opus gives no review', async () => {
+  const { office, calls } = setup({ saved: { settings: { models: { builder: 'sonnet', scout: 'sonnet', talk: 'haiku' } } } })
+  await office.open()
+  const run = office.run
+  office.run = async (request) => {
+    if (request.kind !== 'read' || request.model !== 'opus' || !/^Reviewing: B/.test(request.title)) return run(request)
+    calls.push(request)
+    return { ok: false, text: '', error: 'Weekly Opus limit', tokens: tokens(10) }
+  }
+  const [a, b] = [ask(office), ask(office, { title: 'B', area: 'friends' })]
+  await until(() => a.status === 'ready' && b.status === 'ready', 'both ready')
+  const models = (title) => calls.filter((c) => c.title === title || c.title === `Reviewing: ${title}`).map((c) => [c.kind, c.model])
+  assert.deepEqual(models('A'), [['build', 'sonnet'], ['read', 'opus']])
+  assert.deepEqual(models('B'), [['build', 'sonnet'], ['read', 'opus'], ['read', 'sonnet']])
+  assert.equal(b.review.decision, 'pass')
+})
+
 test('checks and review run once each, and a failure goes back to the same builder with the output', async () => {
   const { office, calls } = setup({ checks: [[{ name: 'Tests', ok: false, output: 'expected 1' }]], verdicts: ['send_back'] })
   const job = ask(office)
