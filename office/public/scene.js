@@ -37,15 +37,14 @@ const BACK = { back: true }
 const chair = (way, x, y, faces, out, label, more) => at(way, x, y, out, { sit: true, faces, label, cozy: true, stay: [25, 60], ...more })
 
 /** The middle of each group table in Coding. */
-const GROUPS = [812, 1302]
+const GROUPS = [815, 1312]
 
 export const SEATS = {
   coding: GROUPS.flatMap((c) => {
     const way = c === GROUPS[0] ? 'coding' : 'codingEast'
     return [
-      ...[-48, 48, -143, 143].map((d) => at(way, c + d, 236, [[c + d, 180], [1057, 180], [1057, 300]], { label: 240 })),
-      ...[0, -96, 96].map((d) => at(way, c + d, 294, [[c + d, 304]], { ...BACK, label: 300 })),
-      ...[1, -1].map((faces) => chair(way, c - 194 * faces, 268, faces, [[c - 220 * faces, 300]], 281)),
+      ...[0, -94, 94, -188, 188].map((d) => at(way, c + d, 236, [[c + d, 180], [1063, 180], [1063, 300]], { label: 240 })),
+      ...[-47, 47, -141, 141].map((d) => at(way, c + d, 294, [[c + d, 304]], { ...BACK, label: 300 })),
     ]
   }),
   studio: [
@@ -114,8 +113,8 @@ const FRONT = [
   { line: 742, parts: [[126, 734, 157, 756], [157, 715, 210, 742], [221, 719, 273, 742], [278, 716, 318, 742], [112, 741, 326, 768]] },
   { line: 742, parts: [[479, 710, 526, 742], [526, 710, 577, 742], [591, 710, 630, 742], [474, 741, 637, 768]] },
   ...GROUPS.flatMap((c) => [
-    { line: 262, parts: [[c - 184, 206, c + 184, 272]] },
-    ...[-96, 0, 96].map((d) => ({ line: 298, parts: [[c + d - 17, 267, c + d + 17, 293]] })),
+    { line: 262, parts: [[c - 215, 206, c + 215, 272]] },
+    ...[-141, -47, 47, 141].map((d) => ({ line: 298, parts: [[c + d - 17, 267, c + d + 17, 293]] })),
   ]),
   ...[197, 253, 309].map((x) => ({ line: 803, parts: [[x - 16, 768, x + 16, 796]] })),
   // The round table in Marketing & Research
