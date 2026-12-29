@@ -132,6 +132,15 @@ export type BackupState = {
   removing: number;
 };
 
+/** What the user has shared with one friend at one of their places. Never says what it is. */
+export type SharedPlace = {
+  placeID: string;
+  /** Memories the friend has, or will once they are sent. */
+  count: number;
+  /** Memories no longer shared that the server hasn't been told about yet. */
+  stopping: number;
+};
+
 /** Memories at a friend's place fetched at the same time. */
 const DOWNLOADS = 3;
 
@@ -518,6 +527,26 @@ export function createFriends(deps: {
       const share = accountID && friendsDb.getShare(db, accountID, memoryID);
       return share ? (JSON.parse(share.people) as string[]) : [];
     },
+    /** The user's places with something shared with this friend, or still being taken back. */
+    sharedPlaces(friendID: string): SharedPlace[] {
+      if (!accountID) return [];
+      const places = new Map<string, SharedPlace>();
+      for (const share of friendsDb.sharesOf(db, accountID)) {
+        const shared = (JSON.parse(share.people) as string[]).includes(friendID);
+        // Too large to send, so the friend never gets it.
+        if (shared ? share.problem && !share.sent : !sentPeople(share.sent).includes(friendID)) continue;
+        const placeID = getMemory(db, share.memoryID)?.placeID;
+        if (!placeID) continue;
+        const place = places.get(placeID) ?? { placeID, count: 0, stopping: 0 };
+        place[shared ? 'count' : 'stopping']++;
+        places.set(placeID, place);
+      }
+      return [...places.values()];
+    },
+    /** Takes back what is shared with a friend, at one place or everywhere. They stay a friend. */
+    stopSharing(friendID: string, placeID?: string) {
+      dropPerson(friendID, placeID);
+    },
     /** Remembers who a memory is for. `sync` does the sending. */
     share(memoryID: string, people: readonly string[]) {
       if (!accountID) return;
@@ -593,14 +622,20 @@ export function createFriends(deps: {
     },
   };
 
-  /** The server has already stopped sharing with them. */
-  function dropPerson(id: string) {
+  /** Who the server was last told a memory is for. */
+  function sentPeople(sent: string | null): string[] {
+    // Phones restored by an earlier version have a plain word here until the next sync.
+    return sent?.startsWith('[') ? (JSON.parse(sent) as [unknown, string[]])[1] : [];
+  }
+
+  /** Takes someone off what is shared, everywhere or at one place, and tells the server. */
+  function dropPerson(id: string, placeID?: string) {
     const me = accountID;
     if (!me) return;
     db.transaction(() => {
       for (const share of friendsDb.sharesOf(db, me)) {
         const people = JSON.parse(share.people) as string[];
-        if (people.includes(id)) {
+        if (people.includes(id) && (!placeID || getMemory(db, share.memoryID)?.placeID === placeID)) {
           friendsDb.setSharePeople(db, me, share.memoryID, people.filter((p) => p !== id));
         }
       }

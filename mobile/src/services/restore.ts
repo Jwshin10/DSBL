@@ -63,7 +63,8 @@ export async function restoreMemory(
       }
       setSharePeople(db, me, memory.id, memory.people);
       // The server has the files, so only what is written about them is sent again.
-      setShareSent(db, me, memory.id, 'restored');
+      // Shaped like what `sync` records, so who has it is known until then.
+      setShareSent(db, me, memory.id, JSON.stringify([null, memory.people]));
     });
   } catch (error) {
     media.remove(files);

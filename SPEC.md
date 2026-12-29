@@ -448,6 +448,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - **Nearby** works only while both people have it open. It shows usernames and avatars, never distances or positions, and the server forgets a position after 30 seconds.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
 - A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
+- A friend's profile lists what is shared with them by you: place name, number of memories and a map button, never the content. Sharing can be stopped there, per place or all at once, from anywhere. The friendship and what they shared stay. Until the server has been told, the place says it is still stopping.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
 - A friend can remove a place from their map or report a memory.
 - Arrival alerts cover only the user's own places.

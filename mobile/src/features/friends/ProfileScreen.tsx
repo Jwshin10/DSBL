@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, View } from 'react-native';
 
 import type { Avatar as Looks } from '@/core/avatar';
@@ -114,7 +114,26 @@ function FriendProfile({ friend, looks }: { friend: Friend; looks: Looks }) {
   const router = useRouter();
   const { busy, message, run } = useTask();
   const name = friend.username;
-  const shared = useGate().places.filter((p) => p.friend?.id === friend.id);
+  const state = useFriends();
+  const { places } = useGate();
+  const shared = places.filter((p) => p.friend?.id === friend.id);
+  // Read again when something is shared, taken back or sent, not on every location fix.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const sharedByYou = useMemo(() => friends.sharedPlaces(friend.id), [state, friend.id]);
+  const yours = sharedByYou.flatMap((entry) => {
+    const place = places.find((p) => !p.friend && p.id === entry.placeID);
+    return place ? [{ ...entry, name: place.name ?? strings.common.unnamedPlace }] : [];
+  });
+
+  const mapButton = (placeID: string, place: string) => (
+    <RoundButton
+      icon="pin" size={40} background={theme.raised} label={s.showOnMap(place)}
+      onPress={() => {
+        router.dismissAll();
+        mapFocus.show(placeID);
+      }}
+    />
+  );
 
   function confirm(title: string, body: string, yes: string, work: () => Promise<void>) {
     Alert.alert(title, body, [
@@ -141,16 +160,37 @@ function FriendProfile({ friend, looks }: { friend: Friend; looks: Looks }) {
                     .filter(Boolean).join(' · ')}
                 </T>
               </View>
-              <RoundButton
-                icon="pin" size={40} background={theme.raised} label={s.showOnMap(place)}
-                onPress={() => {
-                  router.dismissAll();
-                  mapFocus.show(p.id);
-                }}
-              />
+              {mapButton(p.id, place)}
             </View>
           );
         })}
+      </Section>
+      <Section title={s.sharedByYou}>
+        {yours.length === 0 && <T dim>{s.nothingSharedByYou(name)}</T>}
+        {yours.map((p) => (
+          <View key={p.placeID} style={{ gap: space.s }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.s }}>
+              <View style={{ flex: 1 }}>
+                <T>{p.name}</T>
+                {p.count > 0 && <T dim variant="small">{strings.common.memories(p.count)}</T>}
+                {p.stopping > 0 && <T dim variant="small" accessibilityLiveRegion="polite">{s.stopping(p.stopping)}</T>}
+              </View>
+              {mapButton(p.placeID, p.name)}
+            </View>
+            {p.count > 0 && (
+              <Button
+                label={s.stop} hint={s.stopHint(p.name)} disabled={busy}
+                onPress={() => confirm(s.stopTitle(p.name), s.stopBody(name), s.stop, async () => friends.stopSharing(friend.id, p.placeID))}
+              />
+            )}
+          </View>
+        ))}
+        {yours.filter((p) => p.count > 0).length > 1 && (
+          <Button
+            kind="danger" label={s.stopAll} disabled={busy}
+            onPress={() => confirm(s.stopAllTitle(name), s.stopBody(name), s.stopAll, async () => friends.stopSharing(friend.id))}
+          />
+        )}
       </Section>
       {message && <T dim center accessibilityLiveRegion="polite">{message}</T>}
       <View style={{ gap: space.s }}>

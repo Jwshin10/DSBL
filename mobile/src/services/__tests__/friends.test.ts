@@ -197,6 +197,84 @@ describe('sharing', () => {
   });
 });
 
+describe('stopping sharing from a profile', () => {
+  /** Two places shared with ana and ben, sent. */
+  async function sharing() {
+    const phone = setup();
+    await phone.friends.refresh();
+    const near = await phone.save('near');
+    const also = await phone.save('also');
+    const far = await phone.save('far', FAR);
+    for (const { memoryID } of [near, also, far]) phone.friends.share(memoryID, ['ana', 'ben']);
+    await phone.friends.sync();
+    return { ...phone, near, also, far };
+  }
+
+  test('lists places and counts, and nothing about what is there', async () => {
+    const { friends, near, far } = await sharing();
+    expect(friends.sharedPlaces('ana')).toEqual([
+      { placeID: near.placeID, count: 2, stopping: 0 },
+      { placeID: far.placeID, count: 1, stopping: 0 },
+    ]);
+    expect(friends.sharedPlaces('cat')).toEqual([]);
+  });
+
+  test('takes one friend off one place, then off everything', async () => {
+    const { friends, near, also, far, server } = await sharing();
+    friends.stopSharing('ana', near.placeID);
+    await friends.sync();
+    expect(server.shared.get(near.memoryID)!.people).toEqual(['ben']);
+    expect(server.shared.get(also.memoryID)!.people).toEqual(['ben']);
+    expect(server.shared.get(far.memoryID)!.people).toEqual(['ana', 'ben']);
+    expect(friends.sharedPlaces('ana')).toEqual([{ placeID: far.placeID, count: 1, stopping: 0 }]);
+    friends.stopSharing('ana');
+    await friends.sync();
+    expect(server.shared.get(far.memoryID)!.people).toEqual(['ben']);
+    expect(friends.sharedPlaces('ana')).toEqual([]);
+    expect(friends.sharedPlaces('ben')).toHaveLength(2);
+  });
+
+  test('offline, stays listed as stopping until the server is told', async () => {
+    const { friends, far, server } = await sharing();
+    friends.share(far.memoryID, ['ana']);
+    await friends.sync();
+    server.online = false;
+    friends.stopSharing('ana', far.placeID);
+    await friends.sync().catch(() => undefined);
+    expect(friends.sharedPlaces('ana')).toContainEqual({ placeID: far.placeID, count: 0, stopping: 1 });
+    expect(server.shared.get(far.memoryID)!.people).toEqual(['ana']);
+    server.online = true;
+    await friends.refresh();
+    expect(server.shared.has(far.memoryID)).toBe(false);
+    expect(friends.sharedPlaces('ana')).toHaveLength(1);
+  });
+
+  test('keeps the backup copy of a memory', async () => {
+    const { friends, far, server } = await sharing();
+    friends.setBackup(true);
+    await friends.sync();
+    server.online = false;
+    friends.stopSharing('ana', far.placeID);
+    friends.stopSharing('ben', far.placeID);
+    await friends.sync().catch(() => undefined);
+    expect(friends.sharedPlaces('ben')).toContainEqual({ placeID: far.placeID, count: 0, stopping: 1 });
+    server.online = true;
+    await friends.refresh();
+    expect(server.shared.get(far.memoryID)).toMatchObject({ people: [], backup: true });
+    expect(friends.sharedPlaces('ben')).not.toContainEqual(expect.objectContaining({ placeID: far.placeID }));
+  });
+
+  test('something never sent is simply gone', async () => {
+    const { friends, save, server } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    server.online = false;
+    friends.share(memoryID, ['ana']);
+    friends.stopSharing('ana');
+    expect(friends.sharedPlaces('ana')).toEqual([]);
+  });
+});
+
 describe('backup', () => {
   /** A phone with backup on and everything sent. */
   async function backedUp(count = 2) {
