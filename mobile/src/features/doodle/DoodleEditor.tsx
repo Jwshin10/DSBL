@@ -152,7 +152,8 @@ export function DoodleEditor({ uri, video, initial, onDone, onCancel }: Props) {
                 <Image
                   source={picture.source}
                   style={StyleSheet.absoluteFill}
-                  contentFit={shown ? 'fill' : 'contain'}
+                  // Fitted as when the memory is opened, never stretched to the grid, which is rounded to whole cells.
+                  contentFit="contain"
                   onLoad={picture.onLoad}
                   onError={picture.onError}
                 />

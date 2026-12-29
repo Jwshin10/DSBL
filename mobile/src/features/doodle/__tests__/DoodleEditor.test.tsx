@@ -6,7 +6,10 @@ import { strings } from '@/strings';
 
 import { DoodleEditor } from '../DoodleEditor';
 
-jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('expo-image', () => {
+  const { View } = jest.requireActual('react-native');
+  return { Image: (props: object) => <View testID="picture" {...props} /> };
+});
 jest.mock('@/services/native/previews', () => ({ previews: { request: jest.fn(() => () => undefined) } }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
@@ -89,4 +92,11 @@ test('leaving asks before throwing away what was drawn', async () => {
   const buttons = alert.mock.calls[0]![2] as AlertButton[];
   await act(async () => buttons.find((b) => b.style === 'destructive')!.onPress!());
   expect(onCancel).toHaveBeenCalled();
+});
+
+test('the picture is shown whole, never stretched', async () => {
+  await render(<DoodleEditor uri="file:///a.jpg" initial={null} onDone={jest.fn()} onCancel={jest.fn()} />);
+  const picture = () => screen.getByTestId('picture', { includeHiddenElements: true });
+  await act(async () => void fireEvent(picture(), 'load', { source: { width: 3000, height: 4001 } }));
+  expect(picture().props.contentFit).toBe('contain');
 });
