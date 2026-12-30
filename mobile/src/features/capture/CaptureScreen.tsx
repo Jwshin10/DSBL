@@ -267,6 +267,8 @@ function Camera({
           mute={muted}
           active={active}
           zoom={zoom}
+          // The app stays upright, so without this a photo taken sideways is saved as a tall one.
+          responsiveOrientationWhenOrientationLocked={mode === 'photo'}
           flash={mode === 'photo' && back ? flash : 'off'}
           enableTorch={wantsLight && lightDue}
           onCameraReady={() => setReady(true)}
@@ -405,7 +407,10 @@ function Review({
       <PixelBox fill={theme.surface} line={theme.line} style={styles.print}>
         {/* Both are shown whole, as when the memory is opened. */}
         {draft.kind === 'photo' ? (
-          <View style={styles.preview}>
+          <View
+            testID="review-photo"
+            style={[styles.preview, draft.pixelWidth && draft.pixelHeight ? { aspectRatio: draft.pixelWidth / draft.pixelHeight } : null]}
+          >
             <Image source={draft.fileUri} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityLabel={strings.look.photo} />
             <DoodleLayer doodle={draft.doodle ?? null} fit="contain" />
           </View>
