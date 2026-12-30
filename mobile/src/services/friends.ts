@@ -194,6 +194,8 @@ export type SharedPlace = {
 export type ShareState = {
   /** Friends chosen for it. */
   people: string[];
+  /** Those of them the server already lets open it, perhaps without the latest change. */
+  has: string[];
   /** Taken off it, but the server still lets them open it. */
   removing: string[];
   /** `stopping`: nobody is chosen any more, and the server hasn't been told. */
@@ -774,14 +776,16 @@ export function createFriends(deps: {
       if (!accountID) return null;
       const { share, people, want } = wantedNow(accountID, memoryID);
       if (!share) return null;
-      const removing = sentPeople(share.sent).filter((id) => !people.includes(id));
+      const told = sentPeople(share.sent);
+      const has = people.filter((id) => told.includes(id));
+      const removing = told.filter((id) => !people.includes(id));
       if (people.length === 0) {
         // Never acknowledged, the server may still have it. With backup on, such a row is only a copy.
         const stopping = removing.length > 0 || (share.sent === null && !backupOn());
-        return stopping ? { people, removing, status: 'stopping' } : null;
+        return stopping ? { people, has, removing, status: 'stopping' } : null;
       }
       const status = share.sent === want?.key ? 'sent' : (share.problem ?? 'waiting');
-      return { people, removing, status };
+      return { people, has, removing, status };
     },
     /** The user's places with something shared with this friend, or still being taken back. */
     sharedPlaces(friendID: string): SharedPlace[] {

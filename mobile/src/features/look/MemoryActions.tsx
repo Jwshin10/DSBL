@@ -114,7 +114,12 @@ function shareLine(state: ShareState | null, people: readonly Person[]): string 
   // Someone who can still open it matters more than what has yet to arrive.
   if (removed) return strings.share.stillStoppingFor(chosen, removed);
   if (state.status === 'sent') return strings.share.sharedWith(chosen);
-  if (state.status === 'waiting') return strings.share.notSent(chosen);
+  if (state.status === 'waiting') {
+    const has = who(state.has);
+    if (!has) return strings.share.notSent(chosen);
+    const missing = who(state.people.filter((id) => !state.has.includes(id)));
+    return missing ? strings.share.notSentTo(has, missing) : strings.share.changeNotSent(has);
+  }
   return strings.share[state.status](chosen);
 }
 

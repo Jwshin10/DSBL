@@ -113,16 +113,18 @@ test('a friend’s memory can’t be edited', async () => {
 
 test.each([
   [null, strings.share.onlyYou],
-  [{ people: ['ana'], removing: [], status: 'sent' }, 'Shared with ana'],
-  [{ people: ['ana', 'jo'], removing: [], status: 'sent' }, 'Shared with ana and jo'],
-  [{ people: ['ana', 'jo', 'mo', 'al'], removing: [], status: 'sent' }, 'Shared with 4 friends'],
-  [{ people: ['ana'], removing: [], status: 'waiting' }, 'For ana · not sent yet'],
-  [{ people: ['ana'], removing: [], status: 'tooLarge' }, 'For ana · too large to share'],
-  [{ people: ['ana'], removing: [], status: 'unsupported' }, 'For ana · the server doesn’t take this file'],
-  [{ people: ['ana'], removing: [], status: 'noRoom' }, 'For ana · no room on the server'],
-  [{ people: ['ana'], removing: ['jo'], status: 'waiting' }, 'For ana · still stopping for jo'],
-  [{ people: [], removing: ['jo'], status: 'stopping' }, 'Still stopping for jo'],
-  [{ people: [], removing: [], status: 'stopping' }, 'Still stopping'],
+  [{ people: ['ana'], has: ['ana'], removing: [], status: 'sent' }, 'Shared with ana'],
+  [{ people: ['ana', 'jo'], has: ['ana', 'jo'], removing: [], status: 'sent' }, 'Shared with ana and jo'],
+  [{ people: ['ana', 'jo', 'mo', 'al'], has: ['ana', 'jo', 'mo', 'al'], removing: [], status: 'sent' }, 'Shared with 4 friends'],
+  [{ people: ['ana'], has: [], removing: [], status: 'waiting' }, 'For ana · not sent yet'],
+  [{ people: ['ana'], has: ['ana'], removing: [], status: 'waiting' }, 'Shared with ana · latest change not sent yet'],
+  [{ people: ['ana', 'jo'], has: ['ana'], removing: [], status: 'waiting' }, 'Shared with ana · not sent to jo yet'],
+  [{ people: ['ana'], has: [], removing: [], status: 'tooLarge' }, 'For ana · too large to share'],
+  [{ people: ['ana'], has: [], removing: [], status: 'unsupported' }, 'For ana · the server doesn’t take this file'],
+  [{ people: ['ana'], has: [], removing: [], status: 'noRoom' }, 'For ana · no room on the server'],
+  [{ people: ['ana'], has: [], removing: ['jo'], status: 'waiting' }, 'For ana · still stopping for jo'],
+  [{ people: [], has: [], removing: ['jo'], status: 'stopping' }, 'Still stopping for jo'],
+  [{ people: [], has: [], removing: [], status: 'stopping' }, 'Still stopping'],
 ])('says who can open the memory: %j', async (share, words) => {
   mockState = { overview: { friends: ['ana', 'jo', 'mo', 'al'].map((id) => ({ id, username: id })) } };
   mockShare = share;

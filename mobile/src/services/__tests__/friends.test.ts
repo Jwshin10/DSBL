@@ -1081,17 +1081,30 @@ describe('who a memory is for', () => {
     const { friends, server, memoryID, state } = await signedIn();
     expect(state()).toBeNull();
     friends.share(memoryID, ['ana', 'ben']);
-    expect(state()).toEqual({ people: ['ana', 'ben'], removing: [], status: 'waiting' });
+    expect(state()).toEqual({ people: ['ana', 'ben'], has: [], removing: [], status: 'waiting' });
     await friends.sync();
-    expect(state()).toEqual({ people: ['ana', 'ben'], removing: [], status: 'sent' });
+    expect(state()).toEqual({ people: ['ana', 'ben'], has: ['ana', 'ben'], removing: [], status: 'sent' });
     server.online = false;
     friends.share(memoryID, ['ana']);
-    expect(state()).toEqual({ people: ['ana'], removing: ['ben'], status: 'waiting' });
+    expect(state()).toEqual({ people: ['ana'], has: ['ana'], removing: ['ben'], status: 'waiting' });
     friends.share(memoryID, []);
-    expect(state()).toEqual({ people: [], removing: ['ana', 'ben'], status: 'stopping' });
+    expect(state()).toEqual({ people: [], has: [], removing: ['ana', 'ben'], status: 'stopping' });
     server.online = true;
     await friends.sync();
     expect(state()).toBeNull();
+  });
+
+  test('an edit or a friend added offline leaves those who have it as having it', async () => {
+    const { friends, gate, server, memoryID, goTo, state } = await signedIn();
+    friends.share(memoryID, ['ana']);
+    await friends.sync();
+    server.online = false;
+    gate.begin();
+    goTo(HERE);
+    gate.setNote(memoryID, 'edited');
+    expect(state()).toEqual({ people: ['ana'], has: ['ana'], removing: [], status: 'waiting' });
+    friends.share(memoryID, ['ana', 'ben']);
+    expect(state()).toEqual({ people: ['ana', 'ben'], has: ['ana'], removing: [], status: 'waiting' });
   });
 
   test.each(['tooLarge', 'unsupported', 'noRoom'] as const)('says why it can’t be sent: %s', async (problem) => {
