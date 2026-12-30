@@ -32,6 +32,7 @@ const mockMemories = new Map<string, OpenMemory>();
 const mockSetSeal = jest.fn();
 const mockEdit = jest.fn();
 const mockPlacesChanged = jest.fn();
+const mockDiscard = jest.fn();
 jest.mock('@/services/app', () => ({
   gate: {
     subscribe: () => () => undefined,
@@ -39,6 +40,7 @@ jest.mock('@/services/app', () => ({
     setSeal: (...args: unknown[]) => mockSetSeal(...args),
     justSaved: (id: string) => mockMemories.get(id) ?? null,
     editJustSaved: (...args: unknown[]) => mockEdit(...args),
+    discardJustSaved: (...args: unknown[]) => mockDiscard(...args),
   },
   placesChanged: () => mockPlacesChanged(),
 }));
@@ -170,4 +172,41 @@ test('stamps the chosen seal and stays open', async () => {
 test('offers no seals when several places were saved to', async () => {
   await show(['a'], { placeIDs: ['p', 'q'] });
   expect(button(strings.seal.names.cat)).toBeNull();
+});
+
+const answer = (text: string) =>
+  act(async () => alert.mock.lastCall![2]!.find((b) => b.text === text)!.onPress?.());
+const pressText = (text: string) => act(async () => void fireEvent.press(screen.getByText(text)));
+
+test('asks before discarding, and cancelling changes nothing', async () => {
+  const onDone = jest.fn();
+  await show(['a'], { onDone });
+  await pressText(strings.saving.discard);
+  expect(alert.mock.lastCall![0]).toBe('Are you sure you want to discard this memory?');
+  await answer(strings.common.cancel);
+  expect(mockDiscard).not.toHaveBeenCalled();
+  expect(mockPlacesChanged).not.toHaveBeenCalled();
+  expect(onDone).not.toHaveBeenCalled();
+  expect(screen.getByTestId('saved-picture')).toBeTruthy();
+});
+
+test('discards everything just saved once confirmed, and closes', async () => {
+  const onDone = jest.fn();
+  mockMemories.set('b', memory('b'));
+  await show(['a', 'b'], { onDone });
+  await pressText(strings.saving.discard);
+  expect(alert.mock.lastCall![0]).toBe(strings.saving.discardTitle(2));
+  await answer(strings.saving.discard);
+  expect(mockDiscard).toHaveBeenCalledWith(['a', 'b']);
+  expect(mockPlacesChanged).toHaveBeenCalledTimes(1);
+  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(mockSetSeal).not.toHaveBeenCalled();
+});
+
+test('puts the seal back when discarding after choosing one', async () => {
+  await show(['a']);
+  await press(strings.seal.names.cat);
+  await pressText(strings.saving.discard);
+  await answer(strings.saving.discard);
+  expect(mockSetSeal).toHaveBeenLastCalledWith('p', null);
 });

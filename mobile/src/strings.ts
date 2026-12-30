@@ -245,6 +245,9 @@ export const strings = {
     sealedBody: 'It will be here when you come back.',
     sealedOpen: 'It stays open until you leave.',
     editNow: 'Edit it now, or when you’re back.',
+    discard: 'Discard',
+    discardTitle: (n: number) =>
+      n === 1 ? 'Are you sure you want to discard this memory?' : `Are you sure you want to discard these ${n} memories?`,
     sealedRough: (distance: string) =>
       `GPS was weak, so it may be about ${distance} off. You have 24 hours to move it: Settings, then “Fix a recent location”.`,
   },

@@ -332,6 +332,20 @@ export function createUnlockGate(deps: {
       publish();
     },
 
+    /**
+     * Throws away what was just saved, for the same screen as `justSaved`. Like `deletePlace` it shows
+     * nothing, so it needs no open place.
+     */
+    discardJustSaved(ids: readonly string[]) {
+      const rows = ids.flatMap((id) => memories.getMemory(db, id) ?? []);
+      db.transaction(() => {
+        for (const row of rows) memories.deleteMemory(db, row.id);
+        places.deleteEmptyPlaces(db);
+      });
+      media.remove(rows.flatMap((row) => memories.filesOf(row)));
+      evaluate(false);
+    },
+
     deleteMemory(id: string) {
       const row = requireOpenMemory(id);
       db.transaction(() => {
