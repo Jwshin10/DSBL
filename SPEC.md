@@ -309,7 +309,7 @@ If the date is missing or clearly wrong (in the future, or before 1990), ask for
 
 ## 8. Seeing a memory
 
-Full screen, a photo or video shows two lines of its note. A longer one has "Read more", which opens it in a scrolling panel; "Show less" or swiping away closes it.
+Full screen, a photo or video shows two lines of its note, on a soft dark label with the date so both can be read over a bright picture. A longer one has "Read more", which opens it in a scrolling panel; "Show less" or swiping away closes it.
 
 Pinch a photo, or double-tap it, to look closer (up to 4×). While zoomed, its note, date and buttons are hidden and dragging moves around the photo. The larger preview zooms the same way.
 

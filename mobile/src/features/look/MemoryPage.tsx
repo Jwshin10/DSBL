@@ -15,6 +15,7 @@ import { formatDate } from '@/ui/format';
 import { DoodleLayer, DoodlePaper } from '@/ui/pixel/DoodleLayer';
 import { ZoomablePhoto } from '@/ui/ZoomablePhoto';
 
+import { CaptionBacking } from './CaptionBacking';
 import { HoldPage } from './holdPage';
 import { NoteCaption } from './NoteCaption';
 
@@ -40,6 +41,18 @@ export function MemoryPage({
   // The drawing that was hidden, so one that has since been changed shows again.
   const [hidden, setHidden] = useState<string | null>(null);
   const shown = drawing && hidden !== memory.doodle ? drawing : null;
+  const dateRow = (
+    <View pointerEvents="box-none" style={styles.dateRow}>
+      <T variant="label" color={darkTheme.text} style={[styles.shadow, styles.date]}>{caption}</T>
+      {drawing && (
+        <RoundButton
+          icon={shown ? 'eyeOff' : 'eye'} size={44} theme={darkTheme} background={darkTheme.raised}
+          label={shown ? strings.doodle.hide : strings.doodle.show}
+          onPress={() => setHidden(shown ? memory.doodle : null)}
+        />
+      )}
+    </View>
+  );
   return (
     <View style={styles.page}>
       {memory.kind === 'photo' && (
@@ -82,17 +95,12 @@ export function MemoryPage({
           zoomed && styles.hidden,
         ]}
       >
-        {!isNote && memory.note && <NoteCaption note={memory.note} active={active} />}
-        <View pointerEvents="box-none" style={styles.dateRow}>
-          <T variant="label" color={darkTheme.text} style={[styles.shadow, styles.date]}>{caption}</T>
-          {drawing && (
-            <RoundButton
-              icon={shown ? 'eyeOff' : 'eye'} size={44} theme={darkTheme} background={darkTheme.raised}
-              label={shown ? strings.doodle.hide : strings.doodle.show}
-              onPress={() => setHidden(shown ? memory.doodle : null)}
-            />
-          )}
-        </View>
+        {/* A note memory is on black already. */}
+        {isNote ? dateRow : memory.note ? (
+          <NoteCaption note={memory.note} active={active}>{dateRow}</NoteCaption>
+        ) : (
+          <CaptionBacking>{dateRow}</CaptionBacking>
+        )}
         <HoldPage.Provider value={setHeld}>{children}</HoldPage.Provider>
         {notice}
       </View>
