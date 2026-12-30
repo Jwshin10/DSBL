@@ -23,6 +23,7 @@ jest.mock('expo-router', () => ({
 }));
 let mockActive = true;
 let mockCamera: { zoom: number; flash: string; enableTorch: boolean };
+let mockShot = { width: 3, height: 4 };
 let mockFinishRecording: (video: { uri: string }) => void;
 jest.mock('expo-camera', () => {
   const { useImperativeHandle, useEffect } = jest.requireActual<typeof import('react')>('react');
@@ -34,7 +35,7 @@ jest.mock('expo-camera', () => {
       const { ref, onCameraReady } = props;
       mockCamera = props;
       useImperativeHandle(ref, () => ({
-        takePictureAsync: async () => ({ uri: 'file:///a.jpg', width: 3, height: 4 }),
+        takePictureAsync: async () => ({ uri: 'file:///a.jpg', ...mockShot }),
         recordAsync: () => new Promise((resolve) => (mockFinishRecording = resolve)),
         stopRecording: jest.fn(),
       }));
@@ -370,4 +371,19 @@ test('a photo is framed in the sensor\'s shape, so it is not cropped to the tall
   mockMode = 'photo';
   await render(<CaptureScreen />);
   expect(StyleSheet.flatten((mockCamera as unknown as { style: object }).style)).toMatchObject({ aspectRatio: 3 / 4 });
+});
+
+test('a photo follows how the phone is held, though the app stays upright', async () => {
+  mockMode = 'photo';
+  await render(<CaptureScreen />);
+  expect(mockCamera).toMatchObject({ responsiveOrientationWhenOrientationLocked: true });
+});
+
+test('a sideways photo is reviewed in its own wide shape', async () => {
+  mockMode = 'photo';
+  mockShot = { width: 4, height: 3 };
+  await render(<CaptureScreen />);
+  await tap(strings.capture.takePhoto);
+  expect(StyleSheet.flatten(screen.getByTestId('review-photo').props.style)).toMatchObject({ aspectRatio: 4 / 3 });
+  mockShot = { width: 3, height: 4 };
 });
