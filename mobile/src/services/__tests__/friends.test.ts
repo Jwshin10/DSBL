@@ -1055,6 +1055,7 @@ describe('drawings', () => {
 
   test.each([
     ['with the drawing', { ...LEFT, doodle }, doodle],
+    ['with rude words on the picture starred out', { ...LEFT, doodle: `${doodle};x000101002s00:shit view` }, `${doodle};x000101002s00:**** view`],
     ['without one from a server that sends none', LEFT, null],
   ])('arrive at a friend’s place %s', async (_, left, expected) => {
     const { friends, gate, goTo, server } = setup();

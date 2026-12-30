@@ -6,8 +6,6 @@ import { strings } from '@/strings';
 
 import { MomentCard } from '../MomentCard';
 
-const mockDrawn = jest.fn();
-jest.mock('@/features/doodle/DoodleButton', () => ({ DoodleStrip: () => (mockDrawn(), null) }));
 jest.mock('@/features/saving/Preview', () => ({ Preview: () => null }));
 jest.mock('../LargeView', () => ({ LargeView: () => null }));
 jest.mock('@/features/hooks', () => ({ useAreaName: () => 'Pier' }));
@@ -28,11 +26,14 @@ const card = (ids: string[], onSave = jest.fn(), onSkip = jest.fn()) => (
 beforeEach(() => jest.clearAllMocks());
 
 test('is drawn again only when what it shows changes', async () => {
+  // Its Save label is written once each time the card is drawn.
+  const drawn = jest.spyOn(strings.suggestions, 'save');
   const view = await render(card(['one']));
   await view.rerender(card(['one']));
-  expect(mockDrawn).toHaveBeenCalledTimes(1);
+  expect(drawn).toHaveBeenCalledTimes(1);
   await view.rerender(card(['one', 'two']));
-  expect(mockDrawn).toHaveBeenCalledTimes(2);
+  expect(drawn).toHaveBeenCalledTimes(2);
+  drawn.mockRestore();
 });
 
 test('still does what the screen last asked of it', async () => {
@@ -46,15 +47,4 @@ test('still does what the screen last asked of it', async () => {
   expect(save.mock.lastCall![0]).toMatchObject([{ assetID: 'one' }]);
   expect(skip).toHaveBeenCalled();
   expect(old).not.toHaveBeenCalled();
-});
-
-test('typing a note doesn’t go through the photos again', async () => {
-  await render(card(['one', 'two']));
-  await fireEvent.press(screen.getByText(strings.suggestions.selectAll));
-  const [tiles, strips] = [jest.spyOn(strings.suggestions, 'item'), mockDrawn.mock.calls.length];
-  await fireEvent.changeText(screen.getByLabelText(strings.suggestions.notePlaceholder), 'us');
-  expect(screen.getByDisplayValue('us')).toBeTruthy();
-  expect(tiles).not.toHaveBeenCalled();
-  expect(mockDrawn).toHaveBeenCalledTimes(strips);
-  tiles.mockRestore();
 });

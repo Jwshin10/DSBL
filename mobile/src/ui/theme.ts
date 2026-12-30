@@ -71,7 +71,7 @@ export const paperTheme = light;
 
 /**
  * What can be drawn with, in the order `core/doodle.ts` numbers them: white, yellow, red, green,
- * blue and black. They look the same in both modes. Each has a shadow that sets it apart from a
+ * blue, black, orange and pink. They look the same in both modes. Each has a shadow that sets it apart from a
  * picture of its own colour.
  */
 export const doodlePalette = [
@@ -81,6 +81,8 @@ export const doodlePalette = [
   { value: '#22A447', shadow: 'rgba(36,26,23,0.6)' },
   { value: '#1763D6', shadow: 'rgba(36,26,23,0.6)' },
   { value: '#111111', shadow: 'rgba(255,248,234,0.75)' },
+  { value: '#FF8A00', shadow: 'rgba(36,26,23,0.6)' },
+  { value: '#FF5FA2', shadow: 'rgba(36,26,23,0.6)' },
 ] as const;
 
 /** Brown paper, for a drawing that goes with a note. Every colour above shows on it. */

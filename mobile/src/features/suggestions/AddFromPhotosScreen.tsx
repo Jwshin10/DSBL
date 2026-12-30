@@ -1,13 +1,10 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { exifCoordinate, exifDate, exifHeading, type Exif } from '@/core/exif';
-import { tuning } from '@/core/tuning';
 import type { Coordinate } from '@/core/types';
-import { DoodleStrip, type Drawable } from '@/features/doodle/DoodleButton';
 import { previewUri, type Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
 import { WhenStep } from '@/features/saving/WhenStep';
@@ -15,20 +12,17 @@ import { makeID } from '@/services/native/system';
 import { normalizeAssetID } from '@/services/native/photos';
 import { photos } from '@/services/app';
 import { strings } from '@/strings';
-import { Button, Input, Message, Screen, space, T } from '@/ui';
+import { Button, Message, Screen, T } from '@/ui';
 import { formatDateTime } from '@/ui/format';
 
-import { Tile, toggled, withDoodle } from './MomentCard';
+import { Tile, toggled } from './MomentCard';
 
 /** The system picker, which needs no permission. Works even when access to Photos is denied. */
 export function AddFromPhotosScreen() {
   const router = useRouter();
-  const headerHeight = useHeaderHeight();
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const [note, setNote] = useState('');
-  const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(new Map());
   const [saving, setSaving] = useState<Draft[] | null>(null);
   const [dating, setDating] = useState(false);
   const opened = useRef(false);
@@ -41,39 +35,6 @@ export function AddFromPhotosScreen() {
     [drafts],
   );
   const toggle = useCallback((key: string) => setChosen((keys) => toggled(keys, key)), []);
-  // This and the strip are kept while nothing in them changes, so a letter of the note doesn't go
-  // through every photo.
-  const grid = useMemo(
-    () => tiles.map(({ asset, uri, missing }, i) => (
-      <Tile
-        key={asset.assetID}
-        asset={asset}
-        uri={uri}
-        selected={chosen.has(asset.assetID)}
-        missing={missing}
-        label={strings.suggestions.item(asset.kind, i + 1, tiles.length, missing)}
-        onPress={toggle}
-      />
-    )),
-    [tiles, chosen, toggle],
-  );
-  const strip = useMemo(
-    () => {
-      const drawable = (drafts ?? []).flatMap((d): Drawable[] => {
-        const uri = chosen.has(d.key) ? previewUri(d) : null;
-        return uri ? [{ key: d.key, uri, kind: d.kind === 'video' ? 'video' : 'photo' }] : [];
-      });
-      return (
-        <DoodleStrip
-          items={drawable}
-          doodles={doodles}
-          onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
-        />
-      );
-    },
-    [drafts, chosen, doodles],
-  );
-
   const pick = useCallback(async () => {
     setFailed(false);
     try {
@@ -151,32 +112,31 @@ export function AddFromPhotosScreen() {
 
   return (
     <Screen
-      headerHeight={headerHeight}
       footer={
         <Button
           kind="primary"
           disabled={picked.length === 0}
           label={strings.suggestions.save(picked.length)}
-          onPress={() =>
-            setSaving(picked.map((d) => ({ ...d, note: note.trim() || null, doodle: doodles.get(d.key) ?? null })))
-          }
+          onPress={() => setSaving(picked)}
         />
       }
     >
       <T dim>{first === null ? strings.suggestions.unknownDate : formatDateTime(first)}</T>
       <T dim variant="small">{strings.suggestions.holdHint}</T>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {tiles.map(({ asset, uri, missing }, i) => (
+          <Tile
+            key={asset.assetID}
+            asset={asset}
+            uri={uri}
+            selected={chosen.has(asset.assetID)}
+            missing={missing}
+            label={strings.suggestions.item(asset.kind, i + 1, tiles.length, missing)}
+            onPress={toggle}
+          />
+        ))}
+      </View>
       <Button kind="plain" icon="calendar" label={strings.suggestions.changeDate} onPress={() => setDating(true)} />
-      {strip}
-      <Input
-        style={{ marginTop: space.s }}
-        value={note}
-        onChangeText={setNote}
-        multiline
-        maxLength={tuning.noteMaxLength}
-        placeholder={strings.suggestions.notePlaceholder}
-        accessibilityLabel={strings.suggestions.notePlaceholder}
-      />
       {saving && <SaveFlow drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}
     </Screen>
   );

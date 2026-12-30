@@ -1,14 +1,13 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Moment } from '@/core/moments';
 import { tuning } from '@/core/tuning';
 import type { FoundAsset } from '@/core/types';
-import { DoodleStrip } from '@/features/doodle/DoodleButton';
 import { useAreaName } from '@/features/hooks';
 import { Preview } from '@/features/saving/Preview';
 import { strings } from '@/strings';
-import { Button, Card, Icon, Input, PixelFrame, space, T, useTheme, type Theme } from '@/ui';
+import { Button, Card, Icon, PixelFrame, space, T, useTheme, type Theme } from '@/ui';
 import { formatDateTime, formatDuration } from '@/ui/format';
 
 import { LargeView } from './LargeView';
@@ -17,8 +16,7 @@ import { useSteady } from './useSteady';
 const COLLAPSED = 12;
 
 export type MomentActions = {
-  /** `doodles` has what was drawn, by asset. */
-  onSave: (chosen: FoundAsset[], note: string, doodles: ReadonlyMap<string, string>) => void;
+  onSave: (chosen: FoundAsset[]) => void;
   onSkip: () => void;
   onNotNow: () => void;
   /** Offered after skipping two moments at the same place. */
@@ -32,14 +30,12 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   // Nothing is preselected.
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
-  const [note, setNote] = useState('');
-  const [doodles, setDoodles] = useState<ReadonlyMap<string, string>>(new Map());
   const { assets } = moment;
   const picked = assets.filter((a) => chosen.has(a.assetID));
   const title = moment.coordinate ? (name ?? strings.common.unnamedPlace) : strings.suggestions.unknownPlace;
   const date = moment.startsAt === null ? strings.suggestions.unknownDate : formatDateTime(moment.startsAt);
   const on = useSteady({
-    save: () => onSave(picked, note, doodles),
+    save: () => onSave(picked),
     skip: onSkip,
     notNow: onNotNow,
     ignore: () => onIgnore?.(name),
@@ -49,8 +45,8 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   return (
     <CardBody
       theme={theme} assets={assets} missingLocation={moment.missingLocation} title={title} date={date}
-      chosen={chosen} expanded={expanded} note={note} doodles={doodles} canIgnore={onIgnore !== undefined}
-      setChosen={setChosen} setExpanded={setExpanded} setNote={setNote} setDoodles={setDoodles} on={on}
+      chosen={chosen} expanded={expanded} canIgnore={onIgnore !== undefined}
+      setChosen={setChosen} setExpanded={setExpanded} on={on}
     />
   );
 }
@@ -65,13 +61,9 @@ type BodyProps = {
   date: string;
   chosen: ReadonlySet<string>;
   expanded: boolean;
-  note: string;
-  doodles: ReadonlyMap<string, string>;
   canIgnore: boolean;
   setChosen: Setter<ReadonlySet<string>>;
   setExpanded: Setter<boolean>;
-  setNote: Setter<string>;
-  setDoodles: Setter<ReadonlyMap<string, string>>;
   on: Record<'save' | 'skip' | 'notNow' | 'ignore' | 'changeDate', () => void>;
 };
 
@@ -94,40 +86,23 @@ function sameCard(a: BodyProps, b: BodyProps) {
 
 /** What a card shows. Apart from it so that one is drawn again only when it changes, not whenever the screen is. */
 const CardBody = memo(function CardBody({
-  theme, assets, missingLocation, title, date, chosen, expanded, note, doodles, canIgnore,
-  setChosen, setExpanded, setNote, setDoodles, on,
+  theme, assets, missingLocation, title, date, chosen, expanded, canIgnore, setChosen, setExpanded, on,
 }: BodyProps) {
   const picked = assets.filter((a) => chosen.has(a.assetID));
 
-  const missing = useMemo(() => new Set(missingLocation), [missingLocation]);
+  const missing = new Set(missingLocation);
   const toggle = useCallback((id: string) => setChosen((ids) => toggled(ids, id)), [setChosen]);
 
-  // Kept while nothing in them changes, so a letter of the note doesn't go through every photo.
-  const tiles = useMemo(
-    () => (expanded ? assets : assets.slice(0, COLLAPSED)).map((asset, i) => (
-      <Tile
-        key={asset.assetID}
-        asset={asset}
-        selected={chosen.has(asset.assetID)}
-        label={strings.suggestions.item(asset.kind, i + 1, assets.length, missing.has(asset.assetID))}
-        missing={missing.has(asset.assetID)}
-        onPress={toggle}
-      />
-    )),
-    [assets, expanded, chosen, missing, toggle],
-  );
-  const strip = useMemo(
-    () => (
-      <DoodleStrip
-        items={assets
-          .filter((a) => chosen.has(a.assetID))
-          .map((a) => ({ key: a.assetID, uri: a.assetID, kind: a.kind === 'video' ? 'video' : 'photo' }))}
-        doodles={doodles}
-        onChange={(key, doodle) => setDoodles((all) => withDoodle(all, key, doodle))}
-      />
-    ),
-    [assets, chosen, doodles, setDoodles],
-  );
+  const tiles = (expanded ? assets : assets.slice(0, COLLAPSED)).map((asset, i) => (
+    <Tile
+      key={asset.assetID}
+      asset={asset}
+      selected={chosen.has(asset.assetID)}
+      label={strings.suggestions.item(asset.kind, i + 1, assets.length, missing.has(asset.assetID))}
+      missing={missing.has(asset.assetID)}
+      onPress={toggle}
+    />
+  ));
 
   return (
     <Card>
@@ -158,17 +133,6 @@ const CardBody = memo(function CardBody({
         <Button kind="plain" label={strings.suggestions.showAll(assets.length)} onPress={() => setExpanded(true)} />
       )}
 
-      {strip}
-      {picked.length > 0 && (
-        <Input
-          value={note}
-          onChangeText={setNote}
-          multiline
-          maxLength={tuning.noteMaxLength}
-          placeholder={strings.suggestions.notePlaceholder}
-          accessibilityLabel={strings.suggestions.notePlaceholder}
-        />
-      )}
       <Button
         kind="primary"
         label={strings.suggestions.save(picked.length)}
@@ -193,16 +157,6 @@ export function toggled(ids: ReadonlySet<string>, id: string): ReadonlySet<strin
   return next;
 }
 
-/** The drawings with one added or changed, or taken away if there is none. */
-export function withDoodle(
-  doodles: ReadonlyMap<string, string>, key: string, doodle: string | null,
-): ReadonlyMap<string, string> {
-  const next = new Map(doodles);
-  if (doodle) next.set(key, doodle);
-  else next.delete(key);
-  return next;
-}
-
 type TileProps = {
   asset: Pick<FoundAsset, 'assetID' | 'kind' | 'durationMs'>;
   uri?: string;
@@ -224,7 +178,7 @@ function sameTile(a: TileProps, b: TileProps) {
   );
 }
 
-/** There can be hundreds, so one is drawn again only when it changes, not with every tap or letter typed. */
+/** There can be hundreds, so one is drawn again only when it changes, not with every tap. */
 export const Tile = memo(function Tile({
   asset, uri = asset.assetID, selected, missing, label, onPress,
 }: TileProps) {

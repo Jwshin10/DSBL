@@ -1,5 +1,5 @@
 import {
-  addPoint, fits, gridFor, readDoodle, stickers, strokeCells, strokeTracer, writeDoodle,
+  addPoint, fits, gridFor, mapCaptions, readDoodle, stickers, strokeCells, strokeTracer, writeDoodle,
   type Brush, type Cell, type Doodle, type Stamp,
 } from '../doodle';
 import { tuning } from '../tuning';
@@ -145,4 +145,40 @@ test('the length counted to limit a drawing is the length it is written at', () 
   const most = Math.floor((tuning.doodleMaxLength - '1.2o.3k;s00'.length) / 4);
   expect([fits(longest(most)), fits(longest(most + 1))]).toEqual([true, false]);
   expect(writeDoodle(longest(most))!.length).toBeLessThanOrEqual(tuning.doodleMaxLength);
+});
+
+test('typed text comes back as it was, whatever is in it', () => {
+  const typed: Doodle = {
+    width: 96, height: 128,
+    marks: [
+      { kind: 'text', text: 'a; b % c %3B\nzweite 안녕 🎈', style: 'label', colour: 7, at: { x: 48, y: 100 }, size: 250, turn: 345 },
+      { kind: 'sticker', sticker: 'star', colour: 6, brush: 1, at: { x: 3, y: 4 }, size: 60, turn: 90 },
+    ],
+  };
+  expect(readDoodle(writeDoodle(typed))).toEqual(typed);
+});
+
+test('a sticker left as it came is written as before, so earlier versions still show it', () => {
+  const plain = { kind: 'sticker' as const, sticker: 'heart' as const, colour: 0, brush: 1 as const, at: { x: 1, y: 2 } };
+  expect(writeDoodle({ width: 96, height: 128, marks: [{ ...plain, size: 100, turn: 0 }] })).toBe('1.2o.3k;t0010102');
+});
+
+test('text of a style this version doesn’t know is left out, and so are sizes that can’t be', () => {
+  const read = readDoodle('1.3k.3k;x090101002s00:odd;x000101zz00:vast;s000101')!;
+  expect(read.marks).toEqual([
+    { kind: 'text', text: 'vast', style: 'bar', colour: 0, at: { x: 1, y: 1 }, size: 400, turn: 0 },
+    { kind: 'stroke', colour: 0, brush: 0, points: [{ x: 1, y: 1 }] },
+  ]);
+});
+
+test('text counts towards how much fits', () => {
+  const caption = { kind: 'text' as const, text: '%'.repeat(200), style: 'big' as const, colour: 0, at: { x: 1, y: 1 }, size: 100, turn: 0 };
+  const marks = Array.from({ length: 27 }, () => caption);
+  expect(fits({ width: 96, height: 128, marks: marks.slice(0, 26) })).toBe(true);
+  expect(fits({ width: 96, height: 128, marks })).toBe(false);
+});
+
+test('only the words of typed text are changed', () => {
+  const code = '1.3k.3k;s000101;x000101002s00:one%3B two;z-unknown';
+  expect(mapCaptions(code, (text) => text.toUpperCase())).toBe('1.3k.3k;s000101;x000101002s00:ONE%3B TWO;z-unknown');
 });

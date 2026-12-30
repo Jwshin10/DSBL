@@ -1,17 +1,22 @@
 /**
- * A drawing on a memory, kept as a short text beside it: the picture itself is never changed. It is
- * made of pixel strokes and stickers on a grid shaped like the picture.
+ * What was added on top of a memory, kept as a short text beside it: the picture itself is never
+ * changed. It is made of pixel strokes, stickers and typed text on a grid shaped like the picture.
  *
- * `1.<width>.<height>;s<colour><brush><xy><xy>…;t<sticker><colour><brush><xy>`, where every number
- * is in base 36 and `xy` is two characters each. It is stored and sent to friends, so only ever add
- * to this format and to the end of `stickers`.
+ * `1.<width>.<height>;s<colour><brush><xy><xy>…;t<sticker><colour><brush><xy>[<size><turn>]`
+ * `;x<colour><style><xy><size><turn>:<text>`, where every number is in base 36, and `xy`, `size` and
+ * `turn` are two characters each (both of `xy`). In the text, `%` is written `%25` and `;` `%3B`.
+ * It is stored and sent to friends, so only ever add to this format and to the end of `stickers` and
+ * `textStyles`. A version that doesn't know a part of it leaves that part out.
  */
 import { tuning } from './tuning';
 
 export const stickers = ['heart', 'star', 'arrow', 'circle', 'smile', 'moustache', 'crown', 'flower'] as const;
 export type StickerName = (typeof stickers)[number];
 /** How many colours there are. `ui/theme.ts` says what they look like. */
-export const DOODLE_COLOURS = 6;
+export const DOODLE_COLOURS = 8;
+/** A strip across the whole picture, large words on their own, or words on a box of colour. */
+export const textStyles = ['bar', 'big', 'label'] as const;
+export type TextStyle = (typeof textStyles)[number];
 
 /**
  * The pen's width, or a sticker's size: 0 medium, 1 big, 2 small. Small came last, and drawings
@@ -21,9 +26,18 @@ export type Brush = 0 | 1 | 2;
 export type Cell = { x: number; y: number };
 /** A line through these cells, in order. */
 export type Stroke = { kind: 'stroke'; colour: number; brush: Brush; points: readonly Cell[] };
-/** A sticker with its middle on `at`. */
-export type Stamp = { kind: 'sticker'; sticker: StickerName; colour: number; brush: Brush; at: Cell };
-export type Mark = Stroke | Stamp;
+/**
+ * A sticker with its middle on `at`. `size` is in percent of what its brush gives, and `turn` in
+ * degrees clockwise. Both are left out while it is as it came.
+ */
+export type Stamp = {
+  kind: 'sticker'; sticker: StickerName; colour: number; brush: Brush; at: Cell; size?: number; turn?: number;
+};
+/** Typed words with their middle on `at`. A bar is as wide as the picture, so only its height counts. */
+export type Caption = {
+  kind: 'text'; text: string; style: TextStyle; colour: number; at: Cell; size: number; turn: number;
+};
+export type Mark = Stroke | Stamp | Caption;
 export type Grid = { width: number; height: number };
 export type Doodle = Grid & { marks: readonly Mark[] };
 
@@ -168,10 +182,23 @@ export function strokeTracer<T>(brush: Brush, grid: Grid, row: (cells: number[])
 const pair = (n: number) => n.toString(36).padStart(2, '0');
 const cell = (c: Cell) => pair(c.x) + pair(c.y);
 
+/** A size or a turn kept to what can be written and shown. */
+export const clampSize = (size: number) => Math.round(Math.min(tuning.itemMaxSize, Math.max(tuning.itemMinSize, size)));
+export const wrapTurn = (turn: number) => ((Math.round(turn) % 360) + 360) % 360;
+
+const escapeText = (text: string) => text.replace(/%/g, '%25').replace(/;/g, '%3B');
+const unescapeText = (text: string) => text.replace(/%3B/g, ';').replace(/%25/g, '%');
+const placement = (size: number, turn: number) => pair(clampSize(size)) + pair(wrapTurn(turn));
+
 function writeMark(mark: Mark): string {
-  return mark.kind === 'stroke'
-    ? `s${mark.colour}${mark.brush}${mark.points.map(cell).join('')}`
-    : `t${stickers.indexOf(mark.sticker).toString(36)}${mark.colour}${mark.brush}${cell(mark.at)}`;
+  if (mark.kind === 'stroke') return `s${mark.colour}${mark.brush}${mark.points.map(cell).join('')}`;
+  if (mark.kind === 'text') {
+    const style = textStyles.indexOf(mark.style);
+    return `x${mark.colour}${style}${cell(mark.at)}${placement(mark.size, mark.turn)}:${escapeText(mark.text)}`;
+  }
+  const { size = 100, turn = 0 } = mark;
+  const changed = size !== 100 || turn !== 0;
+  return `t${stickers.indexOf(mark.sticker).toString(36)}${mark.colour}${mark.brush}${cell(mark.at)}${changed ? placement(size, turn) : ''}`;
 }
 
 const header = (grid: Grid) => `1.${grid.width.toString(36)}.${grid.height.toString(36)}`;
@@ -179,14 +206,25 @@ const header = (grid: Grid) => `1.${grid.width.toString(36)}.${grid.height.toStr
 const write = (doodle: Doodle) => [header(doodle), ...doodle.marks.map(writeMark)].join(';');
 
 /**
- * Whether it is short enough to be kept. Counted, not written out, as it is asked on every step of a
- * finger: a line is three characters and four to a point, a sticker eight, and each follows a `;`.
+ * Whether it is short enough to be kept. A line is counted, not written out, as this is asked on
+ * every step of a finger: three characters and four to a point, and each mark follows a `;`.
  */
 export const fits = (doodle: Doodle): boolean =>
   doodle.marks.reduce(
-    (length, mark) => length + 1 + (mark.kind === 'stroke' ? 3 + 4 * mark.points.length : 8),
+    (length, mark) => length + 1 + (mark.kind === 'stroke' ? 3 + 4 * mark.points.length : writeMark(mark).length),
     header(doodle).length,
   ) <= tuning.doodleMaxLength;
+
+/** The same text with each caption's words changed. Everything else is left exactly as it was. */
+export function mapCaptions(code: string, change: (text: string) => string): string {
+  return code
+    .split(';')
+    .map((item) => {
+      const caption = /^(x[^:]*:)([\s\S]*)$/.exec(item);
+      return caption ? caption[1]! + escapeText(change(unescapeText(caption[2]!))) : item;
+    })
+    .join(';');
+}
 
 /** The text to store, or null if there is nothing drawn. */
 export const writeDoodle = (doodle: Doodle): string | null => (doodle.marks.length > 0 ? write(doodle) : null);
@@ -222,10 +260,22 @@ function readMark(item: string, grid: Grid): Mark | null {
     if (points.length === 0) return null;
     return { kind: 'stroke', colour: colourOf(stroke[1]!), brush: brushOf(stroke[2]!), points };
   }
-  const stamp = /^t([0-9a-z])(\d)(\d)([0-9a-z]{4})$/.exec(item);
+  const caption = /^x(\d)(\d)([0-9a-z]{4})([0-9a-z]{2})([0-9a-z]{2}):([\s\S]+)$/.exec(item);
+  if (caption) {
+    const style = textStyles[Number(caption[2])];
+    const at = readCell(caption[3]!, grid);
+    const text = unescapeText(caption[6]!).slice(0, tuning.captionMaxLength);
+    if (!style || !at) return null;
+    return {
+      kind: 'text', text, style, colour: colourOf(caption[1]!), at,
+      size: clampSize(parseInt(caption[4]!, 36)), turn: wrapTurn(parseInt(caption[5]!, 36)),
+    };
+  }
+  const stamp = /^t([0-9a-z])(\d)(\d)([0-9a-z]{4})(?:([0-9a-z]{2})([0-9a-z]{2}))?$/.exec(item);
   if (!stamp) return null;
   const sticker = stickers[parseInt(stamp[1]!, 36)];
   const at = readCell(stamp[4]!, grid);
   if (!sticker || !at) return null;
-  return { kind: 'sticker', sticker, colour: colourOf(stamp[2]!), brush: brushOf(stamp[3]!), at };
+  const placed = stamp[5] ? { size: clampSize(parseInt(stamp[5], 36)), turn: wrapTurn(parseInt(stamp[6]!, 36)) } : null;
+  return { kind: 'sticker', sticker, colour: colourOf(stamp[2]!), brush: brushOf(stamp[3]!), at, ...placed };
 }

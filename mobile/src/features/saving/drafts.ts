@@ -25,11 +25,9 @@ export type Draft = {
   isCapture: boolean;
   /** What the user chose to call the place, if they did. */
   placeName?: string;
-  /** What was drawn on it, as `core/doodle.ts` writes it. */
-  doodle?: string | null;
 };
 
-export function draftFromAsset(asset: FoundAsset, note: string, doodle: string | null = null): Draft {
+export function draftFromAsset(asset: FoundAsset): Draft {
   return {
     key: asset.assetID,
     kind: asset.kind,
@@ -40,8 +38,7 @@ export function draftFromAsset(asset: FoundAsset, note: string, doodle: string |
     accuracy: null,
     locationSource: 'photoMetadata',
     heading: null,
-    note: note.trim() || null,
-    doodle,
+    note: null,
     durationMs: asset.durationMs,
     pixelWidth: asset.pixelWidth,
     pixelHeight: asset.pixelHeight,
@@ -92,7 +89,6 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
       locationSource: draft.locationSource,
       heading,
       note: draft.note,
-      doodle: draft.doodle,
       media:
         draft.kind === 'note' || !uri
           ? undefined

@@ -1,8 +1,7 @@
 import { useContext, useRef, useState } from 'react';
 import { Alert, Modal, View } from 'react-native';
 
-import { tuning } from '@/core/tuning';
-import { DoodleEditor } from '@/features/doodle/DoodleEditor';
+import { MemoryEditor, type Edit } from '@/features/editor/MemoryEditor';
 import { FriendPicker } from '@/features/friends/FriendPicker';
 import { useFriends, useGate } from '@/features/hooks';
 import { PlaceNames } from '@/features/saving/PlaceNames';
@@ -11,7 +10,7 @@ import { WhereStep } from '@/features/saving/WhereStep';
 import { friends, gate, moveMemories, placesChanged, shareMemory } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, darkTheme, Input, RoundButton, Sheet, space, T } from '@/ui';
+import { Button, darkTheme, RoundButton, Sheet, space, T } from '@/ui';
 
 import { HoldPage } from './holdPage';
 
@@ -105,26 +104,28 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
   const { overview } = useFriends();
   const people = overview?.friends ?? [];
   const [sharing, setSharing] = useState<string[] | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [placing, setPlacing] = useState(false);
   const [moving, setMoving] = useState(false);
-  const [drawing, setDrawing] = useState(false);
+  const [editing, setEditing] = useState(false);
   const holdPage = useContext(HoldPage);
   /** Opens the map once the sheet is gone. */
   const moveNext = useRef(false);
 
-  function draw(open: boolean) {
-    setDrawing(open);
+  function edit(open: boolean) {
+    setEditing(open);
     holdPage(open);
   }
 
-  function saveDrawing(doodle: string | null) {
-    draw(false);
-    if (doodle === memory.doodle) return;
+  function saveEdit({ note, doodle }: Edit) {
+    edit(false);
+    const noteChanged = note !== memory.note;
+    const doodleChanged = doodle !== memory.doodle;
+    if (!noteChanged && !doodleChanged) return;
     whileOpen(() => {
-      gate.setDoodle(memory.id, doodle);
+      if (noteChanged) gate.setNote(memory.id, note ?? '');
+      if (doodleChanged) gate.setDoodle(memory.id, doodle);
       placesChanged();
-      onChanged?.({ doodle });
+      onChanged?.({ note, doodle });
     });
   }
 
@@ -150,18 +151,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
 
   return (
     <View style={{ flexDirection: 'row', gap: space.m }}>
-      <RoundButton
-        {...look}
-        icon="pencil"
-        label={memory.note ? strings.memory.editNote : strings.memory.addNote}
-        onPress={() => setNote(memory.note ?? '')}
-      />
-      <RoundButton
-        {...look}
-        icon="draw"
-        label={memory.doodle ? strings.doodle.change : memory.kind === 'note' ? strings.doodle.drawNote : strings.doodle.draw}
-        onPress={() => draw(true)}
-      />
+      <RoundButton {...look} icon="pencil" label={strings.doodle.edit(memory.kind)} onPress={() => edit(true)} />
       {people.length > 0 && (
         <RoundButton
           {...look}
@@ -173,43 +163,7 @@ function OwnMemoryActions({ memory, onChanged, onGone }: Props) {
       <RoundButton {...look} icon="place" label={strings.memory.place} onPress={() => setPlacing(true)} />
       <RoundButton {...look} tint={darkTheme.danger} icon="trash" label={strings.memory.delete} onPress={confirmDelete} />
 
-      <Sheet visible={note !== null} onClose={() => setNote(null)}>
-        <T variant="heading">{memory.note ? strings.memory.editNote : strings.memory.addNote}</T>
-        <Input
-          autoFocus
-          multiline
-          maxLength={tuning.noteMaxLength}
-          style={{ minHeight: 110, textAlignVertical: 'top' }}
-          value={note ?? ''}
-          onChangeText={setNote}
-          accessibilityLabel={strings.capture.noteOptional}
-        />
-        <Button
-          kind="primary"
-          label={strings.common.save}
-          // A note memory is nothing without its text.
-          disabled={memory.kind === 'note' && !note?.trim()}
-          onPress={() => {
-            const text = note ?? '';
-            setNote(null);
-            whileOpen(() => {
-              gate.setNote(memory.id, text);
-              placesChanged();
-              onChanged?.({ note: text.trim() || null });
-            });
-          }}
-        />
-      </Sheet>
-      {drawing && (
-        <DoodleEditor
-          // A video's still stands in for it; a note has only its paper.
-          uri={memory.kind === 'note' ? null : memory.kind === 'video' ? (memory.thumbnailUri ?? memory.mediaUri) : memory.mediaUri}
-          video={memory.kind === 'video' && !memory.thumbnailUri}
-          initial={memory.doodle}
-          onDone={saveDrawing}
-          onCancel={() => draw(false)}
-        />
-      )}
+      {editing && <MemoryEditor memory={memory} onDone={saveEdit} onCancel={() => edit(false)} />}
       <Sheet visible={sharing !== null} onClose={() => setSharing(null)}>
         <T variant="heading">{strings.share.edit}</T>
         <T dim>{strings.share.editBody}</T>

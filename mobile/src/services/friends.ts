@@ -1,3 +1,4 @@
+import { mapCaptions } from '@/core/doodle';
 import { friendPlaceID, type Friend, type FriendPin, type Person } from '@/core/friends';
 import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
 import { hasRude, maskRude, rudeUsername } from '@/core/words';
@@ -837,7 +838,7 @@ export function createFriends(deps: {
             timeZoneID: row.time_zone,
             heading: row.heading,
             note: row.note && maskRude(row.note),
-            doodle: row.doodle ?? null,
+            doodle: row.doodle ? mapCaptions(row.doodle, maskRude) : null,
             mediaUri: mediaUri ?? null,
             thumbnailUri: thumbnailUri ?? null,
             from,

@@ -14,6 +14,15 @@ export const tuning = {
   doodleGrid: 128,
   /** Characters in a drawing's text (`core/doodle.ts`). The server accepts up to 20 000. */
   doodleMaxLength: 16_000,
+  /** Characters in one piece of text typed on a picture. */
+  captionMaxLength: 200,
+  /** How far a sticker or text can be pinched smaller or larger (percent). */
+  itemMinSize: 50,
+  itemMaxSize: 400,
+  /** How far VoiceOver moves a sticker or text at a time, as a share of the picture's longer side. */
+  editorStep: 0.05,
+  /** How long after saving a memory can be edited from the screen that says it was saved (ms). */
+  editAfterSave: 10 * MINUTE,
   /**
    * A new memory this close to an existing place joins it (metres). No more than `unlockRadius`,
    * or a memory might not open where it was made.

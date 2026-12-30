@@ -1,4 +1,5 @@
 import { offset } from '@/core/geo';
+import { tuning } from '@/core/tuning';
 import { getSetting } from '@/db/settings';
 
 import { saveMemory } from '../saveMemory';
@@ -296,4 +297,68 @@ test('a drawing is shown and changed only while the place is open', async () => 
   gate.setDoodle(memoryID, doodle);
   gate.setDoodle(memoryID, null);
   expect(gate.memories(placeID)[0]!.doodle).toBeNull();
+});
+
+describe('editing what was just saved', () => {
+  const doodle = '1.1c.1c;s000101';
+
+  test('gives the content for a few minutes, locked or not, and never after', async () => {
+    const { f, gate, save, fixAt } = await setup();
+    const { memoryID } = await save();
+    fixAt(500);
+    expect(gate.justSaved(memoryID)).toMatchObject({ id: memoryID, note: 'secret', doodle: null, from: null });
+    expect(JSON.stringify(gate.getSnapshot())).not.toContain('secret');
+    expect(gate.justSaved('nothing')).toBeNull();
+    const saved = f.clock.at;
+    f.clock.at = saved + tuning.editAfterSave;
+    expect(gate.justSaved(memoryID)).toBeNull();
+    // Not even where it was saved: an open place shows it the usual way.
+    fixAt(0);
+    expect(gate.justSaved(memoryID)).toBeNull();
+    // Nor by turning the clock back.
+    f.clock.at = saved - tuning.editAfterSave - 1000;
+    expect(gate.justSaved(memoryID)).toBeNull();
+  });
+
+  test('stores the words and the drawing from anywhere, by the usual rules', async () => {
+    const { f, gate, save, fixAt } = await setup();
+    const { placeID, memoryID } = await save();
+    fixAt(500);
+    const changed = jest.fn();
+    gate.subscribe(changed);
+    gate.editJustSaved(memoryID, { note: '  new words  ', doodle });
+    expect(changed).toHaveBeenCalled();
+    expect(gate.justSaved(memoryID)).toMatchObject({ note: 'new words', doodle });
+    // Writing opens nothing.
+    expect(() => gate.memories(placeID)).toThrow(LockedError);
+    gate.editJustSaved(memoryID, { note: '  ', doodle: 'scribble' });
+    expect(gate.justSaved(memoryID)).toMatchObject({ note: null, doodle: null });
+    // Still allowed after the picture is no longer shown, for an editor left open.
+    f.clock.at += tuning.correctionWindow - 60_000;
+    gate.editJustSaved(memoryID, { note: 'late', doodle });
+    expect(f.db.first('SELECT note, doodle FROM memory')).toEqual({ note: 'late', doodle });
+  });
+
+  test('a note keeps its text', async () => {
+    const { f, gate } = await setup();
+    const { memoryID } = await saveMemory(f, {
+      kind: 'note', capturedAt: START, at: park, locationSource: 'currentLocation', note: 'only words',
+    });
+    gate.editJustSaved(memoryID, { note: ' ', doodle });
+    expect(gate.justSaved(memoryID)).toMatchObject({ note: 'only words', doodle });
+  });
+
+  test('an older memory stays locked away', async () => {
+    const { f, gate, save, fixAt } = await setup();
+    const { memoryID } = await save();
+    f.clock.at += tuning.correctionWindow + 1;
+    fixAt(500);
+    expect(gate.justSaved(memoryID)).toBeNull();
+    expect(() => gate.editJustSaved(memoryID, { note: 'x', doodle })).toThrow(LockedError);
+    expect(() => gate.editJustSaved('nothing', { note: 'x', doodle })).toThrow(LockedError);
+    expect(f.db.first('SELECT note, doodle FROM memory')).toEqual({ note: 'secret', doodle: null });
+    fixAt(0);
+    gate.editJustSaved(memoryID, { note: 'x', doodle });
+    expect(f.db.first('SELECT note, doodle FROM memory')).toEqual({ note: 'x', doodle });
+  });
 });
