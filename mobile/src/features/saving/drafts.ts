@@ -18,6 +18,8 @@ export type Draft = {
   locationSource: LocationSource;
   heading: number | null;
   note: string | null;
+  /** Drawn on it before saving, as the text in `core/doodle.ts`. */
+  doodle?: string | null;
   durationMs: number | null;
   pixelWidth: number | null;
   pixelHeight: number | null;
@@ -89,6 +91,7 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
       locationSource: draft.locationSource,
       heading,
       note: draft.note,
+      doodle: draft.doodle,
       media:
         draft.kind === 'note' || !uri
           ? undefined

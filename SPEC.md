@@ -341,7 +341,7 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 - New captures use the current time, location and camera direction.
 - Videos can be up to 3 minutes.
-- Nothing is edited before saving. A note memory is made by writing its words; a photo or video is kept or retaken. Editing comes after (see **Editing** in section 11).
+- A note memory is made by writing its words; a video is kept or retaken. A photo can also be edited before it is saved, with **Edit Photo** beside Save and Retake (see **Editing** in section 11). Retaking an edited photo asks first.
 - Pinch the camera to zoom in, up to a few times. While zoomed a label says how far and a tap on it resets. VoiceOver adjusts the zoom on the picture. Switching cameras resets it.
 - On the back camera a button gives flash Off, Auto or On for photos, and a light On or Off for video, also while recording. The front camera has no button. Neither zoom nor flash is remembered after the screen is closed.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.
@@ -434,7 +434,7 @@ Every permission can be refused without a dead end. Show what still works and a 
 
 ### Editing
 
-One full-screen editor, laid out like Snapchat's, does all of it: from the edit button after saving, or on the user's own memory while its place is open. The buttons sit over the picture and get out of the way while a finger is at work.
+One full-screen editor, laid out like Snapchat's, does all of it: from Edit Photo right after taking a photo, from the edit button after saving, or on the user's own memory while its place is open. The buttons sit over the picture and get out of the way while a finger is at work.
 
 - **Text:** tap the picture, or the **T** button. While typing, the box stays between the buttons and the keyboard and scrolls, and enlarged text is typed at normal size. Three styles (a strip across the picture, large words, words on a box of colour) and eight colours, at most 200 characters.
 - **Draw:** pixel strokes in the same eight colours and three sizes.
