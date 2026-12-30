@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   date: { flex: 1 },
   paper: { marginTop: space.l },
   shadow: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
-  note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 180 },
-  aboveNotice: { paddingBottom: 270 },
+  note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 240 },
+  aboveNotice: { paddingBottom: 330 },
   noteText: { fontSize: 24, lineHeight: 33 },
 });
