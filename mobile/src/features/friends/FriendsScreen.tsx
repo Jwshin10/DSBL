@@ -99,6 +99,10 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
                 <Button style={{ flex: 1 }} kind="primary" label={s.accept} disabled={other.busy} onPress={() => void other.run(() => friends.answerFriend(p.id, true))} />
                 <Button style={{ flex: 1 }} label={s.decline} disabled={other.busy} onPress={() => void other.run(() => friends.answerFriend(p.id, false))} />
               </View>
+              <Button
+                kind="plain" label={s.block} disabled={other.busy}
+                onPress={() => confirm(s.blockTitle(p.username), s.blockStrangerBody, s.block, () => friends.block(p.id))}
+              />
             </View>
           ))}
         </Section>

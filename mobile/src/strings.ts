@@ -508,6 +508,7 @@ export const strings = {
     block: 'Block',
     blockTitle: (name: string) => `Block ${name}?`,
     blockBody: 'You both lose the memories you shared with each other, and they can’t find you or add you.',
+    blockStrangerBody: 'They can’t find you or add you. You can unblock them later on the Friends screen.',
     blocked: 'Blocked',
     unblock: 'Unblock',
     waiting: (n: number) => `${plural(n, 'memory', 'memories')} still to be sent. Keep Linger open with an internet connection.`,

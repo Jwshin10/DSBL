@@ -28,6 +28,7 @@ const mockFriends = {
   setAvatar: jest.fn(async () => undefined),
   setAbout: jest.fn(async () => 'ok'),
   removeFriend: jest.fn(async () => undefined),
+  block: jest.fn(async (_id: string) => undefined),
   requestFriend: jest.fn(async () => 'sent'),
   sharedPlaces: jest.fn((): { placeID: string; count: number; stopping: number }[] => []),
   stopSharing: jest.fn(),
@@ -283,6 +284,37 @@ test('nearby lists people, adds them, and stops when it closes', async () => {
   await screen.unmount();
   await act(async () => undefined);
   expect(mockFriends.stopNearby).toHaveBeenCalled();
+});
+
+/** Presses Block, checks it only asked, then confirms; the server then lists them as blocked. */
+async function blockBen() {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  mockFriends.block.mockImplementationOnce(async () => {
+    mockFriends.state = signedIn({ blocked: [BEN] });
+    return undefined;
+  });
+  await press(s.block);
+  expect(alert).toHaveBeenLastCalledWith(s.blockTitle('ben'), s.blockStrangerBody, expect.anything());
+  expect(mockFriends.block).not.toHaveBeenCalled();
+  await act(async () => alert.mock.calls[0]![2]![1]!.onPress!());
+  expect(mockFriends.block).toHaveBeenCalledWith('ben');
+}
+
+test('a request can be blocked, once confirmed', async () => {
+  mockFriends.state = signedIn({ incoming: [BEN] });
+  await render(<FriendsScreen />);
+  await blockBen();
+  expect(screen.queryByText(s.requests)).toBeNull();
+});
+
+test.each([['new', []], ['already asked', [BEN]]])('someone nearby (%s) can be blocked and is hidden at once', async (_, outgoing) => {
+  mockFriends.state = signedIn({ outgoing });
+  await render(<NearbyScreen />);
+  await act(async () => undefined);
+  await blockBen();
+  // Still in the last look, which found them before they were blocked.
+  expect(mockFriends.nearby).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('ben')).toBeNull();
 });
 
 test('the map offers four choices', async () => {

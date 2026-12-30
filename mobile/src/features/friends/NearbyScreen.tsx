@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Alert, View } from 'react-native';
 
 import { avatarOf } from '@/core/avatar';
 import type { Person } from '@/core/friends';
@@ -58,10 +58,18 @@ export function NearbyScreen() {
     };
   }, [active, signedIn]);
 
+  function askToBlock(p: Person) {
+    Alert.alert(s.blockTitle(p.username), s.blockStrangerBody, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: s.block, style: 'destructive', onPress: () => void run(() => friends.block(p.id)) },
+    ]);
+  }
+
   if (!signedIn) return <Redirect href="/friends" />;
   const asked = new Set(overview?.outgoing.map((p) => p.id));
   const already = new Set(overview?.friends.map((p) => p.id));
-  const shown = people.filter((p) => !already.has(p.id));
+  const blocked = new Set(overview?.blocked.map((p) => p.id));
+  const shown = people.filter((p) => !already.has(p.id) && !blocked.has(p.id));
   return (
     <Screen>
       <T dim>{s.nearbyBody}</T>
@@ -80,6 +88,7 @@ export function NearbyScreen() {
               />
             )}
           </View>
+          <Button kind="plain" label={s.block} disabled={busy} onPress={() => askToBlock(p)} />
         </Card>
       ))}
       {state === 'failed' || state === 'tooMany' ? (
