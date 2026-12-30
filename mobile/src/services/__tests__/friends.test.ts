@@ -1068,3 +1068,62 @@ describe('drawings', () => {
     expect(gate.memories(PIN_ID)[0]!.doodle).toBe(expected);
   });
 });
+
+describe('who a memory is for', () => {
+  async function signedIn() {
+    const phone = setup();
+    await phone.friends.refresh();
+    const { memoryID } = await phone.save();
+    return { ...phone, memoryID, state: () => phone.friends.shareState(memoryID) };
+  }
+
+  test('not sent, sent, then stopping until the server is told', async () => {
+    const { friends, server, memoryID, state } = await signedIn();
+    expect(state()).toBeNull();
+    friends.share(memoryID, ['ana', 'ben']);
+    expect(state()).toEqual({ people: ['ana', 'ben'], has: [], removing: [], status: 'waiting' });
+    await friends.sync();
+    expect(state()).toEqual({ people: ['ana', 'ben'], has: ['ana', 'ben'], removing: [], status: 'sent' });
+    server.online = false;
+    friends.share(memoryID, ['ana']);
+    expect(state()).toEqual({ people: ['ana'], has: ['ana'], removing: ['ben'], status: 'waiting' });
+    friends.share(memoryID, []);
+    expect(state()).toEqual({ people: [], has: [], removing: ['ana', 'ben'], status: 'stopping' });
+    server.online = true;
+    await friends.sync();
+    expect(state()).toBeNull();
+  });
+
+  test('an edit or a friend added offline leaves those who have it as having it', async () => {
+    const { friends, gate, server, memoryID, goTo, state } = await signedIn();
+    friends.share(memoryID, ['ana']);
+    await friends.sync();
+    server.online = false;
+    gate.begin();
+    goTo(HERE);
+    gate.setNote(memoryID, 'edited');
+    expect(state()).toEqual({ people: ['ana'], has: ['ana'], removing: [], status: 'waiting' });
+    friends.share(memoryID, ['ana', 'ben']);
+    expect(state()).toEqual({ people: ['ana', 'ben'], has: ['ana'], removing: [], status: 'waiting' });
+  });
+
+  test.each(['tooLarge', 'unsupported', 'noRoom'] as const)('says why it can’t be sent: %s', async (problem) => {
+    const { friends, server, memoryID, state } = await signedIn();
+    if (problem === 'noRoom') server.room = 0;
+    else server[problem] = true;
+    friends.share(memoryID, ['ben']);
+    await friends.sync();
+    expect(state()?.status).toBe(problem);
+  });
+
+  test('a backup alone is not sharing, and signed out says nothing', async () => {
+    const { friends, server, memoryID, state } = await signedIn();
+    friends.setBackup(true);
+    await friends.sync();
+    expect(state()).toBeNull();
+    friends.share(memoryID, ['ben']);
+    await friends.signOut();
+    expect(server.account).toBeNull();
+    expect(state()).toBeNull();
+  });
+});
