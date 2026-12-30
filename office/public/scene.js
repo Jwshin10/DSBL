@@ -62,8 +62,12 @@ const HOME = {
   gus: at('gusSide', 298, 494, [[392, 494]], { label: 520 }),
 }
 export const TABLE = [
-  ...[245, 348, 451, 297, 399].map((x) => at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 })),
-  ...[349, 248, 449, 298, 398].map((x) => at('conference', x, 294, [[x, 304]], { ...BACK, label: 300 })),
+  // The first to come sit apart, on both sides, so that all their names can be read
+  ...[[245], [348], [451], [298, true], [398, true], [297], [399], [248, true], [349, true], [449, true]].map(([x, near]) =>
+    near ? at('conference', x, 294, [[x, 304]], { ...BACK, label: 300 }) : at('conference', x, 236, [[x, 196], [512, 196], [512, 298]], { label: 240 })),
+  // At the ends of the table
+  at('conference', 214, 262, [[196, 262], [196, 304]], { sit: true, faces: 1, label: 268 }),
+  at('conference', 486, 262, [[506, 262], [506, 304]], { sit: true, faces: -1, label: 268 }),
 ]
 /** Where people without work spend their time in the lobby. `stay` is for how many seconds, and `stars` is the reward it needs. */
 export const LOBBY = [
@@ -222,7 +226,7 @@ function straighten(points) {
 }
 
 /** `hour` tells what time of day it is outside. */
-export function createScene(canvas, { onPick, hour }) {
+export function createScene(canvas, { onPick, onMeeting, hour }) {
   const ctx = canvas.getContext('2d')
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   const people = new Map()
@@ -275,13 +279,25 @@ export function createScene(canvas, { onPick, hour }) {
     if (HOME[person.id]) return HOME[person.id]
     const own = free(SEATS[roomOf(person)])
     if (own.includes(last)) return last
-    return own[0] ?? free([...TABLE, ...Object.values(SEATS).flat(), ...[...LOBBY, ...BREAK].filter((s) => s.sit)])[0] ?? OVERFLOW[people.size % OVERFLOW.length]
+    return own[0] ?? free([...(state.conference ? [] : TABLE), ...Object.values(SEATS).flat(), ...[...LOBBY, ...BREAK].filter((s) => s.sit)])[0] ?? OVERFLOW[people.size % OVERFLOW.length]
   }
 
-  /** Theo and the board plan, meet and talk in the Conference Room. Anyone else talks where they are. Whoever is free picks a place. */
+  /** Whether the owner has called this person into the Conference Room, and they are done with their work. */
+  const inMeeting = (person) => state.conference?.people.some((p) => p.id === person.id && p.here)
+
+  /** Theo and the board plan, meet and talk in the Conference Room. Anyone else talks where they are. Whoever is free picks a place.
+   * While the owner holds a meeting, the room is only for those who were called in. */
   function placeFor(person, actor, now) {
     if (person.id === 'gus' && errand) return errand.step === (errand.out ? 1 : 0) ? DOOR : STACK
-    if (HOME[person.id]) return actor.seat
+    if (inMeeting(person)) {
+      actor.holds = null
+      actor.spot = TABLE.includes(actor.spot) ? actor.spot : free(TABLE)[0]
+      return actor.spot ?? actor.seat ?? actor.place
+    }
+    if (HOME[person.id]) {
+      actor.spot = null
+      return actor.seat
+    }
     const talking = person.status !== 'idle' && person.task === 'Talking with you'
     const planner = ['ideas', 'board'].includes(person.dept)
     if (talking && !planner && (actor.spot || actor.seat)) return actor.spot ?? actor.seat
@@ -291,7 +307,7 @@ export function createScene(canvas, { onPick, hour }) {
       if (now - actor.quietSince > 5000 && !actor.path.length) wander(actor, now)
       return actor.spot ?? actor.seat ?? actor.place
     }
-    if (meeting) actor.spot = TABLE.includes(actor.spot) ? actor.spot : free(TABLE)[0]
+    if (meeting && !state.conference) actor.spot = TABLE.includes(actor.spot) ? actor.spot : free(TABLE)[0]
     else actor.spot = null
     if (!actor.spot) actor.desk = actor.seat ??= seatFor(person, actor.desk)
     return actor.spot ?? actor.seat
@@ -736,6 +752,7 @@ export function createScene(canvas, { onPick, hour }) {
       }
       if (errand) return go(gus, placeFor(gus.person, gus, now))
     }
+    if (inMeeting(gus.person)) return
     const [bring, take] = [toBring().length, toTake().length]
     // Whoever goes out anyway can bring something back.
     if (bring || take) errand = { out: Boolean(take) && !(bring && gus.place === DOOR), ids: [], step: 0 }
@@ -839,7 +856,8 @@ export function createScene(canvas, { onPick, hour }) {
     const y = actor.y - TALL - 5
     if (speaking(actor)) return bubble(person.say.text, actor.x, y, '#fff0bd')
     if (chosen) return bubble(person.status === 'idle' ? person.role : person.activity || person.task || 'Thinking', actor.x, y)
-    if (person.status === 'idle') return
+    // At the owner's table people listen until they are asked something.
+    if (person.status === 'idle' || (person.status === 'meeting' && inMeeting(person))) return
     const shows = { meeting: 'chat', scouting: 'idea', working: doing(person.activity) }[person.status]
     const [left, top] = cloud(actor.x, y, 13, 12, '#fffaf0', actor.path.length ? 0 : actor.place.shift)
     if (shows) return icon(ctx, shows, left + 6.5, top + 6 + (still.matches ? 0 : Math.round(Math.sin(t / 320 + actor.phase) * 0.6)))
@@ -952,7 +970,7 @@ export function createScene(canvas, { onPick, hour }) {
       const sitting = !actor.path.length
       const busy = sitting && actor.place === actor.seat && actor.person.status !== 'idle'
       const resting = sitting && actor.place === actor.spot
-      const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || (resting && actor.person.status === 'idle')) && actor.place.back && !speaking(actor) ? 'back' : 'front'
+      const view = !sitting ? actor.heading ?? 'front' : actor.place.sit || (resting && actor.place.faces) ? 'side' : (busy || (resting && (actor.person.status === 'idle' || inMeeting(actor.person)))) && actor.place.back && !speaking(actor) ? 'back' : 'front'
       // Whoever talks with the owner stops what they were doing for fun.
       const pastime = resting && actor.person.status === 'idle' ? actor.place : {}
       const asleep = pastime.nap && !actor.holds && !speaking(actor)
@@ -1018,11 +1036,12 @@ export function createScene(canvas, { onPick, hour }) {
   function personAt({ x, y }) {
     return [...people.entries()].filter(([, a]) => !a.leaving && Math.abs(a.x - x) < 14 && y < a.y + 8 && y > a.y - TALL).sort((a, b) => b[1].y - a[1].y)[0]?.[0] ?? null
   }
+  const inRoom = (place) => open && roomAt(place) === 'conference'
   canvas.addEventListener('pointermove', (e) => {
     const place = pointAt(e)
     const cat = onCat(place)
     picked = cat ? null : personAt(place)
-    canvas.style.cursor = cat || picked ? 'pointer' : 'default'
+    canvas.style.cursor = cat || picked || inRoom(place) ? 'pointer' : 'default'
   })
   canvas.addEventListener('pointerleave', () => (picked = null))
   canvas.addEventListener('click', (e) => {
@@ -1030,6 +1049,7 @@ export function createScene(canvas, { onPick, hour }) {
     if (onCat(place)) return pet()
     const id = personAt(place)
     if (id) onPick(id)
+    else if (inRoom(place)) onMeeting()
   })
 
   Promise.all([...[floor, dark, city, cityDark].map((p) => p.decode()), ...['7px "Jersey 10"', '600 7px "IBM Plex Sans"'].map((f) => document.fonts.load(f))]).finally(() => requestAnimationFrame(frame))

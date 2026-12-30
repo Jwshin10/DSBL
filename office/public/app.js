@@ -40,7 +40,7 @@ function stopwatch(job) {
   return PHASES.filter(([k]) => times[k] >= 500).map(([k, word]) => `${word} ${span(times[k])}`).join(', ')
 }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
-const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Board and reviews', coding: 'Coding', research: 'Research', marketing: 'Marketing', dock: 'Shipping' }
+const DEPTS = { front: 'Front desk', ideas: 'Planning', board: 'Board and reviews', coding: 'Coding', research: 'Research', marketing: 'Marketing', dock: 'Shipping', conference: 'Conference Room' }
 const STATUS = { idle: 'Free', thinking: 'Thinking', working: 'Working', scouting: 'Planning', meeting: 'In a meeting' }
 const JOB = { queued: 'Waiting to start', working: 'Being built', checking: 'Being checked', shipping: 'Going to GitHub', ready: 'Ready for you', merging: "Merging once GitHub's checks pass", held: 'Needs your yes', merged: 'Merged', filed: 'Read', stopped: 'Stopped', failed: 'Put aside', binned: 'Turned down' }
 const LANE = { fix: 'quick fix', feature: 'feature', big: 'big feature' }
@@ -128,27 +128,32 @@ function health() {
 }
 
 /** What kind of work it is, at a glance. */
-const chips = (item) => el('p', { class: 'chips' }, item.urgent && el('span', { class: 'chip urgent' }, 'urgent'), el('span', { class: `chip ${item.lane}` }, LANE[item.lane]), item.area && el('span', { class: 'chip' }, item.area))
+const chips = (item) => el('p', { class: 'chips' }, item.meeting && el('span', { class: 'chip meet' }, 'from your meeting'), item.urgent && el('span', { class: 'chip urgent' }, 'urgent'), el('span', { class: `chip ${item.lane}` }, LANE[item.lane]), item.area && el('span', { class: 'chip' }, item.area))
+
+const points = (name, lines) => el('div', { class: 'points' }, el('h4', {}, name), el('ul', {}, lines.map((l) => el('li', {}, l))))
 
 function ideas() {
   const { settings, pitches, jobs } = state
-  const open = pitches.filter((p) => p.status === 'open').reverse().sort((a, b) => b.urgent - a.urgent || a.at - b.at)
+  const open = pitches.filter((p) => p.status === 'open').reverse().sort((a, b) => Boolean(b.meeting) - Boolean(a.meeting) || b.urgent - a.urgent || a.at - b.at)
+  const found = open.filter((p) => !p.meeting).length
   const later = pitches.filter((p) => p.status === 'later').length
   const next = jobs.filter((j) => j.status === 'queued').reverse()
   const planning = state.staff.find((s) => s.id === 'theo').status === 'scouting'
   return [
     health(),
-    el('div', { class: 'between' }, el('h2', {}, 'Ideas for you'), planning ? el('span', { class: 'status scouting' }, 'Theo is planning') : open.length < settings.maxIdeas && order('Find ideas', 'plan', {})),
+    el('div', { class: 'between' }, el('h2', {}, 'Ideas for you'), planning ? el('span', { class: 'status scouting' }, 'Theo is planning') : found < settings.maxIdeas && !calledIn('theo') && order('Find ideas', 'plan', {})),
     ...open.map((p) => el('article', { class: 'card' },
       chips(p), el('h3', {}, p.title), el('p', {}, p.why),
+      p.decided?.length > 0 && points('What you settled', p.decided),
+      p.open?.length > 0 && points('Still open, with a suggestion', p.open),
       p.views?.length > 0 && el('ul', { class: 'views' }, p.views.map((v) => el('li', {}, portrait({ id: v.id, name: v.who }, 24), el('span', {}, el('b', { class: v.vote }, `${v.who}: ${v.vote}. `), v.says)))),
-      el('details', {}, el('summary', {}, 'The plan'), el('p', {}, p.plan)),
+      el('details', {}, el('summary', {}, 'The plan'), el('p', { class: 'plan' }, p.plan), p.leftOut?.length > 0 && points('Not part of this', p.leftOut), p.meeting && el('p', { class: 'meta' }, `Written by ${p.by}.`)),
       el('div', { class: 'row' }, order('Approve', 'approve', { id: p.id }, 'main'), order('No thanks', 'dismiss', { id: p.id }), el('button', { type: 'button', class: 'quiet', onclick: () => answerWithNote(p) }, 'Answer with a note')))),
     later > 0 && el('p', { class: 'meta' }, `${later} more ${later === 1 ? 'comes' : 'come'} after these.`),
     !open.length && el('p', { class: 'empty' }, settings.autopilot ? 'None waiting. Nothing is built until you approve it here.' : 'None waiting. Autopilot is off, so Theo only looks for ideas when you ask.'),
     el('h2', {}, 'Approved, starting soon'),
     ...next.map((j) => el('article', { class: 'card' }, chips(j), el('h3', {}, j.title),
-      el('details', {}, el('summary', {}, 'The plan'), el('p', {}, j.brief)), el('div', { class: 'row' }, order('Stop', 'stop', { id: j.id })))),
+      el('details', {}, el('summary', {}, 'The plan'), el('p', { class: 'plan' }, j.brief)), calledIn(j.forId) && el('p', { class: 'meta' }, `${nameOf(j.forId)} goes on with this after your meeting.`), el('div', { class: 'row' }, order('Stop', 'stop', { id: j.id })))),
     !next.length && el('p', { class: 'empty' }, 'Nothing is waiting for a free desk.'),
   ]
 }
@@ -209,12 +214,12 @@ function notes() {
   ]
 }
 
-const nameOf = (id) => state.staff.find((s) => s.id === id)?.name ?? { owner: 'you' }[id] ?? 'a helper'
+const nameOf = (id) => state.staff.find((s) => s.id === id)?.name ?? { owner: 'you', office: 'The office' }[id] ?? 'a helper'
 
 /** The last few things said, under the floor where there is room. The Talk tab has them all. */
 let recentKey = ''
 function recent() {
-  const lines = state.chat.filter((c) => c.from !== 'owner').slice(-6).reverse()
+  const lines = state.chat.filter((c) => !['owner', 'office'].includes(c.from)).slice(-6).reverse()
   if (recentKey === (recentKey = lines[0]?.id ?? 'none')) return
   if (!lines.length) return $('recent').replaceChildren(el('p', {}, 'Quiet so far.'))
   $('recent').replaceChildren(...lines.map((c) => el('p', {}, portrait({ id: c.from, name: nameOf(c.from) }, 24), el('span', {}, el('b', {}, `${nameOf(c.from)}${c.to ? ` to ${nameOf(c.to)}` : ''}: `), c.text))))
@@ -239,10 +244,14 @@ const GROUPS = {
   board: ['Board and Theo', (s) => s.dept === 'board' || s.id === 'theo'],
   ...Object.fromEntries(['coding', 'research', 'marketing'].map((id) => [id, [DEPTS[id], (s) => s.dept === id]])),
 }
+/** The chat of the meeting in the Conference Room. Who is in it is up to the owner. */
+const MEETING = 'conference'
+const CHAIRS = 12
+const calledIn = (id) => state.conference?.people.find((p) => p.id === id)
 const chatOf = (line) => line.room ?? (line.from === 'owner' ? line.to : line.from)
 const linesOf = (id) => state.chat.filter((c) => chatOf(c) === id)
 const people = () => state.staff.filter((s) => !s.temp)
-const chatName = (id) => GROUPS[id]?.[0] ?? nameOf(id)
+const chatName = (id) => (id === MEETING ? 'Conference Room' : GROUPS[id]?.[0] ?? nameOf(id))
 
 /** Who the message box speaks to, and whether the Talk tab shows that chat or the list of all of them. */
 let talkTo = 'mina'
@@ -270,19 +279,19 @@ function unread(id) {
       remember()
     }
   }
-  return linesOf(id).filter((c) => c.from !== 'owner' && number(c.id) > (seen[id] ?? seen.from)).length
+  return linesOf(id).filter((c) => !['owner', 'office'].includes(c.from) && number(c.id) > (seen[id] ?? seen.from)).length
 }
 function markSeen(id) {
   if (!unread(id)) return
   seen[id] = number(linesOf(id).at(-1).id)
   remember()
 }
-const privateNews = () => people().reduce((sum, s) => sum + unread(s.id), 0)
+const privateNews = () => people().reduce((sum, s) => sum + unread(s.id), unread(MEETING))
 
 function chatRow(id, faces, about) {
   const last = linesOf(id).at(-1)
   const news = unread(id)
-  const words = last ? `${last.from === 'owner' ? 'You: ' : GROUPS[id] ? `${nameOf(last.from)}: ` : ''}${last.text}` : about
+  const words = last ? `${last.from === 'owner' ? 'You: ' : last.from === 'office' ? '' : GROUPS[id] || id === MEETING ? `${nameOf(last.from)}: ` : ''}${last.text}` : about
   return el('button', { type: 'button', class: `chat ${news ? 'news' : ''}`, onclick: () => talkWith(id) },
     el('span', { class: 'faces' }, faces.slice(0, 3).map((s) => portrait(s, faces.length > 1 ? 26 : 38))),
     el('span', { class: 'words' }, el('span', { class: 'between' }, el('b', {}, chatName(id)), last && el('span', { class: 'meta' }, when(last.at))), el('span', { class: 'what' }, words)),
@@ -292,7 +301,10 @@ function chatRow(id, faces, about) {
 function chat() {
   if (!inChat) {
     const latest = (s) => linesOf(s.id).at(-1)?.at ?? 0
+    const called = (state.conference?.people ?? []).map((p) => state.staff.find((s) => s.id === p.id)).filter(Boolean)
     return [
+      el('h2', {}, 'Meeting'),
+      el('div', { class: 'chats' }, chatRow(MEETING, called, 'Call people in and work out an idea with them.')),
       el('h2', {}, 'Groups'),
       el('div', { class: 'chats' }, Object.entries(GROUPS).map(([id, [, has]]) => {
         const members = people().filter(has)
@@ -302,30 +314,115 @@ function chat() {
       el('div', { class: 'chats' }, people().sort((a, b) => latest(b) - latest(a)).map((s) => chatRow(s.id, [s], s.role))),
     ]
   }
+  if (talkTo === MEETING) return conference()
   const group = GROUPS[talkTo]
   const members = group ? people().filter(group[1]) : []
   const lines = linesOf(talkTo)
-  const to = (c) => (c.to && c.to !== 'owner' ? ` to ${nameOf(c.to)}` : '')
+  const asked = group ? members : people().filter((s) => s.id === talkTo)
+  const outside = asked.filter((s) => !calledIn(s.id))
   return [
     el('div', { class: 'between' }, el('h2', {}, chatName(talkTo)), el('button', { type: 'button', class: 'quiet', onclick: allChats }, 'All chats')),
     el('p', { class: 'meta who' }, group ? `You, ${members.map((s) => s.name).join(', ')}` : 'Just the two of you.'),
+    el('div', { class: 'row' }, outside.length
+      ? el('button', { type: 'button', onclick: () => callIn(group ? { room: talkTo } : { ids: [talkTo] }) }, 'Call to the Conference Room')
+      : el('button', { type: 'button', onclick: () => talkWith(MEETING) }, 'Go to the meeting')),
     !lines.length && el('p', { class: 'empty' }, group ? 'Quiet so far. Ask the group something below.' : `Say hello to ${chatName(talkTo)} below.`),
-    ...lines.map((c) => c.from === 'owner'
-      ? el('div', { class: 'line mine' }, el('div', {}, el('p', {}, c.text), el('span', { class: 'meta' }, when(c.at))))
-      : el('div', { class: 'line' }, portrait({ id: c.from, name: nameOf(c.from) }, 30), el('div', {}, el('span', { class: 'meta' }, `${nameOf(c.from)}${to(c)}, ${when(c.at)}`), el('p', {}, c.text)))),
+    ...lines.map(chatLine),
   ]
+}
+
+function chatLine(c) {
+  if (c.from === 'office') return el('p', { class: 'aside' }, c.text)
+  if (c.from === 'owner') return el('div', { class: 'line mine' }, el('div', {}, el('p', {}, c.text), el('span', { class: 'meta' }, when(c.at))))
+  const to = c.to && c.to !== 'owner' ? ` to ${nameOf(c.to)}` : ''
+  return el('div', { class: 'line' }, portrait({ id: c.from, name: nameOf(c.from) }, 30), el('div', {}, el('span', { class: 'meta' }, `${nameOf(c.from)}${to}, ${when(c.at)}`), el('p', {}, c.text)))
+}
+
+// ---- The Conference Room: people come when the owner calls them, and leave when the owner lets them ----
+
+const proposals = () => state.pitches.filter((p) => p.meeting && p.meeting === state.conference?.at)
+
+function conference() {
+  const meeting = state.conference
+  const lines = linesOf(MEETING)
+  const title = el('div', { class: 'between' }, el('h2', {}, 'Conference Room'), el('button', { type: 'button', class: 'quiet', onclick: allChats }, 'All chats'))
+  const choose = (label, cls) => el('button', { type: 'button', class: cls, onclick: choosePeople }, label)
+  if (!meeting) {
+    return [...lines.map(chatLine), el('div', { class: 'table' }, title,
+      el('p', {}, 'Call in one person or a whole group. They stay until you let them leave, and they only plan: nothing gets built or changed. When you know what you want, ask for the proposal.'),
+      el('div', { class: 'row' }, choose('Call people in', 'main')))]
+  }
+  const seats = meeting.people.map((p) => ({ ...p, person: state.staff.find((s) => s.id === p.id) })).filter((p) => p.person)
+  const { voice } = meeting
+  const waiting = proposals().filter((p) => p.status === 'open').length
+  const canPause = (id) => state.jobs.some((j) => j.staffId === id && j.dept === 'coding' && ['working', 'checking'].includes(j.status))
+  return [
+    el('div', { class: 'table' }, title,
+      el('div', { class: 'seats' }, seats.map(({ here, person }) => el('button', { type: 'button', class: here ? '' : 'away', title: `${person.name}, ${here ? 'at the table' : 'still at work'}`, onclick: () => about(person.id) }, portrait(person, 26), person.name)), seats.length < CHAIRS && choose('Call in more', 'more')),
+      ...seats.filter((p) => !p.here).map(({ id, person }) => el('div', { class: 'between coming' }, el('span', {}, `${person.name} comes after: ${person.task || 'what they are doing'}`), canPause(id) && order('Bring them now', 'bringNow', { id }))),
+      el('div', { class: 'row' },
+        seats.some((p) => p.here) && el('button', { type: 'button', class: 'main', disabled: Boolean(voice), onclick: () => send('propose') }, 'Write the proposal'),
+        el('button', { type: 'button', onclick: endMeeting }, 'Let everyone leave')),
+      waiting > 0 && el('button', { type: 'button', class: 'quiet', onclick: () => open('ideas') }, `${plural(waiting, 'proposal')} under Ideas`)),
+    ...lines.map(chatLine),
+    voice && el('p', { class: 'aside' }, voice.activity ? `Looking something up: ${voice.activity}` : 'Thinking about it…'),
+  ]
+}
+
+async function callIn(who) {
+  if (!(await send('call', who))) return
+  dialog.close()
+  talkWith(MEETING)
+}
+
+/** Who should come: tick people one by one, or a group at once. */
+function choosePeople() {
+  const free = people().filter((s) => !calledIn(s.id))
+  const boxes = new Map(free.map((s) => [s.id, el('input', { type: 'checkbox', id: `call-${s.id}`, onchange: () => counted() })]))
+  const chairs = CHAIRS - (state.conference?.people.length ?? 0)
+  const chosen = () => [...boxes].filter(([, box]) => box.checked).map(([id]) => id)
+  const go = el('button', { type: 'button', class: 'main', onclick: () => callIn({ ids: chosen() }) })
+  const left = el('p', { class: 'meta', role: 'status' })
+  const counted = () => {
+    const n = chosen().length
+    go.textContent = n ? `Call in ${plural(n, 'person').replace('persons', 'people')}` : 'Call in'
+    go.disabled = !n || n > chairs
+    left.textContent = n > chairs ? `Only ${chairs} ${chairs === 1 ? 'chair is' : 'chairs are'} free. Untick ${n - chairs}.` : 'Someone at work finishes that first, unless you bring them in at once.'
+  }
+  const toggle = (has) => {
+    const group = free.filter(has)
+    const on = group.some((s) => !boxes.get(s.id).checked)
+    for (const s of group) boxes.get(s.id).checked = on
+    counted()
+  }
+  show(el('h2', {}, 'Who should come?'),
+    el('div', { class: 'row' }, Object.values(GROUPS).map(([name, has]) => free.some(has) && el('button', { type: 'button', onclick: () => toggle(has) }, name))),
+    el('div', { class: 'pick' }, free.map((s) => el('label', { htmlFor: `call-${s.id}` }, boxes.get(s.id), portrait(s, 34), el('span', {}, s.name, el('small', {}, s.status === 'idle' ? s.role : s.task))))),
+    left, el('div', { class: 'row' }, go, closer('Cancel')))
+  counted()
+}
+
+/** Asks first when the talk would end without a proposal. */
+function endMeeting() {
+  const talked = linesOf(MEETING).some((c) => c.from === 'owner' && c.at >= state.conference.at)
+  if (!talked || proposals().length) return send('letLeave')
+  const then = (label, type, cls) => el('button', { type: 'button', class: cls, onclick: async () => (await send(type)) && dialog.close() }, label)
+  show(el('h2', {}, 'No proposal yet'), el('p', {}, 'Once everyone has left, they can no longer write one from this meeting. What was said stays in the chat.'),
+    el('div', { class: 'row' }, then('Write the proposal first', 'propose', 'main'), then('Let everyone leave', 'letLeave', ''), closer('Cancel')))
 }
 
 let peopleKey = ''
 function recipients() {
   const list = people()
-  if (!GROUPS[talkTo] && !list.some((s) => s.id === talkTo)) [talkTo, inChat] = ['mina', false]
+  if (talkTo !== MEETING && !GROUPS[talkTo] && !list.some((s) => s.id === talkTo)) [talkTo, inChat] = ['mina', false]
   const key = talkTo + list.map((s) => s.id)
   if (key === peopleKey) return
   peopleKey = key
   const option = (id, label) => el('option', { value: id, selected: id === talkTo }, label)
+  $('message').placeholder = talkTo === MEETING ? 'What do you want to work out?' : 'What do you need done?'
   $('to').replaceChildren(
     el('optgroup', { label: 'People' }, list.map((s) => option(s.id, s.id === 'mina' ? 'Mina, the manager' : `${s.name}, ${s.role.toLowerCase()}`))),
+    el('optgroup', { label: 'Meeting' }, option(MEETING, 'Conference Room')),
     el('optgroup', { label: 'Groups' }, Object.entries(GROUPS).map(([id, [name]]) => option(id, name))))
 }
 function talkWith(id) {
@@ -420,7 +517,7 @@ function panel() {
     if (held) $(held).focus()
   }
   // Leave the panel alone while nothing in it changed, so buttons and open folds don't jump.
-  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id)], usage: [period, state.usage] }[tab]
+  const about = { ideas: [state.pitches, state.jobs.map((j) => [j.id, j.status]), state.settings, state.health, state.conference?.people, state.staff.find((s) => s.id === 'theo').status], team: state.staff, dock: state.jobs.map((j) => [j.id, j.status, j.problem, j.by, j.tokens]), notes: state.notebook, chat: [talkTo, inChat, state.chat, people().map((s) => s.id), state.conference, state.conference && [proposals().map((p) => p.status), state.staff.map((s) => s.task)]], usage: [period, state.usage] }[tab]
   const key = tab + JSON.stringify(about)
   if (key === drawn) return
   const box = $('panel')
@@ -480,7 +577,10 @@ function about(id) {
     s.activity && el('pre', {}, s.activity),
     mine.length > 0 && el('div', {}, el('h3', {}, 'Lately'), ...mine.slice(0, 6).map((l) => el('div', { class: 'log' }, el('span', {}, l.title), el('b', {}, `${count(spent(l.tokens))}`)))),
     el('div', { class: 'row' }, el('button', { type: 'button', class: 'main', onclick: () => (dialog.close(), talkWith(s.temp ? s.bossId ?? 'mina' : s.id)) }, s.temp && s.bossId ? `Talk to ${nameOf(s.bossId)} about this` : `Talk to ${s.name}`),
-      s.hired && order(s.leaving ? 'Leaves after this work' : 'Let them go', 'fire', { id: s.id }),
+      !s.temp && (calledIn(s.id)
+        ? el('button', { type: 'button', onclick: async () => (await send('letLeave', { id: s.id })) && dialog.close() }, 'Let them leave the meeting')
+        : el('button', { type: 'button', onclick: () => callIn({ ids: [s.id] }) }, 'Call to the Conference Room')),
+      s.hired && order(s.leaving ? 'Leaves the company after this' : 'End their job here', 'fire', { id: s.id }),
       s.jobId && ['thinking', 'working'].includes(s.status) && !s.bossId && el('button', { type: 'button', onclick: async () => (await send('stop', { id: s.jobId })) && dialog.close() }, 'Stop this work'), closer()))
 }
 
@@ -559,7 +659,7 @@ function settings() {
     number('maxIdeas', 'Ideas at a time, up to 10', 'Theo finds more once you have answered most of them.'),
     model('builder', 'Who does the work', 'Used by the departments.'),
     model('reviewer', 'Who checks the work', 'Reviews each change before it reaches you.'),
-    model('scout', 'Who finds ideas', 'Used by Theo.'),
+    model('scout', 'Who finds ideas', 'Used by Theo, and in your meetings.'),
     model('talk', 'Who talks', 'Used by Mina, the groups and board meetings.'),
     el('label', {}, el('span', {}, 'Time outside', el('small', {}, 'Only changes how the city looks, and the clocks.')), el('select', { name: 'realTime' }, el('option', { value: 'no', selected: !s.realTime }, 'Office time, a day in 24 minutes'), el('option', { value: 'yes', selected: Boolean(s.realTime) }, 'Your real time')))),
   el('div', { class: 'row' }, el('button', { class: 'main' }, 'Save'), closer('Cancel')))
@@ -585,7 +685,7 @@ function welcome() {
 // When the office's own day began. Until the office opens it waits at seven in the morning.
 let dayBegan = null
 const hour = () => hourOf({ real: state?.settings.realTime, since: dayBegan })
-const scene = createScene($('scene'), { onPick: about, hour })
+const scene = createScene($('scene'), { onPick: about, onMeeting: () => talkWith(MEETING), hour })
 
 const FACES = {
   morning: ['......#......', '.#...###...#.', '..#.#####.#..', '...#######...', '..#########..', '#############'],
@@ -665,13 +765,14 @@ window.office.onLeave(() => {
   if (leave.open) return
   const onJob = (s) => state.jobs.some((j) => j.id === s.jobId && ['working', 'checking', 'shipping'].includes(j.status))
   const busy = state.staff.filter((s) => s.status !== 'idle')
-  const [building, others] = [busy.filter(onJob), busy.filter((s) => !onJob(s) && s.task !== 'Getting the desk ready')]
+  const [building, others] = [busy.filter(onJob), busy.filter((s) => !onJob(s) && !calledIn(s.id) && s.task !== 'Getting the desk ready')]
   const are = (people) => (people.length > 1 ? 'are' : 'is')
   leave.replaceChildren(...[
     el('h2', { id: 'leave-title' }, 'Close the Office?'),
     building.length && el('p', {}, `${listed(building)} ${are(building)} still on a job. It is saved, and they carry on when you open the office again.`),
     others.length && el('p', {}, `${listed(others)} ${are(others)} in the middle of a talk or a plan. That part would be lost.`),
-    !building.length && !others.length && el('p', {}, 'Everyone is free. They will walk out, and then the app closes.'),
+    state.conference && el('p', {}, 'Your meeting in the Conference Room goes on when you open the office again.'),
+    !building.length && !others.length && !state.conference && el('p', {}, 'Everyone is free. They will walk out, and then the app closes.'),
     el('div', { class: 'row' },
       el('button', { type: 'button', class: 'main', onclick: () => {
         leave.close()

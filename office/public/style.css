@@ -187,6 +187,32 @@ code { font: 500 13px var(--mono); }
 .chat .what { color: var(--soft); }
 .chat.news .what { color: var(--ink); font-weight: 600; }
 .chat .count { flex: none; background: var(--red); color: #fff; font-size: 17px; line-height: 20px; min-width: 20px; padding: 0 5px; text-align: center; }
+/* The meeting's own controls stay in sight while the talk scrolls below them */
+.table { position: sticky; top: -14px; z-index: 1; margin: -14px -16px 0; padding: 14px 16px 12px; background: var(--paper); border-bottom: 3px solid var(--cream); }
+#panel > .line ~ .table, #panel > .aside ~ .table { position: static; margin-top: 18px; border: 0; }
+.table p { margin-top: 4px; }
+.table .row button { font-size: 18px; padding-inline: 11px; }
+.table > .quiet { margin-top: 8px; padding-inline: 0; }
+.seats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 7px; }
+.seats button { display: flex; align-items: center; gap: 5px; box-shadow: none; background: none; padding: 2px 0; font-size: 17px; }
+.seats .more { text-decoration: underline; text-underline-offset: 3px; }
+.seats button:hover { text-decoration: underline; }
+.seats button:active { padding: 2px 0; box-shadow: none; }
+.seats .away { color: var(--soft); }
+.seats .away .face { opacity: .45; }
+.coming { align-items: center; margin-top: 7px; font-size: 14px; }
+.coming span { overflow-wrap: anywhere; }
+.coming button { flex: none; font-size: 17px; padding-inline: 9px; }
+.aside { color: var(--soft); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 9px 14px; }
+.pick label { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.pick input { width: 19px; height: 19px; flex: none; box-shadow: none; accent-color: var(--green); }
+.pick small { overflow-wrap: anywhere; }
+.points { margin-top: 9px; }
+.points h4 { margin: 0; font: 400 18px var(--sign); }
+.points ul { margin: 2px 0 0; padding-left: 19px; font-size: 14px; }
+.plan { white-space: pre-wrap; }
+.chip.meet { background: #e2d6fa; }
 .empty { color: var(--soft); }
 .total { font: 400 39px/1.1 var(--sign); }
 .split i { display: block; height: 12px; background: #7fb4dc; box-shadow: inset 0 3px 0 #b6dcf5; margin-top: 3px; min-width: 2px; }

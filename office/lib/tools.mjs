@@ -2,9 +2,10 @@
 // and reads them back for a tenth of the price when the next agent's are the same word for word. So everyone
 // who works in the code is shown the same list, and agents.mjs refuses what isn't part of someone's work.
 
-import { DEPARTMENTS } from './staff.mjs'
+import { DEPARTMENTS, ROOMS } from './staff.mjs'
 
 export const LANES = ['fix', 'feature', 'big']
+export const SIZES = 'fix: a contained correction. feature: one builder in one go. big: several parts, or server, database or new packages'
 /** How agents name whoever they bring in. */
 export const NAMING = 'make up a first name nobody here has. Take it from anywhere in the world, and not one of the usual ones.'
 export const builds = (dept) => Boolean(DEPARTMENTS[dept]?.builds)
@@ -48,7 +49,34 @@ export function toolShapes({ areas, team }) {
         title: { type: 'text', max: 120 },
         brief: { type: 'text', max: 6000 },
         area: { type: 'choice', values: areas },
-        size: { type: 'choice', values: LANES, about: 'fix: a contained correction. feature: one builder in one go. big: several parts, or server, database or new packages' },
+        size: { type: 'choice', values: LANES, about: SIZES },
+      },
+    },
+    conference_room: {
+      about: 'Call people into the Conference Room, or let them leave it. Only when the owner asks for it; never by yourself. Someone at work finishes that first and then goes there without being asked again.',
+      fields: {
+        what: { type: 'choice', values: ['come in', 'leave'] },
+        who: { type: 'text', max: 300, about: `Names with commas between them, or a group: ${Object.values(ROOMS).map((r) => r.name).join(', ')}` },
+      },
+    },
+    say_in_meeting: {
+      about: 'For meetings in the Conference Room: say something as one of the people at the table.',
+      fields: { who: { type: 'text', max: 40, about: 'Their name' }, says: { type: 'text', max: 900 } },
+    },
+    write_proposal: {
+      about: 'For meetings in the Conference Room, and only when the owner asks for it: write down the proposal that came out of the meeting. It waits under Ideas for their yes.',
+      fields: {
+        title: { type: 'text', max: 90, about: 'What to do, starting with a verb' },
+        summary: { type: 'text', max: 600, about: 'What it is and what changes for the person using the app, in two to four sentences' },
+        decided: { type: 'text', max: 2000, about: 'What the meeting settled, one point on each line: exact behaviour, words, numbers, places, limits. Only what was really said or agreed' },
+        steps: { type: 'text', max: 3000, about: 'How to build it, step by step, with the files to start from and how to check that it works' },
+        left_out: { type: 'text', max: 800, optional: true, about: 'What the meeting said no to or put off, one on each line' },
+        open_questions: { type: 'text', max: 800, optional: true, about: 'What nobody settled, one on each line, each with the answer you suggest' },
+        area: { type: 'choice', values: areas },
+        size: { type: 'choice', values: LANES, about: SIZES },
+        specialist: { type: 'text', max: 200, optional: true, about: `Leave out unless this needs a skill the builders lack. Then write: Name | role: what they should be good at. For the name, ${NAMING}` },
+        replaces: { type: 'text', max: 20, optional: true, about: 'The id of a proposal of this meeting that this is a new version of' },
+        asked_by_owner: { type: 'text', max: 200, optional: true, about: 'The words with which the owner asked for the proposal' },
       },
     },
   }

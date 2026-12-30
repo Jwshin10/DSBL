@@ -39,7 +39,7 @@ No new ideas come while five finished pieces wait for you. All new work waits wh
 | Lobby | Mina's desk, new employees arriving, and one parcel for each idea (pink ribbon) or finished piece of work (cream ribbon) waiting for you. Gus carries them in, and out again once you have dealt with them |
 | Coding Department | Builders at work on what the app does and how it looks, and reviewers checking it. Sonnet writes and Opus reviews, unless you change that in Settings |
 | Marketing & Research | Reports, words and launch plans, and Theo's own desk |
-| Conference Room | Theo planning and the board meeting, ideas on the screen, and the shared notebook. Everyone else talks with you from wherever they are |
+| Conference Room | The meetings you call. Without one, Theo planning and the board meeting. Everyone else talks with you from wherever they are |
 | Break Room and lobby | Whoever is free: with a coffee, asleep on a sofa, at the arcade, dancing, or on a stroll |
 
 Only people at work hold a desk. When a room is full, they take a free seat in another one.
@@ -51,6 +51,19 @@ Outside, a day passes in 24 minutes: the office opens at seven in the morning, a
 Choose anyone in **Talk to**. Mina is the manager: tell her what you need and she gives it to the right person. Everyone else answers for themselves. Someone who is working hears you at their next step and can change course.
 
 Under **Talk**, each person has a chat with just the two of you. The groups are Everyone, Board and Theo, and one for each department. News, such as finished work, goes to Everyone. When you write in a group, one quick run on the lightest model speaks for up to three members who have something to add, so a group costs about as much as a word with Mina. If the answer is in the code or on the web, one member looks and answers there. Asking a group for work starts it, except in Board and Theo, where you can ask for new ideas.
+
+## Meetings in the Conference Room
+
+For working out one idea properly. Click the Conference Room, or open it under **Talk**, and choose who should come: one person, a few, or a whole group. You can also just say it, to a person, in a group or to Mina: "come to the conference room". There are twelve chairs.
+
+- **They stay until you let them leave**, one by one or all together. Until then they get no work, and Theo looks for no ideas while he is in there. The meeting is still there after you close and open the office.
+- **Someone at work finishes first** and then comes. **Bring them now** puts a builder's work aside; it is saved, and they go on with it after the meeting.
+- **They only plan.** They talk, read the code and look on the web, but can't change anything or start work. One agent run speaks for everyone at the table, so a full room costs about as much as a small one.
+- **Write the proposal** turns the meeting into a card under Ideas: what it is, what you settled, what is still open, and the steps. It is on top of the usual three ideas and waits for your yes like any other. Go on talking and ask again to get a new version in its place.
+
+While you hold a meeting, the board gives its views on ideas from wherever it is.
+
+## Hiring
 
 Mina can hire up to six specialists, for one task or until you let them go. Tell her a name and the new person gets exactly that name, in any language; otherwise the agent who brings someone in makes one up. No two people here share a name, and names that were here lately are not used again soon. She can let them go too. An employee with nothing to do uses no tokens. Core members always stay.
 
@@ -79,6 +92,7 @@ Commands run without asking you, after Claude's automatic safety check. Agents c
 | What each role is told | `lib/prompts.mjs` |
 | What each role may run | `lib/agents.mjs`, `KINDS` |
 | How work moves | `lib/office.mjs` |
+| Meetings in the Conference Room | `lib/conference.mjs` |
 | Desks and checks | `lib/workspace.mjs` |
 | Pull requests and merging | `lib/github.mjs` |
 | Starting and closing the app | `app/start.mjs`, `app/main.mjs` |
