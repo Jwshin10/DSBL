@@ -11,6 +11,7 @@ import { nextFlash, zoomBy, zoomPercent, zoomStep, type Flash } from '@/core/cam
 import { roughBy } from '@/core/places';
 import { tuning } from '@/core/tuning';
 import type { Fix } from '@/core/types';
+import { MemoryEditor } from '@/features/editor/MemoryEditor';
 import { useAppActive, useAskForLocation } from '@/features/hooks';
 import type { Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
@@ -21,6 +22,7 @@ import { makeID, openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, darkTheme, Input, Message, PixelBox, PixelDisc, PixelFrame, paperTheme, RoundButton, Screen, space, T, useTheme } from '@/ui';
 import { formatDistance, formatDuration } from '@/ui/format';
+import { DoodleLayer } from '@/ui/pixel/DoodleLayer';
 
 import { VideoPreview } from './VideoPreview';
 
@@ -57,7 +59,13 @@ export function CaptureScreen() {
       {mode === 'note' ? (
         <NoteForm onSave={(d) => setSaving([d])} onClose={() => router.back()} />
       ) : taken ? (
-        <Review draft={taken} covered={saving !== null} onRetake={() => setTaken(null)} onSave={() => setSaving([taken])} />
+        <Review
+          draft={taken}
+          covered={saving !== null}
+          onEdit={(edit) => setTaken({ ...taken, ...edit })}
+          onRetake={() => setTaken(null)}
+          onSave={() => setSaving([taken])}
+        />
       ) : (
         <Camera mode={mode} flash={flash} onFlash={setFlash} onTaken={setTaken} onClose={() => router.back()} />
       )}
@@ -249,19 +257,22 @@ function Camera({
 
   return (
     <GestureHandlerRootView style={styles.camera}>
-      <CameraView
-        ref={view}
-        style={StyleSheet.absoluteFill}
-        mode={mode === 'video' ? 'video' : 'picture'}
-        facing={facing}
-        mute={muted}
-        active={active}
-        zoom={zoom}
-        flash={mode === 'photo' && back ? flash : 'off'}
-        enableTorch={wantsLight && lightDue}
-        onCameraReady={() => setReady(true)}
-        onMountError={() => setFailed(true)}
-      />
+      <View style={styles.viewfinder}>
+        <CameraView
+          ref={view}
+          // iOS crops a photo to the shape of this view, so it has the sensor's own. Video isn't cropped.
+          style={mode === 'photo' ? styles.preview : StyleSheet.absoluteFill}
+          mode={mode === 'video' ? 'video' : 'picture'}
+          facing={facing}
+          mute={muted}
+          active={active}
+          zoom={zoom}
+          flash={mode === 'photo' && back ? flash : 'off'}
+          enableTorch={wantsLight && lightDue}
+          onCameraReady={() => setReady(true)}
+          onMountError={() => setFailed(true)}
+        />
+      </View>
       <GestureDetector gesture={pinch}>
         <View
           collapsable={false}
@@ -362,24 +373,28 @@ function Elapsed({ since }: { since: number }) {
 }
 
 function Review({
-  draft, covered, onRetake, onSave,
+  draft, covered, onEdit, onRetake, onSave,
 }: {
   draft: Draft;
   covered: boolean;
+  onEdit: (edit: Pick<Draft, 'note' | 'doodle'>) => void;
   onRetake: () => void;
   onSave: () => void;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const rough = roughWarning(draft.accuracy);
+  const [editing, setEditing] = useState(false);
   return (
     <Screen
       footer={
         <>
           <Button kind="primary" label={strings.common.save} onPress={onSave} />
+          {draft.kind === 'photo' && <Button icon="pencil" label={strings.capture.editPhoto} onPress={() => setEditing(true)} />}
           <Button kind="plain" label={strings.capture.retake}
             onPress={() => {
               if (draft.kind === 'video') askToDiscard(strings.capture.discardVideo, onRetake);
+              else if (draft.note || draft.doodle) askToDiscard(strings.doodle.discard, onRetake);
               else onRetake();
             }}
           />
@@ -390,12 +405,29 @@ function Review({
       <PixelBox fill={theme.surface} line={theme.line} style={styles.print}>
         {/* Both are shown whole, as when the memory is opened. */}
         {draft.kind === 'photo' ? (
-          <Image source={draft.fileUri} contentFit="contain" style={styles.preview} accessibilityLabel={strings.look.photo} />
+          <View style={styles.preview}>
+            <Image source={draft.fileUri} contentFit="contain" style={StyleSheet.absoluteFill} accessibilityLabel={strings.look.photo} />
+            <DoodleLayer doodle={draft.doodle ?? null} fit="contain" />
+          </View>
         ) : (
           <VideoPreview uri={draft.fileUri!} durationMs={draft.durationMs ?? 0} covered={covered} />
         )}
       </PixelBox>
+      {draft.kind === 'photo' && draft.note && <T center>{draft.note}</T>}
       {rough && <T variant="small" dim>{rough}</T>}
+      {editing && (
+        <MemoryEditor
+          memory={{
+            kind: draft.kind, note: draft.note, doodle: draft.doodle ?? null,
+            mediaUri: draft.fileUri, thumbnailUri: null,
+          }}
+          onDone={(edit) => {
+            setEditing(false);
+            onEdit(edit);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
     </Screen>
   );
 }
@@ -443,6 +475,7 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
 
 const styles = StyleSheet.create({
   camera: { flex: 1, backgroundColor: '#000' },
+  viewfinder: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.xl },

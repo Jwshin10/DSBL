@@ -1,3 +1,4 @@
+import { writeDoodle } from '@/core/doodle';
 import { offset } from '@/core/geo';
 
 import { CancelledError, type AreaDescription } from '../ports';
@@ -125,4 +126,14 @@ test('a new memory has nothing drawn on it', async () => {
   const f = fakes();
   const { memoryID } = await saveMemory(f, photo);
   expect(f.db.first('SELECT doodle FROM memory WHERE id = ?', [memoryID])).toEqual({ doodle: null });
+});
+
+test('keeps what was drawn before saving, and drops what can’t be read', async () => {
+  const f = fakes();
+  const doodle = writeDoodle({ width: 10, height: 10, marks: [{ kind: 'stroke', colour: 0, brush: 0, points: [{ x: 1, y: 1 }] }] });
+  const drawn = (id: string) => f.db.first('SELECT doodle FROM memory WHERE id = ?', [id]);
+  const kept = await saveMemory(f, { ...photo, doodle });
+  expect(drawn(kept.memoryID)).toEqual({ doodle });
+  const dropped = await saveMemory(f, { ...photo, sourceAssetID: 'asset-2', doodle: 'nonsense' });
+  expect(drawn(dropped.memoryID)).toEqual({ doodle: null });
 });
