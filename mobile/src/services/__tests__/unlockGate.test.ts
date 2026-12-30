@@ -187,6 +187,22 @@ test('deleting the last memory removes the place and its files', async () => {
   expect(f.media.files.size).toBe(0);
 });
 
+test('what was just saved can be discarded while locked, leaving the rest', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  const kept = await save();
+  const first = await save();
+  const second = await save();
+  fixAt(900);
+  const files = f.media.files.size;
+  gate.discardJustSaved([first.memoryID, second.memoryID]);
+  expect(f.db.all('SELECT id FROM memory')).toEqual([{ id: kept.memoryID }]);
+  expect(f.media.files.size).toBe(files / 3);
+  expect(gate.getSnapshot().places).toHaveLength(1);
+  gate.discardJustSaved([kept.memoryID]);
+  expect(gate.getSnapshot().places).toEqual([]);
+  expect(f.media.files.size).toBe(0);
+});
+
 test('a locked place can be deleted unseen', async () => {
   const { f, gate, save, fixAt } = await setup();
   const { placeID } = await save();

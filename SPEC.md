@@ -403,7 +403,7 @@ Without these limits, a memory saved at home would notify every evening.
 
 Tapping a place that is locked and not nearby offers **Directions**, which opens a route in Apple Maps. Only a coordinate is sent: no names and nothing about the memory. With far places shown as glows it is the rough area, and the button says **Directions to the area**.
 
-After saving, the screen shows what was saved, each with an edit button beside it, and stays until Done is tapped. After saving to one place, a seal can be stamped on it; choosing is optional. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
+After saving, the screen shows what was saved, each with an edit button beside it, and stays until Done is tapped. Beside Done, **Discard** asks "Are you sure you want to discard this memory?" and, if confirmed, deletes what was just saved (all of it, after a batch). A copy in Photos stays, and a discarded library photo isn't suggested again. After saving to one place, a seal can be stamped on it; choosing is optional. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
 
 There is no search and no list of memories, by design.
 

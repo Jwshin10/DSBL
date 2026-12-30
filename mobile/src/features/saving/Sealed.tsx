@@ -22,7 +22,8 @@ import { SealPicker } from './SealPicker';
 
 /**
  * Shown after saving, until Done is tapped, as away from the place this is the one chance to edit: what was just saved, sealed into its place, each with a
- * button to draw and write on it. With one place, a seal can be stamped on it.
+ * button to draw and write on it. With one place, a seal can be stamped on it. All of it can also be
+ * discarded from here.
  */
 export function Sealed({
   placeIDs, memoryIDs, rough, onDone,
@@ -51,6 +52,8 @@ export function Sealed({
   /** The place a seal can be chosen for; not offered when several were saved to at once. */
   const only = placeIDs.length === 1 ? places[0] : undefined;
   const [chosen, setChosen] = useState<Seal | null>(only?.seal ?? null);
+  /** What the place had before this screen, to put back on discarding. */
+  const [sealBefore] = useState(chosen);
   /** Held here, so an open editor keeps its picture and its work whatever happens behind it. */
   const [editing, setEditing] = useState<OpenMemory | null>(null);
   // They are in the order saved, so if the last one's time is up, all of theirs is.
@@ -85,6 +88,21 @@ export function Sealed({
       if (!(error instanceof LockedError)) throw error;
       cantEdit();
     }
+  }
+
+  function discard() {
+    // An older place stays, so it shouldn't keep a seal chosen for what is thrown away.
+    if (only && chosen !== sealBefore) gate.setSeal(only.id, sealBefore);
+    gate.discardJustSaved(memoryIDs);
+    placesChanged();
+    onDone();
+  }
+
+  function askToDiscard() {
+    Alert.alert(strings.saving.discardTitle(memoryIDs.length), undefined, [
+      { text: strings.common.cancel, style: 'cancel' },
+      { text: strings.saving.discard, style: 'destructive', onPress: discard },
+    ]);
   }
 
   useEffect(() => {
@@ -164,7 +182,10 @@ export function Sealed({
               <SealPicker chosen={chosen} onPick={stamp} />
             </View>
           )}
-          <Button kind="primary" label={strings.common.done} onPress={onDone} />
+          <View style={styles.buttons}>
+            <Button kind="danger" icon="trash" label={strings.saving.discard} onPress={askToDiscard} />
+            <Button kind="primary" label={strings.common.done} onPress={onDone} />
+          </View>
         </View>
       </ScrollView>
       {editing && (
@@ -216,6 +237,8 @@ const OVERHANG = 12;
 const styles = StyleSheet.create({
   fill: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   stage: { alignSelf: 'stretch', alignItems: 'center' },
+  // Wraps with very large text.
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.m, paddingHorizontal: space.l },
   list: { alignSelf: 'stretch', flexGrow: 0 },
   // Room for the seal, which the list would otherwise cut off.
   saved: { flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.m },
