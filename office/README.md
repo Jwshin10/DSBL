@@ -4,6 +4,8 @@ A pixel office where Claude agents build and improve Linger. They find ideas, an
 
 It is a desktop app for making Linger, not part of Linger. Nothing in here is published to Expo Go.
 
+![The office on a working day, with two ideas waiting for an answer](../docs/images/office.webp)
+
 ## Set it up (Windows)
 
 You need [Node.js](https://nodejs.org) 22 or newer, [Git for Windows](https://git-scm.com), and Claude Code signed in on this computer (run `claude` in a terminal once). The office opens and merges pull requests with the GitHub sign-in git has saved; if there is none, run `git push` once and sign in. The window needs Microsoft Edge, which Windows already has, or Google Chrome.

@@ -1,3 +1,7 @@
+# Keep the front page true
+
+`README.md` is what people see first on GitHub. When a change makes something in it wrong, such as what the app does, how to run it or how a pictured screen looks, update it in the same pull request. Its pictures are in `docs/images/`. They show only made-up people, places and photos: never put in real ones.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
