@@ -73,13 +73,20 @@ export function CardFace({
 }
 
 /** Too far away to open. It glows dimmer the further away it is, and says how far to go. */
-export function LockedOrb({ owner, togo, light }: { owner: string; togo: string | null; light: number }) {
+export function LockedOrb({
+  owner, togo, checking, light,
+}: { owner: string; togo: string | null; checking?: boolean; light: number }) {
+  const [line, label] = checking
+    ? [strings.look.checking, strings.look.checkingOrb(owner)]
+    : togo === null
+      ? [strings.look.fetching, strings.look.orb(owner)]
+      : [strings.look.closer(togo), strings.look.lockedOrb(owner, togo)];
   return (
     <Orb
       owner={owner}
-      line={togo === null ? strings.look.fetching : strings.look.closer(togo)}
+      line={line}
       light={light}
-      label={togo === null ? strings.look.orb(owner) : strings.look.lockedOrb(owner, togo)}
+      label={label}
       onPress={() => void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)}
     />
   );
