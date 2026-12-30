@@ -361,6 +361,8 @@ export const strings = {
     characterHint: 'Opens what they left',
     closer: (togo: string) => `${togo} closer to open`,
     lockedOrb: (name: string, togo: string) => `Locked memory from ${name}, ${togo} closer to open`,
+    checking: 'Checking your location…',
+    checkingOrb: (name: string) => `Locked memory from ${name}, checking your location`,
     nothingClose: 'No memories close by. Walk a little and they’ll appear.',
     compassNear: 'The compass isn’t sure yet, so memories close by can’t be shown. Move your phone in a figure of eight, away from metal.',
   },

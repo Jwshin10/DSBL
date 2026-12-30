@@ -34,6 +34,14 @@ export function fixCanUnlock(
   return fix.accuracy <= tuning.fallbackAccuracy && triedFor >= tuning.fallbackAfter;
 }
 
+/**
+ * Within unlocking distance of a place that can be seen but hasn't opened: the GPS is still settling,
+ * so there is nowhere to walk to.
+ */
+export function atSpot(place: { near: boolean; distance: number | null }): boolean {
+  return place.near && place.distance !== null && place.distance <= tuning.unlockRadius;
+}
+
 /** How brightly a place glows: full when it can open, dimmer the further away it is. */
 export function brightness(metres: number): number {
   if (metres <= tuning.unlockRadius) return 1;

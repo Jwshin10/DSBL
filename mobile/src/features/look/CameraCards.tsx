@@ -48,6 +48,8 @@ export type NearPlace = {
   heading: number;
   /** How much closer to get. Null once it's open but its memories haven't arrived. */
   togo: string | null;
+  /** Already there, waiting for the GPS to settle. */
+  checking?: boolean;
   /** How brightly it glows, up to 1. */
   light: number;
 };
@@ -195,7 +197,7 @@ export const CameraCards = memo(function CameraCards({
       ))}
       {orbs.map(({ place, vector }) => (
         <FloatingCard key={place.id} vector={vector} matrix={current} focal={focal} width={width} height={height}>
-          <LockedOrb owner={place.owner ?? me} togo={place.togo} light={place.light} />
+          <LockedOrb owner={place.owner ?? me} togo={place.togo} checking={place.checking} light={place.light} />
         </FloatingCard>
       ))}
       {cardGlows}

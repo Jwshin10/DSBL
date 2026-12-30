@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { howLongAgo } from '@/core/dates';
 import { bearing } from '@/core/geo';
 import { tuning } from '@/core/tuning';
-import { brightness } from '@/core/unlock';
+import { atSpot, brightness } from '@/core/unlock';
 import { useAppActive, useData, useGate, useScreenReader } from '@/features/hooks';
 import { clock, loadFriendPlace, settings } from '@/services/app';
 import { aimAvailable } from '@/services/native/aim';
@@ -45,6 +45,7 @@ export function LookScreen() {
         heading: bearing(fix, p.coordinate),
         togo: p.near ? formatToGo(p.distance!) : null,
         light: p.near ? brightness(p.distance!) : 1,
+        checking: atSpot(p),
       }));
     },
     [fix, places],
@@ -123,7 +124,11 @@ export function LookScreen() {
         <Screen center>
           <Message
             title={closest ? strings.map.closeTitle : strings.look.lockedTitle}
-            body={closest?.togo ? strings.look.closer(closest.togo) : strings.look.lockedBody}
+            body={
+              closest?.checking
+                ? strings.look.checking
+                : closest?.togo ? strings.look.closer(closest.togo) : strings.look.lockedBody
+            }
           >
             {cameraOff && (
               <>

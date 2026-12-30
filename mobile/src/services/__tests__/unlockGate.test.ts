@@ -1,5 +1,6 @@
 import { offset } from '@/core/geo';
 import { tuning } from '@/core/tuning';
+import { atSpot } from '@/core/unlock';
 import { getSetting } from '@/db/settings';
 
 import { saveMemory } from '../saveMemory';
@@ -377,4 +378,16 @@ describe('editing what was just saved', () => {
     gate.editJustSaved(memoryID, { note: 'x', doodle });
     expect(f.db.first('SELECT note, doodle FROM memory')).toEqual({ note: 'x', doodle });
   });
+});
+
+test('at the spot with a rough fix, it is checking until the fallback accuracy opens it', async () => {
+  const { gate, save, fixAt } = await setup();
+  await save();
+  const place = () => gate.getSnapshot().places[0]!;
+  fixAt(14, 18);
+  expect(atSpot(place())).toBe(false);
+  fixAt(5, 18);
+  expect([atSpot(place()), place().open]).toEqual([true, false]);
+  for (let i = 0; i < tuning.fallbackAfter / 1000; i++) fixAt(5, 18);
+  expect([atSpot(place()), place().open]).toEqual([false, true]);
 });

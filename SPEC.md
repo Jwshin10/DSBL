@@ -210,6 +210,8 @@ If several places are in range, all of them open, nearest first.
 
 From 10 m to 100 m a place stays locked but can be seen: Look around shows one orb in its direction, with its owner's name and how much closer to get. It dims with distance and can't be opened. This needs a fix accurate to 25 m.
 
+Within 10 m of a place that hasn't opened yet, because the GPS is still settling, the app says it is checking your location instead of how much closer to get.
+
 ### Enforcing it
 
 - One module, `unlockGate`, decides whether a place is open. It is the only code that hands out media, thumbnails, notes or dates to the interface. Screens never query memories directly.

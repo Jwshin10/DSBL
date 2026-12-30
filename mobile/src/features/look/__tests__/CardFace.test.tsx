@@ -55,3 +55,10 @@ test('an orb too far away says how far to go and stays an orb', async () => {
   await fireEvent.press(screen.getByLabelText(strings.look.lockedOrb('sam', '8 m')));
   expect(screen.getByText('sam')).toBeTruthy();
 });
+
+test('an orb at the spot says the location is being checked, not how far to go', async () => {
+  await render(<LockedOrb owner="sam" togo="1 m" checking light={1} />);
+  expect(screen.getByText(strings.look.checking)).toBeTruthy();
+  expect(screen.getByLabelText(strings.look.checkingOrb('sam'))).toBeTruthy();
+  expect(screen.queryByText(strings.look.closer('1 m'))).toBeNull();
+});

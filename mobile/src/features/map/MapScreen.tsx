@@ -9,6 +9,7 @@ import { isShown } from '@/core/friends';
 import { areaGlows, GLOW_LEAST, inSight, shownAt } from '@/core/glows';
 import { iconScale, nearestOnScreen, pointsPerMetre, regionAround } from '@/core/mapFrame';
 import { tuning } from '@/core/tuning';
+import { atSpot } from '@/core/unlock';
 import type { Coordinate } from '@/core/types';
 import { useData, useFriends, useGate, useLocationState } from '@/features/hooks';
 import { useMoments } from '@/features/suggestions/moments';
@@ -334,7 +335,7 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
       <Card>
         <View style={{ gap: 2 }}>
           <T variant="heading">{strings.map.closeTitle}</T>
-          <T dim>{strings.map.closeBody(formatToGo(close.distance!))}</T>
+          <T dim>{atSpot(close) ? strings.look.checking : strings.map.closeBody(formatToGo(close.distance!))}</T>
         </View>
         <Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />
       </Card>
