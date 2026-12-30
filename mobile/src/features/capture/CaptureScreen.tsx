@@ -27,6 +27,7 @@ import { DoodleLayer } from '@/ui/pixel/DoodleLayer';
 import { VideoPreview } from './VideoPreview';
 
 type Mode = 'photo' | 'video' | 'note';
+type Facing = 'back' | 'front';
 
 const FLIP_SIZE = 56;
 const SHUTTER = 80;
@@ -41,6 +42,7 @@ export function CaptureScreen() {
   const [saving, setSaving] = useState<Draft[] | null>(null);
   // Held here so a retake in a dark room keeps it.
   const [flash, setFlash] = useState<Flash>('off');
+  const [facing, setFacing] = useState<Facing>('back');
 
   // So "I'm here now" and the current location work when this is the first thing used.
   useAskForLocation();
@@ -67,7 +69,22 @@ export function CaptureScreen() {
           onSave={() => setSaving([taken])}
         />
       ) : (
-        <Camera mode={mode} flash={flash} onFlash={setFlash} onTaken={setTaken} onClose={() => router.back()} />
+        <Camera
+          // Starts afresh for the other mode: ready, zoom and the wait for the microphone.
+          key={mode}
+          mode={mode}
+          onMode={(next) => {
+            // "On" is a constant light in video, which shouldn't come on by surprise.
+            setFlash('off');
+            router.setParams({ mode: next });
+          }}
+          facing={facing}
+          onFacing={setFacing}
+          flash={flash}
+          onFlash={setFlash}
+          onTaken={setTaken}
+          onClose={() => router.back()}
+        />
       )}
       {saving && <SaveFlow inline drafts={saving} onFinish={onFinish} onCancel={() => setSaving(null)} />}
     </View>
@@ -109,9 +126,12 @@ function askToDiscard(title: string, discard: () => void) {
 }
 
 function Camera({
-  mode, flash, onFlash, onTaken, onClose,
+  mode, onMode, facing, onFacing, flash, onFlash, onTaken, onClose,
 }: {
   mode: 'photo' | 'video';
+  onMode: (mode: 'photo' | 'video') => void;
+  facing: Facing;
+  onFacing: (facing: Facing) => void;
   /** For video, anything but off keeps the light on. */
   flash: Flash;
   onFlash: (flash: Flash) => void;
@@ -125,7 +145,6 @@ function Camera({
   const [microphone, askForMicrophone] = useMicrophonePermissions();
   const view = useRef<CameraView>(null);
   const aim = useRef<AimReading | null>(null);
-  const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [recordingSince, setRecordingSince] = useState<number | null>(null);
@@ -322,6 +341,22 @@ function Camera({
         )}
         {failed && <T color="#fff" center>{strings.capture.failed}</T>}
         {muted && <T variant="small" color="#fff" center>{strings.capture.microphoneDenied}</T>}
+        {!busy && (
+          <View style={styles.modes}>
+            {(['photo', 'video'] as const).map((choice) => (
+              <Button
+                key={choice}
+                label={strings.capture.modes[choice]}
+                theme={darkTheme}
+                selected={mode === choice}
+                onPress={() => {
+                  if (choice !== mode) onMode(choice);
+                }}
+                style={styles.mode}
+              />
+            ))}
+          </View>
+        )}
         <View style={styles.controls}>
           {/* As wide as the switch button, so the shutter stays centred. */}
           <View style={{ width: FLIP_SIZE }} />
@@ -347,7 +382,7 @@ function Camera({
             icon="flip" size={FLIP_SIZE} theme={darkTheme} background={darkTheme.raised}
             label={strings.capture.flip} disabled={busy}
             onPress={() => {
-              setFacing(back ? 'front' : 'back');
+              onFacing(back ? 'front' : 'back');
               setZoom(0);
             }}
           />
@@ -484,6 +519,8 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
+  modes: { flexDirection: 'row', gap: space.s },
+  mode: { width: 128 },
   zoom: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
   shutter: { width: SHUTTER, height: SHUTTER, alignItems: 'center', justifyContent: 'center' },
   elapsed: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: 12, paddingVertical: 6 },

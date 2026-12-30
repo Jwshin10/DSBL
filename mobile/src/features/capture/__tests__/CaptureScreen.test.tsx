@@ -19,7 +19,10 @@ let mockFixArrived: () => void = () => undefined;
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ mode: mockMode }),
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({
+    back: mockBack,
+    setParams: ({ mode }: { mode: string }) => (mockMode = mode),
+  }),
 }));
 let mockActive = true;
 let mockCamera: { zoom: number; flash: string; enableTorch: boolean };
@@ -364,6 +367,37 @@ describe('the video light', () => {
     await tap(strings.capture.retake);
     await answer(strings.capture.discard);
     await relights();
+  });
+});
+
+describe('the Photo / Video switch', () => {
+  beforeEach(() => {
+    mockMode = 'photo';
+    jest.useFakeTimers();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  test('changes what the shutter does, keeping the camera and turning the light off', async () => {
+    await render(<CaptureScreen />);
+    await tap(strings.capture.flip);
+    await tap(strings.capture.flip);
+    await tap(strings.capture.flash.off);
+    await tap(strings.capture.flip);
+    await tap(strings.capture.modes.video);
+    await screen.rerender(<CaptureScreen />);
+    expect(screen.getByRole('button', { name: strings.capture.record })).toBeTruthy();
+    expect(mockCamera).toMatchObject({ facing: 'front' });
+    await tap(strings.capture.flip);
+    await wait();
+    expect(screen.getByRole('button', { name: strings.capture.light.off })).toBeTruthy();
+    expect(mockCamera.enableTorch).toBe(false);
+  });
+
+  test('is hidden while recording', async () => {
+    mockMode = 'video';
+    await render(<CaptureScreen />);
+    await tap(strings.capture.record);
+    expect(screen.queryByRole('button', { name: strings.capture.modes.photo })).toBeNull();
   });
 });
 
