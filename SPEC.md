@@ -331,7 +331,7 @@ This is the heart of the app. When a place is open or within 100 m, the main but
 - If the compass is poor when the view opens, use the arc for everything and say how to improve it. Move cards to their own places once it gets better, but never back: the gyroscope holds the view steady.
 - Show thumbnails on cards and load full media only when tapped. Play one video at a time.
 - Stop the camera and sensors when the view closes or the app leaves the foreground. The camera stays on when a place locks, so people can walk on to the next. If the user is watching a memory when it locks, let them finish it.
-- **Without the camera:** if permission is denied, sensors are unavailable, or the user prefers it, show the open memories as a simple full-screen gallery, oldest to newest by capture date. VoiceOver users get this by default.
+- **Without the camera:** if permission is denied, sensors are unavailable, or the user prefers it, show the open memories as a simple full-screen gallery, oldest to newest by capture date. VoiceOver users get this by default. If the camera was refused, the gallery says it is off for Linger, with an Open Settings button (not for those who prefer the gallery or use VoiceOver).
 
 True AR, where cards stay fixed as you walk around them, could come later. It needs a package that doesn't run in Expo Go.
 

@@ -20,12 +20,14 @@ import { NoteCaption } from './NoteCaption';
 
 /** One open memory, full screen. Only the `active` one plays. */
 export function MemoryPage({
-  memory, active, onZoom, children,
+  memory, active, onZoom, children, notice,
 }: {
   memory: OpenMemory;
   active: boolean;
   onZoom?: (zoomed: boolean) => void;
   children?: React.ReactNode;
+  /** Shown under everything else at the bottom, and given room below a long note. */
+  notice?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const date = useMemo(() => formatDate(memory.capturedAt, memory.timeZoneID), [memory.capturedAt, memory.timeZoneID]);
@@ -64,7 +66,7 @@ export function MemoryPage({
         </>
       )}
       {isNote && (
-        <ScrollView contentContainerStyle={styles.note} style={{ marginTop: insets.top + 60 }}>
+        <ScrollView contentContainerStyle={[styles.note, !!notice && styles.aboveNotice]} style={{ marginTop: insets.top + 60 }}>
           <T style={styles.noteText} color={darkTheme.text}>{memory.note}</T>
           {shown && <DoodlePaper doodle={memory.doodle} style={styles.paper} />}
         </ScrollView>
@@ -92,6 +94,7 @@ export function MemoryPage({
           )}
         </View>
         <HoldPage.Provider value={setHeld}>{children}</HoldPage.Provider>
+        {notice}
       </View>
     </View>
   );
@@ -134,5 +137,6 @@ const styles = StyleSheet.create({
   paper: { marginTop: space.l },
   shadow: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
   note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 180 },
+  aboveNotice: { paddingBottom: 270 },
   noteText: { fontSize: 24, lineHeight: 33 },
 });

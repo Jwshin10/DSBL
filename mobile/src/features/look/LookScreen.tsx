@@ -11,6 +11,7 @@ import { brightness } from '@/core/unlock';
 import { useAppActive, useData, useGate, useScreenReader } from '@/features/hooks';
 import { clock, loadFriendPlace, settings } from '@/services/app';
 import { aimAvailable } from '@/services/native/aim';
+import { openPhoneSettings } from '@/services/native/system';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { Button, darkTheme, Message, RoundButton, Screen, space, T } from '@/ui';
@@ -48,7 +49,7 @@ export function LookScreen() {
     },
     [fix, places],
   );
-  const [camera, askForCamera] = useCameraPermissions();
+  const [camera, askForCamera, readCamera] = useCameraPermissions();
   const [sensors, setSensors] = useState<boolean | null>(null);
   /** The user's choice on this visit. */
   const [chosen, setChosen] = useState<'camera' | 'gallery' | null>(null);
@@ -64,6 +65,10 @@ export function LookScreen() {
 
   const wantsGallery = chosen ? chosen === 'gallery' : preferGallery || screenReader;
   const cameraOn = camera?.granted ?? false;
+  // It may have been turned on in iPhone Settings meanwhile.
+  useEffect(() => {
+    if (active) void readCamera();
+  }, [active, readCamera]);
   useEffect(() => {
     if (!wantsGallery && cameraOn && sensors === null) void aimAvailable().then(setSensors);
   }, [cameraOn, sensors, wantsGallery]);
@@ -81,7 +86,10 @@ export function LookScreen() {
   const from = page * tuning.cardsPerSet;
   const shown = useMemo(() => memories.slice(from, from + tuning.cardsPerSet), [from, memories]);
 
-  const gallery = wantsGallery || camera?.canAskAgain === false && !cameraOn || sensors === false;
+  const refused = camera?.canAskAgain === false && !cameraOn;
+  const gallery = wantsGallery || refused || sensors === false;
+  // Someone who prefers the gallery, or uses VoiceOver, isn't missing the camera.
+  const cameraOff = refused && !preferGallery && !screenReader;
   const empty = memories.length === 0;
   const asking = !gallery && camera !== null && !cameraOn;
 
@@ -117,6 +125,12 @@ export function LookScreen() {
             title={closest ? strings.map.closeTitle : strings.look.lockedTitle}
             body={closest?.togo ? strings.look.closer(closest.togo) : strings.look.lockedBody}
           >
+            {cameraOff && (
+              <>
+                <T center>{strings.look.cameraOff}</T>
+                <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
+              </>
+            )}
             {canSwitch && <Button kind="primary" label={strings.look.camera} onPress={() => setChosen('camera')} />}
             <Button kind={canSwitch ? 'plain' : 'primary'} label={strings.common.done} onPress={() => router.back()} />
           </Message>
@@ -133,7 +147,7 @@ export function LookScreen() {
         </Screen>
       );
     }
-    if (gallery) return <Gallery memories={memories} ages={memories.map(ago).join()} />;
+    if (gallery) return <Gallery memories={memories} ages={memories.map(ago).join()} cameraOff={cameraOff} />;
     if (!camera || sensors === null) return <View style={{ flex: 1, backgroundColor: '#000' }} />;
     // Leaving the app stops the camera and the sensors.
     if (!active) return <View style={{ flex: 1, backgroundColor: '#000' }} />;

@@ -335,6 +335,7 @@ export const strings = {
     askBody: 'The camera shows what’s in front of you, with your memories over it. Nothing is recorded.',
     allowCamera: 'Allow camera',
     useGallery: 'Use the gallery instead',
+    cameraOff: 'The camera is off for Linger',
     lockedTitle: 'This place has locked',
     lockedBody: 'Come back to open it again.',
     from: (name: string) => `From ${name}`,
