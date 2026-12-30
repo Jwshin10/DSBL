@@ -340,6 +340,7 @@ True AR, where cards stay fixed as you walk around them, could come later. It ne
 The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 - New captures use the current time, location and camera direction.
+- The photo camera is framed at 3:4 upright, the sensor's own shape, so the saved photo is exactly what was framed and isn't cropped to the screen's.
 - Videos can be up to 3 minutes.
 - Nothing is edited before saving. A note memory is made by writing its words; a photo or video is kept or retaken. Editing comes after (see **Editing** in section 11).
 - Pinch the camera to zoom in, up to a few times. While zoomed a label says how far and a tap on it resets. VoiceOver adjusts the zoom on the picture. Switching cameras resets it.

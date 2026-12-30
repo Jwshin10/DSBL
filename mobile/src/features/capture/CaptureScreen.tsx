@@ -249,19 +249,22 @@ function Camera({
 
   return (
     <GestureHandlerRootView style={styles.camera}>
-      <CameraView
-        ref={view}
-        style={StyleSheet.absoluteFill}
-        mode={mode === 'video' ? 'video' : 'picture'}
-        facing={facing}
-        mute={muted}
-        active={active}
-        zoom={zoom}
-        flash={mode === 'photo' && back ? flash : 'off'}
-        enableTorch={wantsLight && lightDue}
-        onCameraReady={() => setReady(true)}
-        onMountError={() => setFailed(true)}
-      />
+      <View style={styles.viewfinder}>
+        <CameraView
+          ref={view}
+          // iOS crops a photo to the shape of this view, so it has the sensor's own. Video isn't cropped.
+          style={mode === 'photo' ? styles.preview : StyleSheet.absoluteFill}
+          mode={mode === 'video' ? 'video' : 'picture'}
+          facing={facing}
+          mute={muted}
+          active={active}
+          zoom={zoom}
+          flash={mode === 'photo' && back ? flash : 'off'}
+          enableTorch={wantsLight && lightDue}
+          onCameraReady={() => setReady(true)}
+          onMountError={() => setFailed(true)}
+        />
+      </View>
       <GestureDetector gesture={pinch}>
         <View
           collapsable={false}
@@ -443,6 +446,7 @@ function NoteForm({ onSave, onClose }: { onSave: (d: Draft) => void; onClose: ()
 
 const styles = StyleSheet.create({
   camera: { flex: 1, backgroundColor: '#000' },
+  viewfinder: { ...StyleSheet.absoluteFill, justifyContent: 'center' },
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   bottom: { position: 'absolute', left: space.m, right: space.m, alignItems: 'center', gap: space.m },
   controls: { flexDirection: 'row', alignItems: 'center', gap: space.xl },

@@ -1,7 +1,7 @@
 import 'react-native-gesture-handler/jestSetup';
 
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, StyleSheet, type AlertButton } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
@@ -332,4 +332,10 @@ describe('the video light', () => {
     await answer(strings.capture.discard);
     await relights();
   });
+});
+
+test('a photo is framed in the sensor\'s shape, so it is not cropped to the tall screen', async () => {
+  mockMode = 'photo';
+  await render(<CaptureScreen />);
+  expect(StyleSheet.flatten((mockCamera as unknown as { style: object }).style)).toMatchObject({ aspectRatio: 3 / 4 });
 });
