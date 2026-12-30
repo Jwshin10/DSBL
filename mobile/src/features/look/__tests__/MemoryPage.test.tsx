@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
+import { captionBacking, darkTheme } from '@/ui/theme';
 
 import { MemoryPage } from '../MemoryPage';
 
@@ -59,4 +60,29 @@ test.each(['photo', 'video', 'note'] as const)('a drawing on a %s can be hidden 
 test('a memory without a drawing has no button for it', async () => {
   await render(<MemoryPage memory={memory} active />);
   expect(screen.queryByRole('button', { name: strings.doodle.hide })).toBeNull();
+});
+
+const backings = () => screen.queryAllByTestId('caption-backing', { includeHiddenElements: true });
+
+test.each(['photo', 'video'] as const)('the note and date on a %s share one dark label', async (kind) => {
+  await render(<MemoryPage memory={{ ...memory, kind }} active />);
+  expect(backings()).toHaveLength(1);
+});
+
+test('a note memory, already on black, has no label', async () => {
+  await render(<MemoryPage memory={{ ...memory, kind: 'note' }} active />);
+  expect(backings()).toHaveLength(0);
+});
+
+test('the label over white leaves the text at 4.5:1 or better', () => {
+  const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const luminance = (rgb: number[]) => {
+    const [r, g, b] = rgb.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const { fill, opacity } = captionBacking;
+  const behind = luminance(channels(fill).map((c) => c * opacity + 255 * (1 - opacity)));
+  for (const text of [darkTheme.text, '#FFFFFF']) {
+    expect((luminance(channels(text)) + 0.05) / (behind + 0.05)).toBeGreaterThanOrEqual(4.5);
+  }
 });

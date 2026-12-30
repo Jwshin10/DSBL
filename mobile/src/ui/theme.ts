@@ -66,6 +66,11 @@ export function useTheme(): Theme {
 
 /** Over the camera and photos the look is always dark. */
 export const darkTheme = dark;
+/**
+ * The label behind the words over a photo or video. Its opacity is for the whole frame, never the
+ * words. The text stays at 4.5:1 or better even over pure white.
+ */
+export const captionBacking = { fill: dark.surface, line: dark.line, opacity: 0.8 } as const;
 /** Printed photos and notes are on paper, whatever the mode. */
 export const paperTheme = light;
 

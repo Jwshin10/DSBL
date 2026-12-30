@@ -1,13 +1,18 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { strings } from '@/strings';
 import { Button, darkTheme, PixelBox, space, T } from '@/ui';
 
+import { CaptionBacking } from './CaptionBacking';
+
 const LINES = 2;
 
-/** A note under its photo or video: two lines, and the rest on request. */
-export function NoteCaption({ note, active }: { note: string; active: boolean }) {
+/**
+ * A note under its photo or video: two lines, and the rest on request. `children` share its
+ * backing, or get their own while the whole note is open in its panel.
+ */
+export function NoteCaption({ note, active, children }: { note: string; active: boolean; children?: ReactNode }) {
   const { height } = useWindowDimensions();
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -23,11 +28,12 @@ export function NoteCaption({ note, active }: { note: string; active: boolean })
           </ScrollView>
         </PixelBox>
         <Button theme={darkTheme} label={strings.look.showLess} onPress={() => setOpen(false)} style={styles.button} />
+        {children && <CaptionBacking>{children}</CaptionBacking>}
       </>
     );
   }
   return (
-    <>
+    <CaptionBacking>
       <View>
         <T color="#fff" numberOfLines={LINES} style={styles.shadow}>{note}</T>
         {/* The text above only reports the lines it shows, so an unseen full copy counts them all. */}
@@ -44,7 +50,8 @@ export function NoteCaption({ note, active }: { note: string; active: boolean })
       {long && (
         <Button theme={darkTheme} label={strings.look.readMore} onPress={() => setOpen(true)} style={styles.button} />
       )}
-    </>
+      {children}
+    </CaptionBacking>
   );
 }
 
