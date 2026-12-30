@@ -102,8 +102,6 @@ export function createUnlockGate(deps: {
   const friendOpened = createSignal<string>();
   /** Places seen from outside since launch, so opening them counts as a return. */
   const seenFromOutside = new Set<string>();
-  /** Places come back to and not left since. Stepping in and out isn't another return. */
-  const welcomed = new Set<string>();
   // Fixes arrive every second, but what is stored rarely changes.
   const ownPlaces = remember(db, ['place'], () => places.allPlaces(db));
   const sharedPlaces = remember(db, ['friendPlace'], () => friendPlaces(db));
@@ -176,7 +174,8 @@ export function createUnlockGate(deps: {
         places.setPlaceTime(db, place.id, 'lastOpenedAt', now);
         const isReturn =
           seenFromOutside.has(place.id) ||
-          (!welcomed.has(place.id) && now - place.createdAt > tuning.minimumAway);
+          // Stored, so opening the app again without having left isn't another return.
+          now - Math.max(place.createdAt, place.lastOpenedAt ?? 0) > tuning.minimumAway;
         if (isReturn) {
           if (place.firstReturnAt === null) {
             places.setPlaceTime(db, place.id, 'firstReturnAt', now);
@@ -192,10 +191,7 @@ export function createUnlockGate(deps: {
       if (place.openedAt === null) setFriendPlaceOpened(db, place.id, now);
       reached.push(place.id);
     }
-    for (const id of step.opened) {
-      seenFromOutside.delete(id);
-      welcomed.add(id);
-    }
+    for (const id of step.opened) seenFromOutside.delete(id);
     for (const place of all) {
       if (
         !lock.openIDs.includes(place.id) &&
@@ -203,7 +199,6 @@ export function createUnlockGate(deps: {
         distance(place, fix) > tuning.awayDistance
       ) {
         seenFromOutside.add(place.id);
-        welcomed.delete(place.id);
       }
     }
     publish();
@@ -240,7 +235,6 @@ export function createUnlockGate(deps: {
     begin() {
       running = true;
       fix = null;
-      welcomed.clear();
       lock = startTrying(clock.now());
       publish();
     },

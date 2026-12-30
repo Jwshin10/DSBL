@@ -65,6 +65,8 @@ export function formatTime(ms: number): string {
 }
 
 function format(ms: number, options: Intl.DateTimeFormatOptions, timeZone?: string): string {
+  // What a friend's phone sent could be anything, and this fails for a date that can't be.
+  if (Number.isNaN(new Date(ms).getTime())) return '';
   try {
     return formatter(ms, options, timeZone).format(ms);
   } catch {

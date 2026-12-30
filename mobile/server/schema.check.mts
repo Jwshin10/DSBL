@@ -1,5 +1,5 @@
 /**
- * Runs supabase/schema.sql, then profiles.sql and doodles.sql, in a real Postgres and checks who can see what, calling it the way
+ * Runs supabase/schema.sql, then profiles.sql, doodles.sql and limits.sql, in a real Postgres and checks who can see what, calling it the way
  * the app does: as the `authenticated` role with one person's ID.
  *
  * `npm run test:server`. Uses Node's test runner, because Jest can't load the embedded Postgres.
@@ -20,7 +20,7 @@ const SUPABASE = `
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (id serial, bucket_id text, name text);
+  create table storage.objects (id serial, bucket_id text, name text, metadata jsonb);
   alter table storage.objects enable row level security;
   grant all on storage.objects to anon, authenticated;
   grant usage on all sequences in schema storage to authenticated;
@@ -72,6 +72,8 @@ before(async () => {
   await run('profiles.sql');
   await run('doodles.sql');
   await run('doodles.sql');
+  await run('limits.sql');
+  await run('limits.sql');
 });
 after(() => db.close());
 
@@ -189,6 +191,62 @@ describe('nearby', () => {
     await befriend(ANA, BEN, 'ben', 'ana');
     expect(await look(ANA, 51)).toEqual([]);
   });
+
+  test('gives away no more than a rough area, wherever someone asks from', async () => {
+    // Standing anywhere in the same area, Ana is found from exactly the same spots.
+    const found = async (at: number) => {
+      await look(ANA, at);
+      const seen: boolean[] = [];
+      for (let i = -30; i <= 30; i += 5) {
+        await db.exec('delete from linger.nearby_use');
+        seen.push((await look(BEN, 51 + i * STEP / 10)).length > 0);
+      }
+      return seen;
+    };
+    const cell = Math.round(51 / 0.0007) * 0.0007;
+    const seen = await found(cell - 0.0003);
+    expect(seen).toContain(true);
+    expect(seen).toContain(false);
+    expect(await found(cell + 0.0003)).toEqual(seen);
+  });
+
+  test('always finds two people who stand together', async () => {
+    for (let i = 0; i < 40; i++) {
+      await db.exec('delete from linger.nearby_use');
+      const [lat, lon] = [37.5 + i * 0.000137, 127 + i * 0.000191];
+      await as(ANA, 'select * from nearby_people($1, $2)', [lat, lon]);
+      // About 45 m away.
+      expect(await as(BEN, 'select * from nearby_people($1, $2)', [lat + 0.0003, lon + 0.0003])).toHaveLength(1);
+    }
+  });
+
+  test('stops someone who looks from spot after spot, but not someone who stays', async () => {
+    for (let i = 0; i < 100; i++) await look(BEN, 51 + (i % 2) * 0.0004);
+    for (let i = 0; i < 60; i++) await look(ANA, 40 + i * 0.01);
+    await expect(look(ANA, 45)).rejects.toThrow('too_many_spots');
+    await call(ANA, 'stop_nearby()');
+    await expect(look(ANA, 45)).rejects.toThrow('too_many_spots');
+    await db.exec("update linger.nearby_use set since = now() - interval '25 hours'");
+    expect(await look(ANA, 45)).toEqual([]);
+  });
+});
+
+describe('storage', () => {
+  const add = (who: string, name: string, size: number) =>
+    as(who, "insert into storage.objects (bucket_id, name, metadata) values ('memories', $1, $2)", [`${who}/${name}`, { size }]);
+
+  test('has a limit for each person, and room again after removing something', async () => {
+    const limit = 200 * 1024 * 1024;
+    expect(Number(await call(ANA, 'storage_left()'))).toBe(limit);
+    await add(ANA, 'a/media.jpg', limit - 1);
+    expect(Number(await call(ANA, 'storage_left()'))).toBe(1);
+    await add(ANA, 'b/media.jpg', 10);
+    expect(Number(await call(ANA, 'storage_left()'))).toBe(0);
+    await expect(add(ANA, 'c/media.jpg', 1)).rejects.toThrow('row-level security');
+    await add(BEN, 'a/media.jpg', 1);
+    await as(ANA, 'delete from storage.objects where name = $1', [`${ANA}/a/media.jpg`]);
+    await add(ANA, 'c/media.jpg', 1);
+  });
 });
 
 describe('sharing', () => {
@@ -264,6 +322,29 @@ describe('sharing', () => {
     await share([BEN], { note: 'edited' });
     expect(await as(BEN, 'select * from friend_places()')).toEqual([]);
     expect((await db.query('select reporter, note from linger.report')).rows).toEqual([{ reporter: BEN, note: 'secret' }]);
+  });
+
+  test('a reported photo stays until the report is dealt with, and can be reported once', async () => {
+    const files = async () => (await db.query('select name from storage.objects')).rows;
+    for (const path of [memory().media_path, memory().thumbnail_path]) {
+      await as(ANA, "insert into storage.objects (bucket_id, name) values ('memories', $1)", [path]);
+    }
+    await share([BEN]);
+    await call(BEN, 'report_memory($1)', [MEMORY]);
+    await call(BEN, 'report_memory($1)', [MEMORY]);
+    expect((await db.query('select id from linger.report')).rows).toHaveLength(1);
+    await as(ANA, 'delete from storage.objects');
+    await call(ANA, 'remove_memories()');
+    expect(await files()).toEqual([{ name: memory().media_path }]);
+    await db.exec('delete from linger.report');
+    await as(ANA, 'delete from storage.objects');
+    expect(await files()).toEqual([]);
+  });
+
+  test('dates no phone can show are refused', async () => {
+    for (const captured_at of [9e15, -9e15]) {
+      await expect(share([BEN], { captured_at })).rejects.toThrow('saved_memory_date');
+    }
   });
 
   test('deleting an account removes everything of theirs', async () => {

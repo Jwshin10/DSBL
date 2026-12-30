@@ -17,13 +17,13 @@ import { HoldPage } from './holdPage';
 
 const look = { size: 46, theme: darkTheme, background: darkTheme.raised };
 
-/** Runs a change that needs the place to still be open. */
-export function whileOpen(change: () => void) {
+/** Runs a change that needs the place to still be open. Otherwise says why it can't be made. */
+export function whileOpen(change: () => void, title: string = strings.look.lockedTitle, body: string = strings.memory.lockedNow) {
   try {
     change();
   } catch (error) {
     if (!(error instanceof LockedError)) throw error;
-    Alert.alert(strings.look.lockedTitle, strings.memory.lockedNow);
+    Alert.alert(title, body);
   }
 }
 

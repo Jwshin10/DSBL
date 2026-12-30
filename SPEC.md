@@ -37,7 +37,7 @@ The app is built by two people, one on Windows and one on a Mac. Everything here
 | Media | `expo-image`, `expo-video`, `expo-image-manipulator` |
 | Notifications | `expo-notifications`, local only |
 | Background work | `expo-task-manager`, `expo-background-task` |
-| Friends' server | Supabase: `supabase/schema.sql`, then `profiles.sql`, called with `@supabase/supabase-js` |
+| Friends' server | Supabase: `supabase/schema.sql`, then `profiles.sql`, `doodles.sql` and `limits.sql`, called with `@supabase/supabase-js` |
 | Animation | `react-native-reanimated`, `expo-haptics` |
 | Tests | Jest with `jest-expo` |
 
@@ -465,13 +465,14 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
 - Everyone with an account has a pixel avatar. After choosing a username they get one made for them, to keep, shuffle or change part by part, and they can change it later. Until they choose, it is worked out from their account's ID, so it is the same on every phone. The choice is saved as a short code (`core/avatar.ts`) and drawn by the app (`ui/pixel/avatarParts.ts`); no pictures are uploaded.
 - Friends also see each other's bio (160 characters) and since when they are friends. People with an open request, or in Nearby, see only the avatar and username. How many memories someone has is shown to nobody else.
-- **Nearby** works only while both people have it open. It shows usernames and avatars, never distances or positions, and the server forgets a position after 30 seconds.
+- **Nearby** works only while both people have it open. It shows usernames and avatars, never distances or positions, and the server forgets a position after 30 seconds. The server rounds positions to areas of about 80 m, and each person can look from 60 spots a day, so nobody can work out where someone is more closely than that.
 - When saving, someone with friends chooses who to share with. "Keep to myself" is the default. It can be changed later, while the place is open.
 - The same screen shows the place's name and offers to change it, whether or not a friend is chosen. Once one is, it says that friends will see it. There is one name, for the owner and friends alike. Your own places can also be renamed from any open memory, or from the map at any time. A place saved offline says its name will be added later, and can be named there and then.
 - A friend sees a pin with the sender's name, the place's name and the number of memories. The content follows the same lock: the server sends it only for a position at the place, and it is fetched on arrival, so it needs a connection.
 - A friend's profile lists what is shared with them by you: place name, number of memories and a map button, never the content. Sharing can be stopped there, per place or all at once, from anywhere. The friendship and what they shared stay. Until the server has been told, the place says it is still stopping.
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
-- A friend can remove a place from their map or report a memory.
+- A friend can remove a place from their map or report a memory. A reported photo or video stays on the server until the report has been dealt with, even if its owner deletes it.
+- Each person can keep 200 MB on the server (`supabase/limits.sql`). What doesn't fit stays on the phone, the app says so, and it is sent once there is room.
 - A username or bio with an offensive word is refused. In what a friend shares, such words in notes and place names are starred out on the phone that receives them, because the server's copy can also be the owner's backup. The user's own memories are never changed. The list is short and errs toward leaving words alone (`core/words.ts`). Pictures and drawings aren't checked: reporting and blocking are for those.
 - There is also a sign-in with a password, for accounts given one by hand in Supabase, such as the one for Apple's reviewer, who can't receive a code.
 - Arrival alerts cover only the user's own places.
@@ -483,7 +484,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Set plain-language permission reasons through the package plugins in `app.config.ts`: photo library access, saving to the library, location while in use, location always, camera, microphone and motion.
 - Declare the "required reason" APIs the app and its packages use under `ios.privacyManifests` in `app.config.ts`.
 - The app switcher shows a blurred card, not what was on screen. The blur also appears behind Control Centre and permission prompts, which still lock nothing. Screenshots aren't blocked.
-- **Delete everything** removes all records, files, geofences and pending notifications, removes everything from the server, and never touches Photos.
+- **Delete everything** removes all records, files, geofences and pending notifications, removes everything from the server except reported files, and never touches Photos. Signed out, it can only clear the phone: it says so and offers to sign in first.
 
 ### Later: iCloud sync
 

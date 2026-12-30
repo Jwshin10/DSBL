@@ -68,6 +68,37 @@ export class TooLargeError extends Error {
   }
 }
 
+/** The server doesn't take this kind of file. */
+export class UnsupportedError extends Error {
+  constructor() {
+    super('The server doesn’t take this kind of file');
+    this.name = 'UnsupportedError';
+  }
+}
+
+/** The user's space on the server is used up. */
+export class NoRoomError extends Error {
+  constructor() {
+    super('No room left on the server');
+    this.name = 'NoRoomError';
+  }
+}
+
+/** Nearby was asked from more spots in a day than the server allows. */
+export class TooManySpotsError extends Error {
+  constructor() {
+    super('Looked from too many spots');
+    this.name = 'TooManySpotsError';
+  }
+}
+
+/** Why a memory can't be sent, if trying again won't help by itself. */
+function problemOf(error: unknown): friendsDb.ShareRow['problem'] {
+  if (error instanceof TooLargeError) return 'tooLarge';
+  if (error instanceof UnsupportedError) return 'unsupported';
+  return error instanceof NoRoomError ? 'noRoom' : null;
+}
+
 /** The server. Everything rejects when it can't be reached. */
 export interface Backend {
   /** False until the app is built with a server's address. */
@@ -91,11 +122,17 @@ export interface Backend {
   removeFriend(id: string): Promise<void>;
   block(id: string): Promise<void>;
   unblock(id: string): Promise<void>;
+  /** Throws TooManySpotsError if asked from too many. */
   nearby(at: Coordinate): Promise<Person[]>;
   stopNearby(): Promise<void>;
 
-  /** Succeeds if the file is there already. Throws TooLargeError if it never can be. */
+  /**
+   * Succeeds if the file is there already. Throws TooLargeError or UnsupportedError if it never can
+   * be, and NoRoomError if the user's space is used up.
+   */
   upload(path: string, uri: string): Promise<void>;
+  /** Whether the user has space left. */
+  hasRoom(): Promise<boolean>;
   /** Stores or updates a memory, for these friends and as a backup, for either or both. */
   save(memory: SharedMemory & { details: BackupDetails | null }, people: string[], backup: boolean): Promise<void>;
   /** Everything that is backed up. */
@@ -120,6 +157,10 @@ export type FriendsState = {
   waiting: number;
   /** Videos too large to share. */
   tooLarge: number;
+  /** Videos of a kind the server doesn't take. */
+  unsupported: number;
+  /** Memories that wait for the user to make room on the server. */
+  noRoom: number;
   backup: BackupState;
 };
 
@@ -131,6 +172,8 @@ export type BackupState = {
   waiting: number;
   /** Videos too large to back up. */
   tooLarge: number;
+  unsupported: number;
+  noRoom: number;
   /** Still to come back to this phone; null if that isn't known yet. */
   restoring: number | null;
   /** Copies that should be gone from the server but aren't yet. */
@@ -211,22 +254,27 @@ export function createFriends(deps: {
 
   function build(): FriendsState {
     const known = getSetting(db, 'friends');
-    const { on, total, todo, tooLarge } = compare();
+    const { on, total, todo, stuck } = compare();
+    const shared = stuck.filter((share) => share.people !== '[]');
     return {
       configured: backend.configured,
       accountID,
       overview: known && known.accountID === accountID ? known : null,
       waiting: todo.filter((t) => t.want && t.people.length > 0).length,
-      tooLarge: tooLarge.filter((share) => share.people !== '[]').length,
+      ...countProblems(shared),
       backup: {
         on,
         total,
         waiting: on ? todo.filter((t) => t.want).length : 0,
-        tooLarge: on ? tooLarge.length : 0,
+        ...countProblems(on ? stuck : []),
         restoring: backupOn()?.restoring ? toRestore : 0,
         removing: todo.filter((t) => !t.want).length,
       },
     };
+  }
+  function countProblems(shares: readonly friendsDb.ShareRow[]) {
+    const count = (problem: friendsDb.ShareRow['problem']) => shares.filter((s) => s.problem === problem).length;
+    return { tooLarge: count('tooLarge'), unsupported: count('unsupported'), noRoom: count('noRoom') };
   }
   /** Screens read shares and memories through here too, so a write to those counts as a change. */
   function stamp(state: FriendsState) {
@@ -244,7 +292,7 @@ export function createFriends(deps: {
 
   /** What the server has yet to be told. */
   function compare() {
-    if (!accountID) return { on: false, total: 0, todo: [], tooLarge: [] };
+    if (!accountID) return { on: false, total: 0, todo: [], stuck: [] };
     const on = backupOn() !== null;
     const at = db.writes(TABLES);
     if (compared?.at !== at || compared.accountID !== accountID || compared.on !== on) {
@@ -252,15 +300,16 @@ export function createFriends(deps: {
     }
     // Without backup or anything shared, the memories aren't even counted.
     const total = on || compared.shared.size > 0 ? compared.memories : 0;
-    return { on, total, todo: compared.todo, tooLarge: compared.tooLarge };
+    return { on, total, todo: compared.todo, stuck: compared.stuck };
   }
 
   /** Reads at once what it needs: there can be thousands. */
   function compareAll(accountID: string, on: boolean) {
     const shares = new Map(friendsDb.sharesOf(db, accountID).map((s) => [s.memoryID, s]));
     const todo: Todo[] = [];
-    const tooLarge: friendsDb.ShareRow[] = [];
-    const found = { memories: 0, shared: new Set(shares.keys()), todo, tooLarge };
+    /** What can't be sent. */
+    const stuck: friendsDb.ShareRow[] = [];
+    const found = { memories: 0, shared: new Set(shares.keys()), todo, stuck };
     if (!on && shares.size === 0) return found;
     // With backup off only the shared ones matter, and they are usually few of many.
     const rows = on ? allMemories(db) : sharedMemories(db, accountID);
@@ -276,12 +325,12 @@ export function createFriends(deps: {
 
   /** Notes what, if anything, is to be done about one memory. */
   function consider(
-    found: { todo: Todo[]; tooLarge: friendsDb.ShareRow[] },
+    found: { todo: Todo[]; stuck: friendsDb.ShareRow[] },
     id: string, share: friendsDb.ShareRow | null, row: MemoryRow | null, place: Place | null, on: boolean,
   ) {
     const people = share ? (JSON.parse(share.people) as string[]) : [];
     const want = wanted(row, place, people, on);
-    if (want && share?.problem) found.tooLarge.push(share);
+    if (want && share?.problem) found.stuck.push(share);
     else if (!want || share?.sent !== want.key) found.todo.push({ id, want: want !== null, people });
   }
 
@@ -302,7 +351,7 @@ export function createFriends(deps: {
     const row = getMemory(db, memoryID);
     const found = {
       todo: known.todo.filter((t) => t.id !== memoryID),
-      tooLarge: known.tooLarge.filter((s) => s.memoryID !== memoryID),
+      stuck: known.stuck.filter((s) => s.memoryID !== memoryID),
     };
     if (share || (on && row)) consider(found, memoryID, share, row, row && getPlace(db, row.placeID), on);
     if (share) known.shared.add(memoryID);
@@ -369,6 +418,8 @@ export function createFriends(deps: {
   let again = false;
   /** Set while everything is being removed, so nothing is sent behind its back. */
   let halted = false;
+  /** The server said there is no room, so no other file is sent for nothing. */
+  let full = false;
   /** Grows with each thing sent or taken off, which can change how many copies the server has. */
   let sends = 0;
 
@@ -401,6 +452,12 @@ export function createFriends(deps: {
         failure = error;
       }
     }
+    // Room can have been made since, here or by a higher limit. Checked first, as files can be large.
+    if (compare().stuck.some((share) => share.problem === 'noRoom') && (await backend.hasRoom().catch(() => false))) {
+      if (accountID !== me || halted) return;
+      friendsDb.forgetNoRoom(db, me);
+    }
+    full = false;
     for (const { id } of compare().todo) {
       if (accountID !== me || halted) return;
       try {
@@ -421,6 +478,9 @@ export function createFriends(deps: {
     if (!want) {
       if (!share) return;
       await removeCopies(memoryID);
+      full = false;
+      // Others may fit now.
+      if (compare().stuck.some((other) => other.problem === 'noRoom')) again = true;
       // Unless it is wanted again in the meantime. Then everything has to be sent again.
       const now = wantedNow(me, memoryID);
       writeAbout(me, memoryID, () => {
@@ -441,14 +501,17 @@ export function createFriends(deps: {
       await inParallel(['mediaFilename', 'thumbnailFilename'] as const, together, async (field) => {
         const path = pathFor(want.row, field);
         if (!path || share?.sent || uploaded.has(path)) return;
+        if (full) throw new NoRoomError();
         await backend.upload(path, deps.media.uri(want.row[field]!));
         uploaded.add(path);
       });
       await backend.save(want.memory, want.people, want.backup);
       writeAbout(me, memoryID, () => friendsDb.setShareSent(db, me, memoryID, want.key));
     } catch (error) {
-      if (!(error instanceof TooLargeError)) throw error;
-      writeAbout(me, memoryID, () => friendsDb.setShareProblem(db, me, memoryID, 'tooLarge'));
+      const problem = problemOf(error);
+      if (!problem) throw error;
+      if (problem === 'noRoom') full = true;
+      writeAbout(me, memoryID, () => friendsDb.setShareProblem(db, me, memoryID, problem));
     }
   }
 
@@ -729,6 +792,8 @@ export function createFriends(deps: {
       setSetting(db, 'backup', on ? { accountID, restoring: true } : null);
       publish();
     },
+    /** Whether copies are on the server that can't be removed now, because the user is signed out. */
+    leftOnServer: () => accountID === null && (getSetting(db, 'backup') !== null || friendsDb.anyShares(db)),
     /** Before everything on the phone is erased. Fails if the server can't be reached. */
     async removeAll() {
       const me = accountID;

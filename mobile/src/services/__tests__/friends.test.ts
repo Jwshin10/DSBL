@@ -4,7 +4,9 @@ import { migrate, migrations } from '@/db/migrations';
 import { getSetting } from '@/db/settings';
 import { memoryDb } from '@/db/testing';
 
-import { createFriends, TooLargeError, type BackedUpMemory, type Backend, type FriendMemory } from '../friends';
+import {
+  createFriends, NoRoomError, TooLargeError, UnsupportedError, type BackedUpMemory, type Backend, type FriendMemory,
+} from '../friends';
 import { saveMemory } from '../saveMemory';
 import { fakes, START } from '../testing';
 import { createUnlockGate, LockedError } from '../unlockGate';
@@ -25,6 +27,9 @@ function newServer() {
     online: true, account: 'me' as string | null, pins: [] as FriendPin[], tooLarge: false, opened: 0,
     files: new Set<string>(), shared: new Map<string, { memory: BackedUpMemory; people: string[]; backup: boolean }>(),
     refuse: null as string | null, uploads: 0, friends: [ANA, BEN] as Friend[], left: LEFT,
+    unsupported: false,
+    /** How many files fit. */
+    room: Infinity,
     /** Replace to hold an upload open. */
     gate: () => Promise.resolve(),
   };
@@ -61,8 +66,11 @@ function setup(server = newServer()) {
       server.uploads++;
       await server.gate();
       if (server.tooLarge) throw new TooLargeError();
+      if (server.unsupported) throw new UnsupportedError();
+      if (server.files.size >= server.room) throw new NoRoomError();
       server.files.add(path);
     },
+    hasRoom: async () => (reach(), server.files.size < server.room),
     save: async (memory, people, backup) => {
       reach();
       if (memory.id === server.refuse) throw new Error('refused');
@@ -247,6 +255,59 @@ describe('sharing', () => {
     friends.share(c.memoryID, ['ben']);
     await expect(friends.sync()).rejects.toThrow('refused');
     expect([...server.shared.keys()]).toEqual([c.memoryID]);
+  });
+
+  test('a kind of file the server doesn’t take is given up on', async () => {
+    const { friends, save, server } = setup();
+    await friends.refresh();
+    server.unsupported = true;
+    friends.share((await save()).memoryID, ['ben']);
+    await friends.sync();
+    expect(friends.getSnapshot()).toMatchObject({ unsupported: 1, tooLarge: 0, waiting: 0 });
+    const { uploads } = server;
+    await friends.refresh();
+    expect(server.uploads).toBe(uploads);
+  });
+
+  test('without room the rest waits, without sending files for nothing, until there is room', async () => {
+    const { friends, gate, save, server, goTo } = setup();
+    await friends.refresh();
+    server.room = 2;
+    const [a, b, c] = [await save(), await save(), await save()];
+    for (const { memoryID } of [a, b, c]) friends.share(memoryID, ['ben']);
+    await friends.sync();
+    expect([...server.shared.keys()]).toEqual([a.memoryID]);
+    expect(friends.getSnapshot()).toMatchObject({ noRoom: 2, waiting: 0 });
+    // Both files of the first, and of the second. Nothing of the third.
+    expect(server.uploads).toBe(4);
+    await friends.refresh();
+    expect(server.uploads).toBe(4);
+
+    // Deleting one makes room for the next, in the same go.
+    gate.begin();
+    goTo(HERE);
+    gate.deleteMemory(a.memoryID);
+    await friends.sync();
+    expect([...server.shared.keys()]).toEqual([b.memoryID]);
+    expect(friends.getSnapshot()).toMatchObject({ noRoom: 1, waiting: 0 });
+    server.room = Infinity;
+    await friends.refresh();
+    expect(server.shared.size).toBe(2);
+    expect(friends.getSnapshot().noRoom).toBe(0);
+  });
+
+  test('knows when copies stay on the server because the user is signed out', async () => {
+    const { friends, save } = setup();
+    await friends.refresh();
+    friends.share((await save()).memoryID, ['ben']);
+    await friends.sync();
+    expect(friends.leftOnServer()).toBe(false);
+    await friends.signOut();
+    expect(friends.leftOnServer()).toBe(true);
+    await friends.signInWithPassword('a@example.com', 'secret');
+    await friends.removeAll();
+    await friends.signOut();
+    expect(friends.leftOnServer()).toBe(false);
   });
 
   test('a refused memory doesn’t send its files again, unless they were removed', async () => {

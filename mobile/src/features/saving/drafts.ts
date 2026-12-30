@@ -53,6 +53,12 @@ export const previewUri = (draft: Draft) => draft.fileUri ?? draft.assetID;
 export const needsPlace = (draft: Draft) => draft.at === null;
 export const needsDate = (draft: Draft) => !plausibleDate(draft.capturedAt, clock.now());
 
+/**
+ * What each capture became in Photos, by its file. Drafts are copied on the way here, so noting it on
+ * one would be forgotten, and trying again would add another copy.
+ */
+const inPhotos = new Map<string, string>();
+
 /** Saves one draft that has a place and a date. */
 export async function saveDraft(draft: Draft, signal: AbortSignal) {
   if (!draft.at || draft.capturedAt === null) throw new Error('Draft is incomplete');
@@ -65,11 +71,13 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
     uri = await orCancelled(photos.file(draft.assetID!), signal);
     if (draft.kind === 'photo') heading = await orCancelled(photos.heading(draft.assetID!), signal);
   }
-  if (draft.isCapture && uri && !draft.assetID && settings.get('saveCapturesToPhotos')) {
+  let assetID = draft.assetID ?? (uri && inPhotos.get(uri)) ?? null;
+  if (draft.isCapture && uri && !assetID && settings.get('saveCapturesToPhotos')) {
     try {
-      draft.assetID = await photos.add(uri);
-      if (draft.assetID) {
-        suggestions.markSaved(draft.assetID, draft.kind === 'video' ? 'video' : 'photo');
+      assetID = await photos.add(uri);
+      if (assetID) {
+        inPhotos.set(uri, assetID);
+        suggestions.markSaved(assetID, draft.kind === 'video' ? 'video' : 'photo');
       }
     } catch {
       // The memory matters more than the extra copy.
@@ -89,10 +97,11 @@ export async function saveDraft(draft: Draft, signal: AbortSignal) {
         draft.kind === 'note' || !uri
           ? undefined
           : { kind: draft.kind, uri, temporary: draft.fileUri !== null },
-      sourceAssetID: draft.assetID,
+      sourceAssetID: assetID,
     },
     signal,
   );
+  if (uri) inPhotos.delete(uri);
   // Only now, so that giving up before saving renames nothing.
   if (draft.placeName) {
     gate.renamePlace(saved.placeID, draft.placeName);

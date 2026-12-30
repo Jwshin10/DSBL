@@ -3,6 +3,7 @@ import { Alert, AppState } from 'react-native';
 
 import { avatarCode } from '@/core/avatar';
 import type { BackupState, FriendsState } from '@/services/friends';
+import { TooManySpotsError } from '@/services/friends';
 import { strings } from '@/strings';
 
 import { SaveFlow } from '../../saving/SaveFlow';
@@ -76,9 +77,9 @@ jest.mock('expo-router', () => {
 });
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
-const OFF: BackupState = { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 };
+const OFF: BackupState = { on: false, total: 0, waiting: 0, tooLarge: 0, unsupported: 0, noRoom: 0, restoring: 0, removing: 0 };
 const signedIn = (over: object = {}): FriendsState => ({
-  configured: true, accountID: 'me', waiting: 0, tooLarge: 0, backup: OFF,
+  configured: true, accountID: 'me', waiting: 0, tooLarge: 0, unsupported: 0, noRoom: 0, backup: OFF,
   overview: { username: 'me', friends: [], incoming: [], outgoing: [], blocked: [], backup: 0, ...over },
 });
 const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
@@ -256,9 +257,20 @@ test('says how far the backup is', () => {
   const on = { ...OFF, on: true, total: 10 };
   expect(backupStatus(on, 0)).toEqual(['10 memories backed up.']);
   expect(backupStatus({ ...on, waiting: 7, tooLarge: 1 }, 0)[0]).toMatch(/^2 of 10 backed up/);
+  expect(backupStatus({ ...on, noRoom: 4, unsupported: 1 }, 0)).toEqual([
+    '5 memories backed up.', strings.settings.backUpUnsupported(1), strings.settings.backUpNoRoom(4),
+  ]);
   expect(backupStatus({ ...on, restoring: 3 }, 0)[0]).toMatch(/^3 memories still to come back/);
   expect(backupStatus({ ...OFF, removing: 2 }, 5)[0]).toMatch(/^2 copies still to be removed/);
   expect(backupStatus(OFF, 0)).toEqual([]);
+});
+
+test('nearby says so when someone has looked from too many places', async () => {
+  mockFriends.state = signedIn();
+  mockFriends.nearby.mockRejectedValueOnce(new TooManySpotsError());
+  await render(<NearbyScreen />);
+  await act(async () => undefined);
+  expect(screen.getByText(s.nearbyTooMany)).toBeTruthy();
 });
 
 test('nearby lists people, adds them, and stops when it closes', async () => {
@@ -375,7 +387,7 @@ describe('saving', () => {
   });
 
   test('doesn’t ask people without friends', async () => {
-    mockFriends.state = { configured: true, accountID: null, overview: null, waiting: 0, tooLarge: 0, backup: OFF };
+    mockFriends.state = { configured: true, accountID: null, overview: null, waiting: 0, tooLarge: 0, unsupported: 0, noRoom: 0, backup: OFF };
     await start();
     await act(async () => undefined);
     expect(mockSave).toHaveBeenCalledTimes(1);

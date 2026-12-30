@@ -133,6 +133,35 @@ test('stepping out and back in is one return, going away and back is another', a
   expect(returns).toHaveLength(2);
 });
 
+test('opening the app again without leaving is not another return, even after it was closed', async () => {
+  const { f, gate, save, fixAt } = await setup();
+  await save();
+  f.clock.at += 30 * 86_400_000;
+  let returns = 0;
+  gate.onReturn(() => void returns++);
+  gate.begin();
+  fixAt(0);
+  expect(returns).toBe(1);
+  for (let i = 0; i < 3; i++) {
+    gate.end();
+    f.clock.at += 3_600_000;
+    gate.begin();
+    fixAt(0);
+  }
+  expect(returns).toBe(1);
+  // The app was closed in between.
+  const next = createUnlockGate(f);
+  next.onReturn(() => void returns++);
+  next.begin();
+  next.onFix({ ...park, accuracy: 10, timestamp: (f.clock.at += 1000) });
+  expect(returns).toBe(1);
+  next.end();
+  f.clock.at += 13 * 3_600_000;
+  next.begin();
+  next.onFix({ ...park, accuracy: 10, timestamp: (f.clock.at += 1000) });
+  expect(returns).toBe(2);
+});
+
 test('reports why nothing opens', async () => {
   const { f, gate, fixAt } = await setup();
   expect(gate.getSnapshot().status).toBe('searching');

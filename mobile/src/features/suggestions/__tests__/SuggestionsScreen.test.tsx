@@ -1,0 +1,42 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { strings } from '@/strings';
+
+import { SuggestionsScreen } from '../SuggestionsScreen';
+
+let mockLookBack: number | null = null;
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
+jest.mock('@/features/hooks', () => ({
+  useAppActive: () => true, useAreaName: () => null, useData: (read: () => unknown) => read(),
+}));
+jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: () => null }));
+jest.mock('@/features/saving/WhenStep', () => ({ WhenStep: () => null }));
+jest.mock('../MomentCard', () => ({ MomentCard: () => null }));
+jest.mock('../moments', () => ({ useMoments: () => [], skippedOftenAt: () => false }));
+jest.mock('@/services/native/system', () => ({ openPhoneSettings: jest.fn() }));
+jest.mock('@/services/app', () => ({
+  isScanning: () => false, scan: jest.fn(), suggestions: {},
+  settings: { get: (key: string) => (key === 'lookBackFrom' ? mockLookBack : []) },
+  photos: { access: async () => 'full' },
+}));
+
+async function open() {
+  await render(<SuggestionsScreen />);
+  await act(async () => undefined);
+}
+
+test('asks how far to look back if Photos was allowed in iPhone Settings', async () => {
+  mockLookBack = null;
+  await open();
+  expect(screen.queryByText(strings.suggestions.empty)).toBeNull();
+  await act(async () => void fireEvent.press(screen.getByRole('button', { name: strings.suggestions.chooseLookBack })));
+  expect(mockPush).toHaveBeenCalledWith('/onboarding?step=photos');
+});
+
+test('has nothing to suggest once that was answered', async () => {
+  mockLookBack = 0;
+  await open();
+  expect(screen.getByText(strings.suggestions.empty)).toBeTruthy();
+});

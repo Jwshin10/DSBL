@@ -4,7 +4,10 @@ import storage from 'expo-sqlite/kv-store';
 
 import type { Person } from '@/core/friends';
 
-import { TooLargeError, type BackedUpMemory, type Backend, type FriendMemory, type Overview, type RequestResult } from '../friends';
+import {
+  NoRoomError, TooLargeError, TooManySpotsError, UnsupportedError,
+  type BackedUpMemory, type Backend, type FriendMemory, type Overview, type RequestResult,
+} from '../friends';
 
 /** Neither is a secret: what a person may do is decided by supabase/schema.sql. */
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -35,6 +38,9 @@ async function call<T>(name: string, params?: Record<string, unknown>): Promise<
   if (error) throw error;
   return data as T;
 }
+
+const said = (error: unknown, words: string) =>
+  typeof error === 'object' && error !== null && 'message' in error && String(error.message).includes(words);
 
 const downloads = () => new Directory(Paths.cache, 'friends');
 
@@ -85,23 +91,32 @@ export const supabaseBackend: Backend = {
   removeFriend: (person) => call('remove_friend', { person }),
   block: (person) => call('block_person', { person }),
   unblock: (person) => call('unblock_person', { person }),
-  nearby: (at) => call<Person[]>('nearby_people', { lat: at.latitude, lon: at.longitude }),
+  async nearby(at) {
+    try {
+      return await call<Person[]>('nearby_people', { lat: at.latitude, lon: at.longitude });
+    } catch (error) {
+      throw said(error, 'too_many_spots') ? new TooManySpotsError() : error;
+    }
+  },
   stopNearby: () => call('stop_nearby'),
 
   async upload(path, uri) {
     const file = new File(uri);
+    const contentType = TYPES[file.extension.toLowerCase()];
+    if (!contentType) throw new UnsupportedError();
     if (file.size > MAX_BYTES) throw new TooLargeError();
-    const { error } = await server().storage.from(BUCKET).upload(path, await file.arrayBuffer(), {
-      contentType: TYPES[file.extension.toLowerCase()] ?? 'application/octet-stream',
-    });
+    const { error } = await server().storage.from(BUCKET).upload(path, await file.arrayBuffer(), { contentType });
     if (!error) return;
     // The server has reported these in either field over time.
     const codes = [error.status, 'statusCode' in error ? error.statusCode : null].map(String);
     // Files never change, so one that is there already is the right one.
     if (codes.includes('409')) return;
     if (codes.includes('413')) throw new TooLargeError();
+    // In one's own folder, only supabase/limits.sql refuses a file, once the space is used up.
+    if (said(error, 'row-level security')) throw new NoRoomError();
     throw error;
   },
+  hasRoom: async () => Number(await call('storage_left')) > 0,
   async save(memory, people, backup) {
     await call('save_memory', { memory, people, backup });
   },

@@ -7,8 +7,8 @@ import { FriendsScreen } from '../FriendsScreen';
 import { ProfileScreen } from '../ProfileScreen';
 
 const mockState = {
-  configured: true, accountID: 'me', waiting: 0, tooLarge: 0,
-  backup: { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 },
+  configured: true, accountID: 'me', waiting: 0, tooLarge: 0, unsupported: 0, noRoom: 0,
+  backup: { on: false, total: 0, waiting: 0, tooLarge: 0, unsupported: 0, noRoom: 0, restoring: 0, removing: 0 },
   overview: {
     username: 'me', avatar: '000000000', friends: [{ id: 'ben', username: 'ben' }],
     incoming: [], outgoing: [], blocked: [], backup: 0,

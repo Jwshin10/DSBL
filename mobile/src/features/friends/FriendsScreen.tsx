@@ -59,7 +59,7 @@ export function FriendsScreen() {
 
 function Everyone({ me, offline }: { me: Person; offline: boolean }) {
   const router = useRouter();
-  const { overview, waiting, tooLarge, backup } = useFriends();
+  const { overview, waiting, tooLarge, unsupported, noRoom, backup } = useFriends();
   const other = useTask();
   if (!overview) return null;
 
@@ -114,6 +114,8 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
         ))}
         {waiting > 0 && <T dim variant="small">{s.waiting(waiting)}</T>}
         {tooLarge > 0 && <T dim variant="small">{s.tooLarge(tooLarge)}</T>}
+        {unsupported > 0 && <T dim variant="small">{s.unsupported(unsupported)}</T>}
+        {noRoom > 0 && <T dim variant="small">{s.noRoom(noRoom)}</T>}
       </Section>
 
       {overview.outgoing.length > 0 && (
