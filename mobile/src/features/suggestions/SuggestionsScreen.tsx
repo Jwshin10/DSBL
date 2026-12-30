@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Moment } from '@/core/moments';
 import type { FoundAsset } from '@/core/types';
-import { useAppActive, useAreaName, useData } from '@/features/hooks';
+import { useAppActive, useAreaName, useData, useScreenReader } from '@/features/hooks';
 import { draftFromAsset, type Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
 import { WhenStep } from '@/features/saving/WhenStep';
@@ -40,11 +40,13 @@ export function SuggestionsScreen() {
     if (active) void photos.access().then(setAccess);
   }, [active]);
 
+  const screenReader = useScreenReader();
+  // VoiceOver takes longer to reach Undo, so there it stays until the next skip.
   useEffect(() => {
-    if (!undo) return;
+    if (!undo || screenReader) return;
     const timer = setTimeout(() => setUndo(null), UNDO_FOR);
     return () => clearTimeout(timer);
-  }, [undo]);
+  }, [undo, screenReader]);
 
   function skip(moment: Moment) {
     setUndo({ moment, run: skipMoment(moment) });
