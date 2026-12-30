@@ -304,6 +304,7 @@ export const strings = {
     allowCamera: 'Allow camera',
     cameraDenied: 'The camera is off for Linger. You can still write a note or add from Photos.',
     microphoneDenied: 'Recording without sound. Turn on the microphone in iPhone Settings.',
+    modes: { photo: 'Photo', video: 'Video' },
     takePhoto: 'Take photo',
     record: 'Start recording',
     stop: 'Stop recording',
