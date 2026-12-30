@@ -2,7 +2,7 @@ import { tuning } from '@/core/tuning';
 
 import { createRetrier, waitingForSignal } from '../retry';
 
-const DONE = { on: false, total: 0, waiting: 0, tooLarge: 0, restoring: 0, removing: 0 };
+const DONE = { on: false, total: 0, waiting: 0, tooLarge: 0, unsupported: 0, noRoom: 0, restoring: 0, removing: 0 };
 
 test('knows when something is left over', () => {
   expect(waitingForSignal({ waiting: 0, overview: null, backup: DONE }, 0)).toBe(false);

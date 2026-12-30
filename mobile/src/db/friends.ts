@@ -52,7 +52,7 @@ export type ShareRow = {
   /** What the server last received, to notice edits. Null before the first time. */
   sent: string | null;
   /** Why it can't be sent, if trying again won't help. */
-  problem: 'tooLarge' | null;
+  problem: 'tooLarge' | 'unsupported' | 'noRoom' | null;
 };
 
 export const sharesOf = (db: Db, accountID: string) =>
@@ -98,6 +98,14 @@ export function setShareProblem(
 ): void {
   db.run('UPDATE share SET problem = ? WHERE accountID = ? AND memoryID = ?', [problem, accountID, memoryID]);
 }
+
+/** Lets those that didn't fit be tried again. */
+export function forgetNoRoom(db: Db, accountID: string): void {
+  db.run(`UPDATE share SET problem = NULL WHERE accountID = ? AND problem = 'noRoom'`, [accountID]);
+}
+
+/** Whether any account has, or may have, something on the server. */
+export const anyShares = (db: Db) => db.first('SELECT 1 FROM share LIMIT 1') !== null;
 
 export function deleteShare(db: Db, accountID: string, memoryID: string): void {
   db.run('DELETE FROM share WHERE accountID = ? AND memoryID = ?', [accountID, memoryID]);

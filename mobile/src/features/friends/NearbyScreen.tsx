@@ -6,6 +6,7 @@ import { avatarOf } from '@/core/avatar';
 import type { Person } from '@/core/friends';
 import { useAppActive, useAskForLocation, useFriends } from '@/features/hooks';
 import { friends } from '@/services/app';
+import { TooManySpotsError } from '@/services/friends';
 import { location } from '@/services/native/location';
 import { strings } from '@/strings';
 import { Avatar, Button, Card, Screen, space, T } from '@/ui';
@@ -22,7 +23,7 @@ export function NearbyScreen() {
   const { overview } = useFriends();
   const signedIn = Boolean(overview?.username);
   const [people, setPeople] = useState<Person[]>([]);
-  const [state, setState] = useState<'looking' | 'noLocation' | 'failed'>('looking');
+  const [state, setState] = useState<'looking' | 'noLocation' | 'failed' | 'tooMany'>('looking');
   const { busy, message, run } = useTask();
 
   useAskForLocation();
@@ -39,8 +40,8 @@ export function NearbyScreen() {
         if (gone) return;
         if (found) setPeople(found);
         setState(found ? 'looking' : 'noLocation');
-      } catch {
-        if (!gone) setState('failed');
+      } catch (error) {
+        if (!gone) setState(error instanceof TooManySpotsError ? 'tooMany' : 'failed');
       }
       // Sooner while there is no location yet.
       if (!gone) timer = setTimeout(start, fix ? LOOK_EVERY : 1500);
@@ -81,8 +82,8 @@ export function NearbyScreen() {
           </View>
         </Card>
       ))}
-      {state === 'failed' ? (
-        <T center>{s.failed}</T>
+      {state === 'failed' || state === 'tooMany' ? (
+        <T center>{state === 'failed' ? s.failed : s.nearbyTooMany}</T>
       ) : (
         <View style={{ alignItems: 'center', gap: space.m, padding: space.l }}>
           <ActivityIndicator />

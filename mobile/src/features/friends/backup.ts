@@ -27,9 +27,11 @@ export function backupStatus(backup: BackupState, onServer: number): string[] {
     return onServer > 0 ? [`${s.inBackup(onServer)}. ${s.inBackupBody}`] : [];
   }
   const lines: string[] = [];
-  const done = backup.total - backup.waiting - backup.tooLarge;
+  const done = backup.total - backup.waiting - backup.tooLarge - backup.unsupported - backup.noRoom;
   if (backup.restoring !== 0) lines.push(s.restoring(backup.restoring));
   lines.push(backup.waiting > 0 ? s.backingUp(done, backup.total) : s.backedUp(done));
   if (backup.tooLarge > 0) lines.push(s.backUpTooLarge(backup.tooLarge));
+  if (backup.unsupported > 0) lines.push(s.backUpUnsupported(backup.unsupported));
+  if (backup.noRoom > 0) lines.push(s.backUpNoRoom(backup.noRoom));
   return lines;
 }

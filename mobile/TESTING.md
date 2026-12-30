@@ -15,6 +15,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Videos chosen with "Add from Photos" show a picture.
 - [ ] Holding a picture in Suggestions and in "Add from Photos" shows it large without choosing it. Try a photo, a video, and one of each that is only in iCloud; close while one is still loading. Close must not cover the video controls. With VoiceOver, "View larger" is offered and Close works.
 - [ ] Hidden photos, screenshots, screen recordings, extra burst shots and **shared albums** are not suggested.
+- [ ] After refusing Photos in onboarding and allowing it in iPhone Settings, Suggestions asks how far to look back and then finds photos.
 - [ ] With "Limited" access, only shared photos appear and "Share more" works.
 - [ ] After sharing more photos in "Limited", or changing to full access, older photos within the chosen period are suggested too.
 - [ ] Removing an ignored area brings the photos taken there back. Choosing a shorter period in Settings hides older suggestions, and a longer one shows them again.
@@ -31,7 +32,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] With a faked location: at 30 m the card says a memory is close and the camera shows a dim orb, it opens when you go there, and it locks at 500 m.
 - [ ] Outside, walk away from a saved place and back. From about 100 m the phone taps lightly and a dim orb shows in the right direction in the camera, brightening with every step. It opens within about 10 m of the spot, not from further away, and doesn't flicker while you stand there.
 - [ ] Do that next to tall buildings and indoors too. Note how often the location isn't accurate enough to open anything.
-- [ ] "You're back" plays once per visit, not each time you step out and in.
+- [ ] "You're back" plays once per visit, not each time you step out and in, and not when you leave the app or close it and open it again while still there.
 - [ ] The camera stays on while you walk from one place to another, and tapping a dim orb never opens it.
 - [ ] Turning Precise Location off shows the explanation and nothing opens.
 - [ ] Locking and opening work in flight mode with GPS on.
@@ -103,7 +104,7 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Interrupted by closing Linger or by flight mode, it carries on when reopened, or within about 4 minutes if Linger stayed open.
 - [ ] Delete Linger, install it again and sign in: Friends offers the backup. Photos, videos and notes come back, locked, at the right places, and saved photos aren't suggested again.
 - [ ] Turning it off removes the files from **Storage** in Supabase, except shared ones.
-- [ ] "Delete everything" leaves nothing of yours in Supabase. In flight mode it deletes nothing and says why.
+- [ ] "Delete everything" leaves nothing of yours in Supabase. In flight mode it deletes nothing and says why. Signed out after sharing something, it offers to sign in first or to clear only this iPhone.
 
 **Capture**
 - [ ] In Photo and Video, the switch-camera button sits just right of the shutter and is easy to reach. It dims while recording.

@@ -53,10 +53,13 @@ export function SettingsScreen() {
   }
 
   function confirmErase() {
-    Alert.alert(s.deleteAllTitle, s.deleteAllBody, [
+    // Only an account can remove what it has on the server.
+    const left = friends.leftOnServer();
+    Alert.alert(s.deleteAllTitle, left ? s.deleteAllSignedOutBody : s.deleteAllBody, [
       { text: strings.common.cancel, style: 'cancel' },
+      ...(left ? [{ text: s.deleteAllSignIn, onPress: () => router.push('/friends') }] : []),
       {
-        text: s.deleteAllConfirm,
+        text: left ? s.deleteAllHere : s.deleteAllConfirm,
         style: 'destructive',
         onPress: () => {
           setBusy(true);

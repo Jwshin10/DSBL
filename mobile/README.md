@@ -42,7 +42,7 @@ Then sign in to Expo Go with the account that owns the project and open Linger (
 These need a server, on [Supabase](https://supabase.com). There is one project for everyone who uses the app, and each person has an account in it. Until it is set up these stay switched off, and everything else works. All of this is done in a browser.
 
 1. **Create a project** on Supabase. The free plan is enough to start. Keep the Data API switched on.
-2. **Create the database.** Open **SQL Editor**, paste all of [`../supabase/schema.sql`](../supabase/schema.sql) and run it once. Then do the same with [`../supabase/profiles.sql`](../supabase/profiles.sql), and then [`../supabase/doodles.sql`](../supabase/doodles.sql). A project that is already set up needs only the ones it hasn’t had: without the last, friends and the backup don’t get drawings.
+2. **Create the database.** Open **SQL Editor**, paste all of [`../supabase/schema.sql`](../supabase/schema.sql) and run it once. Then do the same with [`../supabase/profiles.sql`](../supabase/profiles.sql), then [`../supabase/doodles.sql`](../supabase/doodles.sql), and then [`../supabase/limits.sql`](../supabase/limits.sql). A project that is already set up needs only the ones it hasn’t had. Without `doodles.sql`, friends and the backup don’t get drawings. Without `limits.sql`, one person can fill the storage or work out where people using Nearby are, and reported photos can be deleted by their owner.
 3. **Connect an email service**, under **Authentication → Emails → SMTP Settings**. Supabase's own only reaches members of your Supabase organisation, twice an hour, and doesn't allow step 4. Any service with SMTP details works. Without a domain, a separate Gmail account does: turn on 2-Step Verification, create an app password, then use host `smtp.gmail.com`, port `465`, and the Gmail address as both username and sender. The app password goes only into Supabase.
 4. **Send codes instead of links.** Under **Authentication → Emails → Templates**, change both **Confirm signup** and **Magic link** so the body is:
 
@@ -65,8 +65,8 @@ App Review can't receive a code by email, so give it an account with a password.
 
 Good to know:
 
-- Free projects pause after a week without use, and are started again from the Supabase dashboard. Free storage is 1 GB for everyone together, and 50 MB per file, so longer videos can't be shared or backed up. Backups fill it quickly: check **Storage** in the dashboard now and then.
-- Reported memories are in the `linger.report` table. Look at it regularly, in the dashboard.
+- Free projects pause after a week without use, and are started again from the Supabase dashboard. Free storage is 1 GB for everyone together, and 50 MB per file, so longer videos can't be shared or backed up. Each person can use 200 MB of it. To change that, change the number in `supabase/limits.sql` and run it again. Check **Storage** in the dashboard now and then.
+- Reported memories are in the `linger.report` table. Look at it regularly, in the dashboard. A reported photo or video can't be deleted by its owner until its report is. When you're done with one, delete the file at its `media_path` under **Storage**, then the row.
 - The server checks that a friend says they are at the place, but a modified app could lie about that. Only share with people you would show it to anyway.
 - Whoever runs the Supabase project can see everything that was shared or backed up, and everyone's email address. Tell people before they turn backup on.
 - Backup is for moving to a new phone, not for using two at once: a change on one doesn't reach the other.

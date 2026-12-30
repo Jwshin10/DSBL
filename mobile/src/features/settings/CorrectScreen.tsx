@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal } from 'react-native';
 
 import { useGate } from '@/features/hooks';
+import { whileOpen } from '@/features/look/MemoryActions';
 import { WhereStep } from '@/features/saving/WhereStep';
 import { gate, moveMemories } from '@/services/app';
 import type { Correctable } from '@/services/unlockGate';
@@ -38,8 +39,9 @@ export function CorrectScreen() {
             start={moving.coordinate}
             onClose={() => setMoving(null)}
             onPick={(spot) => {
-              moveMemories(moving.ids, spot);
               setMoving(null);
+              // The 24 hours can run out while the spot is being picked.
+              whileOpen(() => moveMemories(moving.ids, spot), strings.correct.tooLateTitle, strings.correct.tooLate);
             }}
           />
         )}

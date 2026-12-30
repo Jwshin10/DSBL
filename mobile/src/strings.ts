@@ -168,6 +168,8 @@ export const strings = {
     title: 'Suggestions',
     empty: 'Nothing to suggest',
     emptyBody: 'New photos and videos show up here after you open Linger.',
+    lookBackBody: 'Linger can see your photos now. Choose how far back it looks for ones to suggest.',
+    chooseLookBack: 'Choose',
     scanning: 'Looking through your photos…',
     askTitle: 'Find memories in your photos',
     askBody: 'Linger looks for photos and videos you’ve taken and asks which to keep.',
@@ -360,6 +362,8 @@ export const strings = {
     body: 'For 24 hours after saving, you can correct where a memory belongs. Its content stays hidden.',
     empty: 'Nothing was saved in the last 24 hours.',
     savedAt: (time: string) => `Saved ${time}`,
+    tooLateTitle: 'The 24 hours are over',
+    tooLate: 'This memory can now only be moved while you’re at its place.',
   },
 
   settings: {
@@ -409,6 +413,8 @@ export const strings = {
       n === null ? 'Looking for memories in your backup. This needs an internet connection.'
       : `${plural(n, 'memory', 'memories')} still to come back. Keep Linger open with an internet connection.`,
     backUpTooLarge: (n: number) => `${plural(n, 'video')} over 50 MB can’t be backed up.`,
+    backUpUnsupported: (n: number) => `${plural(n, 'video')} can’t be backed up: Linger’s server doesn’t take this kind of file.`,
+    backUpNoRoom: (n: number) => `${plural(n, 'memory', 'memories')} not backed up: your space on Linger’s server is full. Deleting memories that are on it makes room.`,
     removingBackup: (n: number) => `${plural(n, 'copy', 'copies')} still to be removed from the server. Keep Linger open with an internet connection.`,
     inBackup: (n: number) => `${plural(n, 'memory', 'memories')} in your backup`,
     inBackupBody: 'Turn on backup to bring back any that aren’t on this iPhone. They stay locked until you’re there.',
@@ -417,11 +423,15 @@ export const strings = {
     storageUsed: 'Used by Linger',
     privacy: 'Privacy',
     privacyBody:
-      'Your memories stay on this iPhone. They are sent to Linger’s server, with where they happened, only if you share them or turn on backup. Friends can open only what you share with them. Whoever runs the server could see what is on it. There is no tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
+      'Your memories stay on this iPhone. They are sent to Linger’s server, with where they happened, only if you share them or turn on backup. Friends can open only what you share with them. Whoever runs the server could see what is on it. A photo or video a friend reports is kept there until it has been reviewed, even if you delete it. There is no tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
     deleteAll: 'Delete everything',
     deleteAllTitle: 'Delete everything?',
     deleteAllBody:
       'All memories, places and settings are removed from Linger for good, including your backup and what you shared with friends. Your photos in Photos are not affected.',
+    deleteAllSignedOutBody:
+      'All memories, places and settings are removed from this iPhone for good. Your photos in Photos are not affected.\n\nYou’re signed out, so your backup and what you shared with friends stay on Linger’s server. To remove those too, sign in first.',
+    deleteAllSignIn: 'Sign in first',
+    deleteAllHere: 'Delete from this iPhone only',
     deleteAllConfirm: 'Delete everything',
     deleteAllOffline: 'Linger couldn’t reach the server to remove your backup and what you shared, so nothing was deleted. Check your connection and try again.',
     developer: 'Developer',
@@ -464,6 +474,7 @@ export const strings = {
     nearby: 'Find people nearby',
     nearbyBody: 'Shows people within about 150 metres who have this screen open. They can see your username and avatar too, but not where you are. It stops when you leave this screen.',
     nearbyNone: 'Looking. Ask your friend to open this screen too.',
+    nearbyTooMany: 'You’ve looked from too many places today. Try again tomorrow, or add your friend by username.',
     nearbyNoLocation: 'Waiting for an accurate location.',
     requests: 'Wants to be friends',
     accept: 'Accept',
@@ -484,6 +495,8 @@ export const strings = {
     unblock: 'Unblock',
     waiting: (n: number) => `${plural(n, 'memory', 'memories')} still to be sent. Keep Linger open with an internet connection.`,
     tooLarge: (n: number) => `${plural(n, 'video')} can’t be shared: the limit is 50 MB. ${n === 1 ? 'It’s' : 'They’re'} still saved on this iPhone.`,
+    unsupported: (n: number) => `${plural(n, 'video')} can’t be shared: Linger’s server doesn’t take this kind of file. ${n === 1 ? 'It’s' : 'They’re'} still saved on this iPhone.`,
+    noRoom: (n: number) => `${plural(n, 'memory', 'memories')} can’t be shared: your space on Linger’s server is full. Deleting memories that are on it, or turning off backup, makes room.`,
     account: 'Account',
     changeUsername: 'Change username',
     signOut: 'Sign out',

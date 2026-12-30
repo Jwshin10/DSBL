@@ -3,13 +3,14 @@ import { saveDraft, type Draft } from '../drafts';
 const mockRename = jest.fn();
 const mockChanged = jest.fn();
 const mockSave = jest.fn(async (_input: object) => ({ memoryID: 'm1', placeID: 'p1' }));
+const mockAdd = jest.fn(async () => 'ph://copy');
 jest.mock('@/services/app', () => ({
   clock: { now: () => 1_750_000_000_000 },
   gate: { renamePlace: (...args: unknown[]) => mockRename(...args) },
   geocoder: { describe: async () => null },
   placesChanged: () => mockChanged(),
   save: (input: object) => mockSave(input),
-  photos: {}, settings: { get: () => false }, suggestions: {},
+  photos: { add: () => mockAdd() }, settings: { get: () => true }, suggestions: { markSaved: jest.fn() },
 }));
 
 const draft = {
@@ -24,6 +25,16 @@ test('gives the place the chosen name once it is saved', async () => {
   await saveDraft({ ...draft, placeName: 'Home' }, signal);
   expect(mockRename).toHaveBeenCalledWith('p1', 'Home');
   expect(mockChanged).toHaveBeenCalled();
+});
+
+test('trying again after a failure adds no second copy to Photos', async () => {
+  const photo = { ...draft, kind: 'photo', fileUri: 'file:///a.jpg', isCapture: true } as Draft;
+  mockSave.mockRejectedValueOnce(new Error('full'));
+  // Screens hand over a copy each time.
+  await expect(saveDraft({ ...photo }, signal)).rejects.toThrow('full');
+  await saveDraft({ ...photo }, signal);
+  expect(mockAdd).toHaveBeenCalledTimes(1);
+  expect(mockSave.mock.lastCall![0]).toMatchObject({ sourceAssetID: 'ph://copy' });
 });
 
 test('leaves the name alone if none was chosen', async () => {

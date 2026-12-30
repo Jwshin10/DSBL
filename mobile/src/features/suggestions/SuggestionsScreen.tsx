@@ -87,6 +87,7 @@ export function SuggestionsScreen() {
     else scan();
   }
 
+  const chosen = useData(() => settings.get('lookBackFrom') !== null);
   const busy = scanning && moments.length > 0;
   const header = (access === 'limited' || busy) && (
     <View style={{ gap: space.m }}>
@@ -120,6 +121,15 @@ export function SuggestionsScreen() {
         <Message title={strings.suggestions.deniedTitle} body={strings.suggestions.deniedBody}>
           <Button kind="primary" label={strings.add.fromPhotos} onPress={() => router.push('/add')} />
           <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
+        </Message>
+      );
+    }
+    // Photos was allowed in iPhone Settings, so nobody has asked how far back to look.
+    if (!chosen) {
+      return (
+        <Message title={strings.onboarding.lookBackTitle} body={strings.suggestions.lookBackBody}>
+          <Button kind="primary" label={strings.suggestions.chooseLookBack} onPress={() => router.push('/onboarding?step=photos')} />
+          <Button label={strings.add.fromPhotos} onPress={() => router.push('/add')} />
         </Message>
       );
     }

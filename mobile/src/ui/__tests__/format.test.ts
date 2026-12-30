@@ -15,6 +15,10 @@ test('dates look the same however often and in whatever order they are asked for
   }
 });
 
+test('a date that can’t be is left out instead of failing', () => {
+  for (const bad of [9e15, -9e15, NaN]) expect(formatDate(bad, 'Asia/Seoul')).toBe('');
+});
+
 test('long distances keep their separators', () => {
   expect(formatDistance(8_853_400, false)).toBe(`${(8853).toLocaleString()} km`);
 });
