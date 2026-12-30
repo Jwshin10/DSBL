@@ -740,6 +740,55 @@ describe('what goes ahead of the queue', () => {
     expect(told[first + 1]).toBe(`save ${waiting[0]} ben`);
   });
 
+  test('backup uploads that failed don’t go ahead of anything asked for since', async () => {
+    const phone = setup();
+    const { friends, save, gate, goTo, server } = phone;
+    await friends.refresh();
+    const shared = (await save('shared')).memoryID;
+    const doomed = (await save('doomed')).memoryID;
+    for (const id of [shared, doomed]) friends.share(id, ['ana']);
+    await friends.sync();
+    for (let i = 0; i < 3; i++) await save(`waiting ${i}`);
+    server.gate = () => Promise.reject(new Error('weak signal'));
+    friends.setBackup(true);
+    await expect(friends.sync()).rejects.toThrow('weak signal');
+
+    const fresh = (await save('fresh')).memoryID;
+    gate.begin();
+    goTo(HERE);
+    const { told, drain } = slow(phone);
+    friends.share(fresh, ['ben']);
+    gate.deleteMemory(doomed);
+    friends.stopSharing('ana');
+    const sending = friends.sync();
+    await settle();
+    await drain();
+    await sending;
+    expect(told.slice(0, 3)).toEqual([`save ${shared} `, `remove ${doomed}`, `save ${fresh} ben`]);
+    expect(told).toHaveLength(6);
+  });
+
+  test('a share that was never acknowledged is taken back first', async () => {
+    const phone = setup();
+    const { friends, save, server } = phone;
+    await friends.refresh();
+    await save('first');
+    const { memoryID } = await save('second');
+    friends.setBackup(true);
+    server.refuse = memoryID;
+    friends.share(memoryID, ['ben']);
+    await expect(friends.sync()).rejects.toThrow('refused');
+    server.refuse = null;
+    await save('third');
+    const { told, drain } = slow(phone);
+    friends.share(memoryID, []);
+    const sending = friends.sync();
+    await settle();
+    await drain();
+    await sending;
+    expect(told[0]).toBe(`save ${memoryID} `);
+  });
+
   test('a failing one is tried once in a run', async () => {
     const { friends, save, server } = setup();
     await friends.refresh();
