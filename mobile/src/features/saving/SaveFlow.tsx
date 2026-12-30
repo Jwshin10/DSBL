@@ -34,7 +34,14 @@ type Stage =
   | { name: 'asking' }
   | { name: 'saving'; index: number; total: number }
   | { name: 'problem'; full: boolean; count: number }
-  | { name: 'sealed'; placeIDs: string[]; /** How far off the roughest one may be (metres). */ rough: number | null };
+  | {
+      name: 'sealed';
+      placeIDs: string[];
+      /** In the order they were saved. */
+      memoryIDs: string[];
+      /** How far off the roughest one may be (metres). */
+      rough: number | null;
+    };
 
 /**
  * Takes drafts to memories: asks for anything missing, warns about big batches, saves one at a
@@ -76,6 +83,7 @@ export function SaveFlow({
     let failures = 0;
     let rough: number | null = null;
     const placeIDs = new Set<string>();
+    const memoryIDs: string[] = [];
     for (const [index, draft] of list.entries()) {
       setStage({ name: 'saving', index, total: list.length });
       const abort = new AbortController();
@@ -84,6 +92,7 @@ export function SaveFlow({
         const { memoryID, placeID } = await saveDraft(draft, abort.signal);
         if (friends.length > 0) shareMemory(memoryID, friends);
         placeIDs.add(placeID);
+        memoryIDs.push(memoryID);
         const off = roughBy(draft.locationSource, draft.accuracy);
         if (off !== null) rough = Math.max(rough ?? 0, off);
         outcome.current.saved.push(draft.key);
@@ -103,7 +112,7 @@ export function SaveFlow({
     if (full || failures > 0) {
       setStage({ name: 'problem', full, count: full ? outcome.current.left.length : failures });
     } else if (placeIDs.size > 0) {
-      setStage({ name: 'sealed', placeIDs: [...placeIDs], rough });
+      setStage({ name: 'sealed', placeIDs: [...placeIDs], memoryIDs, rough });
     } else finish();
   }, [finish]);
 
@@ -185,7 +194,9 @@ export function SaveFlow({
         </Screen>
       );
     }
-    if (stage.name === 'sealed') return <Sealed placeIDs={stage.placeIDs} rough={stage.rough} onDone={finish} />;
+    if (stage.name === 'sealed') {
+      return <Sealed placeIDs={stage.placeIDs} memoryIDs={stage.memoryIDs} rough={stage.rough} onDone={finish} />;
+    }
     return (
       <Progress
         key={stage.name === 'saving' ? stage.index : 'start'}

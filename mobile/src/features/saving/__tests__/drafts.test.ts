@@ -41,8 +41,3 @@ test('leaves the name alone if none was chosen', async () => {
   await saveDraft(draft, signal);
   expect(mockRename).not.toHaveBeenCalled();
 });
-
-test('saves the drawing with the memory, shared or not', async () => {
-  await saveDraft({ ...draft, doodle: '1.1c.1c;s000000' }, signal);
-  expect(mockSave.mock.lastCall![0]).toMatchObject({ doodle: '1.1c.1c;s000000' });
-});

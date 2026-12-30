@@ -1,12 +1,16 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Alert } from 'react-native';
 
+import type { MemoryEditorProps } from '@/features/editor/MemoryEditor';
+import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { formatDistance } from '@/ui/format';
 
 import { Sealed } from '../Sealed';
 
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: {} }));
+jest.mock('expo-image', () => ({ Image: () => null }));
+jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const value = (v: number) => ({ get: () => v, set: () => undefined });
@@ -15,56 +19,155 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedStyle: () => ({}), useReducedMotion: () => true, useSharedValue: value, withSequence: jest.fn(),
   };
 });
+let mockEditor: MemoryEditorProps | null = null;
+jest.mock('@/features/editor/MemoryEditor', () => ({
+  MemoryEditor: (props: MemoryEditorProps) => {
+    mockEditor = props;
+    const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+    return <Text>editor</Text>;
+  },
+}));
+const mockSnapshot = { places: [{ id: 'p', name: 'Pier', open: false, seal: null }, { id: 'q', open: false, seal: null }] };
+const mockMemories = new Map<string, OpenMemory>();
 const mockSetSeal = jest.fn();
+const mockEdit = jest.fn();
+const mockPlacesChanged = jest.fn();
 jest.mock('@/services/app', () => ({
   gate: {
-    getSnapshot: () => ({ places: [{ id: 'p', name: 'Pier', open: false, seal: null }, { id: 'q', open: false, seal: null }] }),
+    subscribe: () => () => undefined,
+    getSnapshot: () => mockSnapshot,
     setSeal: (...args: unknown[]) => mockSetSeal(...args),
+    justSaved: (id: string) => mockMemories.get(id) ?? null,
+    editJustSaved: (...args: unknown[]) => mockEdit(...args),
   },
+  placesChanged: () => mockPlacesChanged(),
 }));
 jest.mock('@/ui', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   const Button = ({ label, onPress }: { label: string; onPress: () => void }) => <Text onPress={onPress}>{label}</Text>;
-  return { Button, Icon: () => null, PixelDisc: () => null, PixelFrame: () => null, space: {}, T: Text, useTheme: () => ({}) };
+  const RoundButton = ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <Text accessibilityRole="button" onPress={onPress}>{label}</Text>
+  );
+  return {
+    Button, RoundButton, Icon: () => null, PixelDisc: () => null, PixelFrame: () => null, paperTheme: {}, space: {},
+    T: Text, useTheme: () => ({}),
+  };
 });
 
+const memory = (id: string, over: Partial<OpenMemory> = {}): OpenMemory => ({
+  id, placeID: 'p', kind: 'photo', capturedAt: 0, timeZoneID: 'UTC', heading: null, note: null, doodle: null,
+  mediaUri: `file:///${id}.jpg`, thumbnailUri: null, from: null, ...over,
+});
+const show = (memoryIDs: string[], props: { placeIDs?: string[]; rough?: number; onDone?: () => void } = {}) =>
+  render(<Sealed placeIDs={['p']} rough={null} onDone={jest.fn()} {...props} memoryIDs={memoryIDs} />);
+const button = (name: string) => screen.queryByRole('button', { name });
+const press = (name: string) => act(async () => void fireEvent.press(screen.getByRole('button', { name })));
+const finishEditing = (note: string | null, doodle: string | null) =>
+  act(async () => mockEditor!.onDone({ note, doodle }));
+
 const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => undefined);
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockEditor = null;
+  mockSnapshot.places[0]!.open = false;
+  mockMemories.clear();
+  mockMemories.set('a', memory('a'));
+});
 
-test('closes by itself, later when there is a warning to read', async () => {
+test('stays until Done is tapped: nothing around the picture closes it', async () => {
+  jest.useFakeTimers();
   const onDone = jest.fn();
-  const shown = await render(<Sealed placeIDs={['p']} rough={null} onDone={onDone} />);
-  expect(screen.queryByText(/GPS was weak/)).toBeNull();
-  await act(async () => jest.advanceTimersByTime(3000));
+  await show(['a'], { onDone });
+  await act(async () => jest.advanceTimersByTime(60_000));
+  await act(async () => void fireEvent.press(screen.getByTestId('saved-picture')));
+  await press(strings.doodle.edit('photo'));
+  // There is no tappable background to catch a finger that just misses the pencil.
+  expect(screen.queryByTestId('sealed-background', { includeHiddenElements: true })).toBeNull();
+  expect(onDone).not.toHaveBeenCalled();
+  await act(async () => void fireEvent.press(screen.getByText(strings.common.done)));
   expect(onDone).toHaveBeenCalledTimes(1);
-  await shown.unmount();
+  jest.useRealTimers();
+});
 
-  onDone.mockClear();
-  await render(<Sealed placeIDs={['p']} rough={60} onDone={onDone} />);
+test('says what was saved, how rough the location was, and that it can be edited while locked', async () => {
+  const shown = await show(['a'], { rough: 60 });
   const warning = strings.saving.sealedRough(formatDistance(60));
   expect(screen.getByText(warning)).toBeTruthy();
   expect(announce).toHaveBeenLastCalledWith(expect.stringContaining(warning));
-  await act(async () => jest.advanceTimersByTime(3000));
-  expect(onDone).not.toHaveBeenCalled();
-  await act(async () => jest.advanceTimersByTime(5000));
-  expect(onDone).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(strings.saving.editNow)).toBeTruthy();
+  await shown.unmount();
+
+  mockSnapshot.places[0]!.open = true;
+  await show(['a']);
+  expect(screen.getByText(strings.saving.sealedOpen)).toBeTruthy();
+  expect(screen.queryByText(strings.saving.editNow)).toBeNull();
 });
 
-test('waits once a seal is picked', async () => {
+test('edits the memory through the gate and shares the change', async () => {
+  mockMemories.set('a', memory('a', { kind: 'note', note: 'old', mediaUri: null }));
+  mockEdit.mockImplementation((id: string, edit: { note: string }) => {
+    mockMemories.set(id, memory(id, { kind: 'note', note: edit.note }));
+  });
+  await show(['a']);
+  expect(screen.getByText('old')).toBeTruthy();
+  await press(strings.doodle.edit('note'));
+  expect(mockEditor!.memory).toMatchObject({ note: 'old' });
+  await finishEditing('new', '1.1c.1c;s000101');
+  expect(mockEdit).toHaveBeenCalledWith('a', { note: 'new', doodle: '1.1c.1c;s000101' });
+  expect(mockPlacesChanged).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('editor')).toBeNull();
+  expect(screen.getByText('new')).toBeTruthy();
+});
+
+test('leaves everything alone when the editor is cancelled or nothing changed', async () => {
+  await show(['a']);
+  await press(strings.doodle.edit('photo'));
+  await act(async () => mockEditor!.onCancel());
+  expect(screen.queryByText('editor')).toBeNull();
+  await press(strings.doodle.edit('photo'));
+  await finishEditing(null, null);
+  expect(mockEdit).not.toHaveBeenCalled();
+  expect(mockPlacesChanged).not.toHaveBeenCalled();
+});
+
+test('says so when an edit can no longer be made', async () => {
+  mockEdit.mockImplementation(() => {
+    throw new LockedError();
+  });
+  await show(['a']);
+  await press(strings.doodle.edit('photo'));
+  await finishEditing('late', null);
+  expect(alert).toHaveBeenCalledWith(strings.look.lockedTitle, strings.memory.lockedNow);
+  expect(mockPlacesChanged).not.toHaveBeenCalled();
+});
+
+test('gives each of several its own edit button', async () => {
+  mockMemories.set('b', memory('b', { kind: 'video' }));
+  await show(['a', 'b']);
+  expect(button(strings.doodle.edit('photo', 1))).toBeTruthy();
+  await press(strings.doodle.edit('video', 2));
+  expect(mockEditor!.memory).toMatchObject({ mediaUri: 'file:///b.jpg' });
+});
+
+test('shows no picture or edit button for what may no longer be shown', async () => {
+  mockMemories.clear();
+  await show(['a']);
+  expect(screen.queryByTestId('saved-picture')).toBeNull();
+  expect(button(strings.doodle.edit('photo'))).toBeNull();
+  expect(screen.queryByText(strings.saving.editNow)).toBeNull();
+  expect(screen.getByText(strings.common.done)).toBeTruthy();
+});
+
+test('stamps the chosen seal and stays open', async () => {
   const onDone = jest.fn();
-  await render(<Sealed placeIDs={['p']} rough={null} onDone={onDone} />);
-  const cat = screen.getByRole('button', { name: strings.seal.names.cat });
-  await fireEvent(cat, 'touchStart');
-  await fireEvent.press(cat);
+  await show(['a'], { onDone });
+  await press(strings.seal.names.cat);
   expect(mockSetSeal).toHaveBeenCalledWith('p', 'cat');
-  await act(async () => jest.advanceTimersByTime(10_000));
   expect(onDone).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText(strings.common.done));
-  expect(onDone).toHaveBeenCalledTimes(1);
 });
 
 test('offers no seals when several places were saved to', async () => {
-  await render(<Sealed placeIDs={['p', 'q']} rough={null} onDone={jest.fn()} />);
-  expect(screen.queryByRole('button', { name: strings.seal.names.cat })).toBeNull();
+  await show(['a'], { placeIDs: ['p', 'q'] });
+  expect(button(strings.seal.names.cat)).toBeNull();
 });

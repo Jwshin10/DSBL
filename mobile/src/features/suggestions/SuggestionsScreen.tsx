@@ -60,10 +60,8 @@ export function SuggestionsScreen() {
     ]);
   }
 
-  function save(moment: Moment, chosen: FoundAsset[], note: string, doodles: ReadonlyMap<string, string>) {
-    const drafts = chosen.map((a) =>
-      draftFromAsset({ ...a, capturedAt: shifts[a.assetID] ?? a.capturedAt }, note, doodles.get(a.assetID)),
-    );
+  function save(moment: Moment, chosen: FoundAsset[]) {
+    const drafts = chosen.map((a) => draftFromAsset({ ...a, capturedAt: shifts[a.assetID] ?? a.capturedAt }));
     setSaving({ moment, drafts });
   }
 
@@ -158,14 +156,12 @@ export function SuggestionsScreen() {
         ListEmptyComponent={emptyState() ?? undefined}
         initialNumToRender={3}
         windowSize={5}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
         renderItem={({ item }) => (
           <MomentCard
             moment={
               shifts[item.key] === undefined ? item : { ...item, startsAt: shifts[item.key]! }
             }
-            onSave={(chosen, note, doodles) => save(item, chosen, note, doodles)}
+            onSave={(chosen) => save(item, chosen)}
             onSkip={() => skip(item)}
             onNotNow={() => putOff(item)}
             onIgnore={

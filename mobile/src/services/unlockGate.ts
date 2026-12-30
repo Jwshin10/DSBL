@@ -222,6 +222,21 @@ export function createUnlockGate(deps: {
     return row;
   }
 
+  /** A memory of the user's own, as screens get it. */
+  const opened = (row: memories.MemoryRow): OpenMemory => ({
+    id: row.id,
+    placeID: row.placeID,
+    kind: row.kind,
+    capturedAt: row.capturedAt,
+    timeZoneID: row.timeZoneID,
+    heading: row.heading,
+    note: row.note,
+    doodle: row.doodle,
+    mediaUri: row.mediaFilename && media.uri(row.mediaFilename),
+    thumbnailUri: row.thumbnailFilename && media.uri(row.thumbnailFilename),
+    from: null,
+  });
+
   return {
     subscribe: changed.subscribe,
     /** Fires when the user comes back to a place and it opens. */
@@ -272,19 +287,7 @@ export function createUnlockGate(deps: {
       }
       const known = content().get(placeID);
       if (known) return known;
-      const found = memories.memoriesAt(db, placeID).map((row): OpenMemory => ({
-        id: row.id,
-        placeID: row.placeID,
-        kind: row.kind,
-        capturedAt: row.capturedAt,
-        timeZoneID: row.timeZoneID,
-        heading: row.heading,
-        note: row.note,
-        doodle: row.doodle,
-        mediaUri: row.mediaFilename && media.uri(row.mediaFilename),
-        thumbnailUri: row.thumbnailFilename && media.uri(row.thumbnailFilename),
-        from: null,
-      }));
+      const found = memories.memoriesAt(db, placeID).map(opened);
       content().set(placeID, found);
       return found;
     },
@@ -298,6 +301,34 @@ export function createUnlockGate(deps: {
     setDoodle(id: string, doodle: string | null) {
       requireOpenMemory(id);
       memories.setDoodle(db, id, readDoodle(doodle) ? doodle : null);
+      publish();
+    },
+
+    /**
+     * A memory saved moments ago, open or not: its maker has only just seen it. Only for the screen
+     * that says it was saved (`features/saving/Sealed.tsx`); nothing else may call this.
+     */
+    justSaved(id: string): OpenMemory | null {
+      const row = memories.getMemory(db, id);
+      // Either way round, so turning the phone's clock back doesn't bring older ones out.
+      return row && Math.abs(clock.now() - row.savedAt) < tuning.editAfterSave ? opened(row) : null;
+    },
+
+    /**
+     * Writing reveals nothing, so it is allowed for as long as a location can be corrected, and an
+     * editor left open doesn't lose its work. After that the place has to be open.
+     */
+    editJustSaved(id: string, edit: { note: string | null; doodle: string | null }) {
+      const row = memories.getMemory(db, id);
+      if (!row || !(isOpen(row.placeID) || clock.now() - row.savedAt <= tuning.correctionWindow)) {
+        throw new LockedError();
+      }
+      const note = edit.note?.trim() || null;
+      db.transaction(() => {
+        // A note memory is nothing without its text.
+        if (note !== null || row.kind !== 'note') memories.setNote(db, id, note);
+        memories.setDoodle(db, id, readDoodle(edit.doodle) ? edit.doodle : null);
+      });
       publish();
     },
 

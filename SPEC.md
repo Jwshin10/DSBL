@@ -162,7 +162,7 @@ Stored in SQLite. Turn on foreign keys. Store times as UTC milliseconds and IDs 
 - `locationSource` (`photoMetadata`, `currentLocation`, `userPicked`)
 - `heading` (optional compass direction the camera faced, degrees from true north)
 - `note` (optional text)
-- `doodle` (optional): what was drawn on it, as a short text (`core/doodle.ts`) of pixel strokes and stickers on a grid shaped like the picture, at most 16,000 characters. The media file is never changed. It is content, so it reaches screens only through the lock. With `supabase/doodles.sql` on the server it is shared, backed up and kept with reports.
+- `doodle` (optional): what was drawn, typed or stuck on it, as a short text (`core/doodle.ts`) of pixel strokes, stickers and captions on a grid shaped like the picture, at most 16,000 characters. The media file is never changed. It is content, so it reaches screens only through the lock. With `supabase/doodles.sql` on the server it is shared, backed up and kept with reports.
 - `mediaFilename`, `thumbnailFilename` (optional)
 - `sourceAssetID` (optional ID of the photo in the library)
 - `savedAt`
@@ -227,6 +227,7 @@ A pin on the map with the place name, how many memories are there and how far aw
 ### Edits and deletion
 
 - A memory can be edited, moved or deleted while its place is open.
+- The screen shown right after saving can also edit what was just saved (note and drawing), open or not, for 10 minutes. It was just in the user's hands, so this previews nothing old. Once that screen is closed, it is locked like any other.
 - For 24 hours after saving, its location can also be corrected from anywhere, in case the pin was wrong. This screen doesn't show the content. A name the user typed stays when the whole place moves.
 - A locked place can be deleted from the map, with a confirmation stating how many memories will be removed. It is never previewed.
 - Deleting a memory removes the app's copy only. Say so in the confirmation.
@@ -278,7 +279,7 @@ One card per moment, newest first: place name, date and time, and a grid of its 
 - **Skip** marks the whole moment as skipped, with an undo for a few seconds.
 - **Not now** leaves the moment for later.
 - **Don't suggest from here** creates an ignored area. Offer it after the user skips two moments at the same place.
-- An optional note can be added before saving.
+- Notes and drawings are added after saving, with the edit button.
 
 Skipped photos can still be added through "Add from Photos".
 
@@ -340,11 +341,11 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 
 - New captures use the current time, location and camera direction.
 - Videos can be up to 3 minutes.
-- Any memory can be drawn on before saving, shared or not: after taking it, on the note form, or for items chosen from Photos or Suggestions. A finger draws pixel strokes in white, red, yellow, blue, green or black and three sizes, or places one of eight stickers (in the same three sizes), with undo and clear. A note's drawing goes on a sheet of brown paper of its own.
+- Nothing is edited before saving. A note memory is made by writing its words; a photo or video is kept or retaken. Editing comes after (see **Editing** in section 11).
 - Pinch the camera to zoom in, up to a few times. While zoomed a label says how far and a tap on it resets. VoiceOver adjusts the zoom on the picture. Switching cameras resets it.
 - On the back camera a button gives flash Off, Auto or On for photos, and a light On or Off for video, also while recording. The front camera has no button. Neither zoom nor flash is remembered after the screen is closed.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.
-- Cancel, Retake and close ask "Discard?" before throwing away a typed note or a video, including one still recording. A photo with no note is retaken at once.
+- Cancel, Retake and close ask "Discard?" before throwing away a typed note or a video, including one still recording. A photo is retaken at once.
 - Photos and videos made in the app are also saved to the Photos library by default, so they aren't lost if the app is deleted. This can be turned off. Ask for write-only access if full access wasn't granted, and record the new asset as `saved` so it's never suggested back. For photos, include the location in the EXIF data. Videos saved this way may have no location in Photos.
 - If no accurate location is available, use the "Where was this?" screen.
 - If the location is usable but rougher than 25 m, say before saving about how far off the memory may be, and again after saving, with how to move it within 24 hours. This never stops or delays the save.
@@ -402,7 +403,7 @@ Without these limits, a memory saved at home would notify every evening.
 
 Tapping a place that is locked and not nearby offers **Directions**, which opens a route in Apple Maps. Only a coordinate is sent: no names and nothing about the memory. With far places shown as glows it is the rough area, and the button says **Directions to the area**.
 
-After saving to one place, a seal can be stamped on it. Choosing is optional: left alone, the screen closes by itself; once the seals are touched, or with VoiceOver on, it waits. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
+After saving, the screen shows what was saved, each with an edit button beside it, and stays until Done is tapped. After saving to one place, a seal can be stamped on it; choosing is optional. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
 
 There is no search and no list of memories, by design.
 
@@ -431,9 +432,18 @@ Every permission can be refused without a dead end. Show what still works and a 
 - Offline: locking, unlocking and viewing must all work without internet. Place names and map tiles may be missing; fill in names later
 - Phone storage full while saving: nothing half-saved, clear message
 
-### Drawings
+### Editing
 
-An open memory shows its drawing over the photo, where it grows with a zoomed one, over the video, or under the note's words. A button hides or shows it. The user can draw on their own memories while the place is open. Cards and thumbnails stay plain.
+One full-screen editor, laid out like Snapchat's, does all of it: from the edit button after saving, or on the user's own memory while its place is open. The buttons sit over the picture and get out of the way while a finger is at work.
+
+- **Text:** tap the picture, or the **T** button. While typing, the box stays between the buttons and the keyboard and scrolls, and enlarged text is typed at normal size. Three styles (a strip across the picture, large words, words on a box of colour) and eight colours, at most 200 characters.
+- **Draw:** pixel strokes in the same eight colours and three sizes.
+- **Stickers:** the eight pixel stickers.
+- Text and stickers are dragged to move, pinched to resize and turn, and dragged onto the bin to delete. A strip only moves up and down. VoiceOver has actions for the same.
+- **Note:** the memory's note is changed here too. A note memory can't lose its words. Its drawing goes on a sheet of brown paper of its own.
+- Undo takes back one step at a time, including earlier ones. Closing asks before throwing changes away.
+
+The media file is never changed, and a video is edited over its still. An open memory shows the result over the photo, where it grows with a zoomed one, over the video, or under the note's words. A button hides or shows it. Cards and thumbnails stay plain. Place names are not part of the editor.
 
 ### Look and feel
 
@@ -473,7 +483,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - Edits, moves and deletions reach friends. Removing or blocking a friend ends sharing both ways.
 - A friend can remove a place from their map or report a memory. A reported photo or video stays on the server until the report has been dealt with, even if its owner deletes it.
 - Each person can keep 200 MB on the server (`supabase/limits.sql`). What doesn't fit stays on the phone, the app says so, and it is sent once there is room.
-- A username or bio with an offensive word is refused. In what a friend shares, such words in notes and place names are starred out on the phone that receives them, because the server's copy can also be the owner's backup. The user's own memories are never changed. The list is short and errs toward leaving words alone (`core/words.ts`). Pictures and drawings aren't checked: reporting and blocking are for those.
+- A username or bio with an offensive word is refused. In what a friend shares, such words in notes, place names and text typed on pictures are starred out on the phone that receives them, because the server's copy can also be the owner's backup. The user's own memories are never changed. The list is short and errs toward leaving words alone (`core/words.ts`). Pictures and hand drawings aren't checked: reporting and blocking are for those.
 - There is also a sign-in with a password, for accounts given one by hand in Supabase, such as the one for Apple's reviewer, who can't receive a code.
 - Arrival alerts cover only the user's own places.
 

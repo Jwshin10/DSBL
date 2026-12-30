@@ -1,15 +1,16 @@
-import { memo, useMemo } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { memo, useMemo, useState } from 'react';
+import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import Svg, { G, Path } from 'react-native-svg';
 
 import {
   readDoodle, strokeCells, strokeTracer,
-  type Brush, type Cell, type Doodle, type Grid, type Mark, type Stamp,
+  type Brush, type Caption, type Cell, type Doodle, type Grid, type Stamp, type Stroke,
 } from '@/core/doodle';
 import { strings } from '@/strings';
 
-import { doodlePalette, kraft, useTheme } from '../theme';
+import { darkTheme, doodlePalette, kraft, paperTheme, PIXEL_FONT, useTheme } from '../theme';
 import { PixelBox } from './PixelBox';
+import { isDarkColor } from './shapes';
 import { stickerRows } from './stickers';
 
 const bar = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
@@ -56,7 +57,7 @@ function lineWriter(brush: Brush, width: number, height: number) {
 }
 
 /** Cells to each pixel of a sticker, by brush. */
-const STICKER_SCALE = [1, 2, 0.5] as const;
+export const STICKER_SCALE = [1, 2, 0.5] as const;
 /** How far a mark's shadow falls, in cells, by brush. Less under the small ones, to keep them crisp. */
 const SHADOW = [0.6, 0.6, 0.3] as const;
 
@@ -75,48 +76,151 @@ function stampPath({ sticker, brush, at }: Stamp): string {
 }
 
 /** Worked out once per mark, so only the newest part of the line under the finger is redone. */
-const MarkPath = memo(function MarkPath({ mark, width, height }: { mark: Mark } & Grid) {
+const MarkPath = memo(function MarkPath({ mark, width, height }: { mark: Stroke | Stamp } & Grid) {
   // Kept from one step of a finger to the next.
   const line = useMemo(() => lineWriter(mark.brush, width, height), [mark.brush, width, height]);
   const path = useMemo(() => (mark.kind === 'sticker' ? stampPath(mark) : line(mark.points)), [mark, line]);
   const colour = doodlePalette[mark.colour] ?? doodlePalette[0];
-  return (
+  const drawn = (
     <>
       <Path d={path} fill={colour.shadow} transform={`translate(${SHADOW[mark.brush]} ${SHADOW[mark.brush]})`} />
       <Path d={path} fill={colour.value} />
     </>
   );
+  if (mark.kind === 'stroke') return drawn;
+  const { size = 100, turn = 0, at } = mark;
+  if (size === 100 && turn === 0) return drawn;
+  // Turned and sized about its middle.
+  return (
+    <G transform={`translate(${at.x} ${at.y}) rotate(${turn}) scale(${size / 100}) translate(${-at.x} ${-at.y})`}>
+      {drawn}
+    </G>
+  );
+});
+
+/** How tall each style's letters are, as a share of the picture's width, at size 100. */
+const CAPTION_FONT = { bar: 0.047, big: 0.11, label: 0.07 } as const;
+
+export const captionFont = (caption: Pick<Caption, 'style' | 'size'>, pictureWidth: number) =>
+  (pictureWidth * CAPTION_FONT[caption.style] * caption.size) / 100;
+
+/** How typed text looks, wherever it is shown, so that it is typed as it will be seen. */
+export function captionLook(
+  { style, colour }: Pick<Caption, 'style' | 'colour'>, font: number,
+): { box: ViewStyle; text: TextStyle } {
+  const { value, shadow } = doodlePalette[colour] ?? doodlePalette[0];
+  const lines: TextStyle = { fontSize: font, lineHeight: font * 1.25, textAlign: 'center' };
+  if (style === 'bar') {
+    // See-through, and light behind the blue and black letters, which a dark strip would swallow.
+    const fill = colour === 4 || colour === 5 ? 'rgba(255,248,234,0.82)' : 'rgba(0,0,0,0.6)';
+    return {
+      box: { alignSelf: 'stretch', backgroundColor: fill, paddingVertical: font * 0.35, paddingHorizontal: font * 0.6 },
+      text: { ...lines, color: value },
+    };
+  }
+  if (style === 'big') {
+    return {
+      box: { padding: font * 0.15 },
+      text: {
+        ...lines, fontFamily: PIXEL_FONT, color: value,
+        textShadowColor: shadow, textShadowOffset: { width: font * 0.06, height: font * 0.06 }, textShadowRadius: 1,
+      },
+    };
+  }
+  return {
+    box: { backgroundColor: value, paddingVertical: font * 0.15, paddingHorizontal: font * 0.4 },
+    text: { ...lines, fontFamily: PIXEL_FONT, color: isDarkColor(value) ? darkTheme.text : paperTheme.text },
+  };
+}
+
+type Size = { width: number; height: number };
+
+/** One piece of text, with its middle on its spot. `picture` is the size the grid is shown at. */
+const CaptionText = memo(function CaptionText({
+  mark, index, picture, scale, onSize,
+}: {
+  mark: Caption;
+  index: number;
+  picture: Size;
+  /** Points to a cell. */
+  scale: number;
+  onSize?: (index: number, size: Size) => void;
+}) {
+  const bar = mark.style === 'bar';
+  const look = captionLook(mark, captionFont(mark, picture.width));
+  const x = (mark.at.x + 0.5) * scale;
+  const y = (mark.at.y + 0.5) * scale;
+  return (
+    // A space much larger than the text, centred on its spot, so it needn't be measured first.
+    <View
+      style={[
+        styles.spot,
+        bar ? { left: 0, width: picture.width } : { left: x - picture.width, width: 2 * picture.width },
+        { top: y - picture.height, height: 2 * picture.height },
+      ]}
+    >
+      <View
+        testID="caption"
+        onLayout={onSize && ((e) => onSize(index, e.nativeEvent.layout))}
+        style={[look.box, !bar && { maxWidth: picture.width * 0.9, transform: [{ rotate: `${mark.turn}deg` }] }]}
+      >
+        {/* Its size is part of the picture, not of the phone's text size. */}
+        <Text allowFontScaling={false} style={look.text}>{mark.text}</Text>
+      </View>
+    </View>
+  );
 });
 
 /**
- * A drawing, laid over whatever it sits in. `fit` must match how the picture underneath is fitted,
- * so the two stay together. Nothing here can be touched.
+ * A drawing with its stickers and text, laid over whatever it sits in. `fit` must match how the
+ * picture underneath is fitted, so the two stay together. Nothing here can be touched. Text is
+ * always above what is drawn.
  */
 export const DoodleLayer = memo(function DoodleLayer({
-  doodle, fit = 'contain',
+  doodle, fit = 'contain', onCaptionSize,
 }: {
   /** The stored text, or a drawing being made. */
   doodle: string | Doodle | null | undefined;
   fit?: 'contain' | 'cover';
+  /** How big each piece of text came out, by its place in the marks. */
+  onCaptionSize?: (index: number, size: Size) => void;
 }) {
   const drawing = useMemo(() => (typeof doodle === 'string' ? readDoodle(doodle) : doodle), [doodle]);
+  /** Needed to place text, which is not part of the scaled drawing. */
+  const [area, setArea] = useState<Size | null>(null);
   if (!drawing) return null;
   const { width, height, marks } = drawing;
+  const scale = area && (fit === 'cover' ? Math.max : Math.min)(area.width / width, area.height / height);
+  const picture = scale ? { width: width * scale, height: height * scale } : null;
   return (
     <View
       testID="doodle"
-      style={[StyleSheet.absoluteFill, styles.untouchable]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+      style={[StyleSheet.absoluteFill, styles.layer]}
+      onLayout={(e) => setArea(e.nativeEvent.layout)}
     >
-      <Svg
-        width="100%"
-        height="100%"
-        viewBox={`0 0 ${width} ${height}`}
-        preserveAspectRatio={fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
-      >
-        {marks.map((mark, i) => <MarkPath key={i} mark={mark} width={width} height={height} />)}
-      </Svg>
+      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Svg
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio={fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}
+        >
+          {marks.map((mark, i) => mark.kind !== 'text' && <MarkPath key={i} mark={mark} width={width} height={height} />)}
+        </Svg>
+      </View>
+      {picture && (
+        // Cut off at the picture's edges, wherever it is shown.
+        <View
+          style={[
+            styles.picture, picture,
+            { left: (area!.width - picture.width) / 2, top: (area!.height - picture.height) / 2 },
+          ]}
+        >
+          {marks.map((mark, i) => mark.kind === 'text' && (
+            <CaptionText key={i} mark={mark} index={i} picture={picture} scale={scale!} onSize={onCaptionSize} />
+          ))}
+        </View>
+      )}
     </View>
   );
 });
@@ -125,9 +229,15 @@ export const DoodleLayer = memo(function DoodleLayer({
 export function DoodlePaper({ doodle, style }: { doodle: string | null | undefined; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   if (!doodle) return null;
+  const words = readDoodle(doodle)?.marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : [])) ?? [];
   return (
     <PixelBox fill={kraft} line={theme.line} style={[styles.paper, style]}>
-      <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel={strings.doodle.drawing}>
+      <View
+        style={StyleSheet.absoluteFill}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={[strings.doodle.drawing, ...words].join(', ')}
+      >
         <DoodleLayer doodle={doodle} />
       </View>
     </PixelBox>
@@ -135,6 +245,8 @@ export function DoodlePaper({ doodle, style }: { doodle: string | null | undefin
 }
 
 const styles = StyleSheet.create({
-  untouchable: { pointerEvents: 'none' },
+  layer: { pointerEvents: 'none' },
+  picture: { position: 'absolute', overflow: 'hidden' },
+  spot: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   paper: { width: '100%', maxWidth: 360, aspectRatio: 1, alignSelf: 'center' },
 });

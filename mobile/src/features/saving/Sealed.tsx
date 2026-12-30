@@ -1,136 +1,231 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Seal } from '@/core/types';
-import { gate } from '@/services/app';
+import { MemoryEditor, type Edit } from '@/features/editor/MemoryEditor';
+import { useGate } from '@/features/hooks';
+import { gate, placesChanged } from '@/services/app';
+import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, Icon, PixelDisc, PixelFrame, space, T, useTheme } from '@/ui';
+import { Button, Icon, paperTheme, PixelDisc, PixelFrame, RoundButton, space, T, useTheme } from '@/ui';
 import { formatDistance } from '@/ui/format';
+import { DoodleLayer, DoodlePaper } from '@/ui/pixel/DoodleLayer';
 
 import { SealPicker } from './SealPicker';
 
-const SHOWN = 2600;
-/** Long enough to read the warning too. */
-const SHOWN_ROUGH = 7000;
-
 /**
- * Shown for a moment after saving: the memory closes into its place. With one place, a seal can be
- * stamped on it; once the seals are touched, or with VoiceOver on, it waits to be closed.
+ * Shown after saving, until Done is tapped, as away from the place this is the one chance to edit: what was just saved, sealed into its place, each with a
+ * button to draw and write on it. With one place, a seal can be stamped on it.
  */
 export function Sealed({
-  placeIDs, rough, onDone,
+  placeIDs, memoryIDs, rough, onDone,
 }: {
   placeIDs: string[];
+  /** What was just saved, in the order it was saved. */
+  memoryIDs: string[];
   /** How far off it may be (metres), if the location was a rough one. */
   rough: number | null;
   onDone: () => void;
 }) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const still = useReducedMotion();
-  const card = useSharedValue(still ? 0 : 1);
   const seal = useSharedValue(still ? 1 : 0);
-  const places = gate.getSnapshot().places.filter((p) => placeIDs.includes(p.id));
+  // Also draws this again when the app comes back, so a picture whose time is up goes.
+  const snapshot = useGate();
+  const places = snapshot.places.filter((p) => placeIDs.includes(p.id));
+  const open = places.some((p) => p.open);
   const title =
     placeIDs.length > 1
       ? strings.saving.sealedMany(placeIDs.length)
       : strings.saving.sealed(places[0]?.name ?? strings.common.unnamedPlace);
-  const body = places.some((p) => p.open) ? strings.saving.sealedOpen : strings.saving.sealedBody;
+  const body = open ? strings.saving.sealedOpen : strings.saving.sealedBody;
   const warning = rough === null ? null : strings.saving.sealedRough(formatDistance(rough));
   /** The place a seal can be chosen for; not offered when several were saved to at once. */
   const only = placeIDs.length === 1 ? places[0] : undefined;
   const [chosen, setChosen] = useState<Seal | null>(only?.seal ?? null);
-  const [waiting, setWaiting] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  function wait() {
-    clearTimeout(timer.current);
-    setWaiting(true);
-  }
+  /** Held here, so an open editor keeps its picture and its work whatever happens behind it. */
+  const [editing, setEditing] = useState<OpenMemory | null>(null);
+  // They are in the order saved, so if the last one's time is up, all of theirs is.
+  const last = memoryIDs[memoryIDs.length - 1];
+  const shown = last !== undefined && gate.justSaved(last) !== null;
 
   function stamp(next: Seal) {
     if (!only) return;
-    wait();
     gate.setSeal(only.id, next);
     setChosen(next);
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     if (!still) seal.set(withSequence(withTiming(1.6, { duration: 80 }), withSpring(1)));
   }
 
+  function cantEdit() {
+    Alert.alert(strings.look.lockedTitle, strings.memory.lockedNow);
+  }
+
+  function edit(id: string) {
+    const memory = gate.justSaved(id);
+    if (memory) setEditing(memory);
+    else cantEdit();
+  }
+
+  function store(memory: OpenMemory, { note, doodle }: Edit) {
+    setEditing(null);
+    if (note === memory.note && doodle === memory.doodle) return;
+    try {
+      gate.editJustSaved(memory.id, { note, doodle });
+      placesChanged();
+    } catch (error) {
+      if (!(error instanceof LockedError)) throw error;
+      cantEdit();
+    }
+  }
+
   useEffect(() => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
     AccessibilityInfo.announceForAccessibility([`${title}. ${body}`, warning].filter(Boolean).join(' '));
-    if (!still) {
-      card.set(withTiming(0, { duration: 650 }));
-      seal.set(withDelay(450, withSequence(withSpring(1.15), withSpring(1))));
-    }
-    timer.current = setTimeout(onDone, warning ? SHOWN_ROUGH : SHOWN);
-    let current = true;
-    // VoiceOver needs longer than this to reach the seals.
-    if (only) void AccessibilityInfo.isScreenReaderEnabled().then((on) => current && on && wait());
-    return () => {
-      current = false;
-      clearTimeout(timer.current);
-    };
+    if (!still) seal.set(withDelay(450, withSequence(withSpring(1.15), withSpring(1))));
     // Plays once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const cardStyle = useAnimatedStyle(() => ({
-    opacity: card.get(),
-    transform: [{ translateY: (1 - card.get()) * 70 }, { scale: 0.15 + card.get() * 0.85 }],
-  }));
   const sealStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, seal.get()),
     transform: [{ scale: seal.get() }],
   }));
 
-  return (
-    <ScrollView style={{ alignSelf: 'stretch', backgroundColor: theme.background }} contentContainerStyle={styles.fill}>
-      {/* Behind everything, so a tap anywhere but on the seals closes. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={strings.common.done}
-        onPress={onDone}
-        style={StyleSheet.absoluteFill}
-      />
-      <View pointerEvents="none" style={styles.stage}>
-        <Animated.View style={[styles.card, cardStyle]}>
+  function sealMark(size: number, icon: number) {
+    return (
+      <>
+        <PixelDisc size={size} fill={theme.glow} line={theme.line} shade={theme.glowShade} />
+        <Icon name={chosen ? `seal-${chosen}` : 'lock'} tone="cream" size={icon} color={theme.onGlow} />
+      </>
+    );
+  }
+
+  /** One thing saved, with its button beside it. Nothing once it may no longer be shown. */
+  function saved(id: string, n?: number) {
+    const memory = gate.justSaved(id);
+    if (!memory) return null;
+    return (
+      <View style={styles.saved}>
+        <View testID="saved-picture" style={styles.card}>
           <PixelFrame fill={theme.surface} line={theme.line} />
-          <Icon name="photo" size={112} />
-        </Animated.View>
-        <Animated.View style={[styles.seal, sealStyle]}>
-          <PixelDisc size={84} fill={theme.glow} line={theme.line} shade={theme.glowShade} />
-          <Icon name={chosen ? `seal-${chosen}` : 'lock'} tone="cream" size={48} color={theme.onGlow} />
-        </Animated.View>
-      </View>
-      <Animated.View
-        pointerEvents="none"
-        entering={still ? undefined : FadeIn.delay(600)}
-        style={{ gap: space.s, padding: space.l }}
-      >
-        <T variant="heading" center>{title}</T>
-        <T dim center>{body}</T>
-        {warning && <T variant="small" center>{warning}</T>}
-      </Animated.View>
-      {only && (
-        <View onTouchStart={wait} style={{ alignItems: 'center', gap: space.s }}>
-          <T variant="small" dim center>{strings.seal.choose}</T>
-          <SealPicker chosen={chosen} onPick={stamp} />
-          {waiting && <Button kind="primary" label={strings.common.done} onPress={onDone} />}
+          <Picture memory={memory} />
+          <Animated.View style={[styles.stamp, sealStyle]}>{sealMark(64, 32)}</Animated.View>
         </View>
+        <RoundButton icon="pencil" label={strings.doodle.edit(memory.kind, n)} onPress={() => edit(id)} />
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <ScrollView
+        style={{ alignSelf: 'stretch', backgroundColor: theme.background }}
+        contentContainerStyle={[styles.fill, { paddingTop: insets.top + space.l, paddingBottom: insets.bottom + space.l }]}
+      >
+        {!shown ? (
+          <Animated.View style={[styles.seal, sealStyle]}>{sealMark(84, 48)}</Animated.View>
+        ) : memoryIDs.length === 1 ? (
+          <View style={styles.stage}>{saved(memoryIDs[0]!)}</View>
+        ) : (
+          <FlatList
+            horizontal
+            data={memoryIDs}
+            keyExtractor={(id) => id}
+            renderItem={({ item, index }) => saved(item, index + 1)}
+            extraData={snapshot}
+            // There can be hundreds.
+            initialNumToRender={2}
+            windowSize={5}
+            style={styles.list}
+          />
+        )}
+        <Animated.View
+          entering={still ? undefined : FadeIn.delay(600)}
+          style={{ gap: space.s, padding: space.l }}
+        >
+          <T variant="heading" center>{title}</T>
+          <T dim center>{body}</T>
+          {!open && shown && <T dim center>{strings.saving.editNow}</T>}
+          {warning && <T variant="small" center>{warning}</T>}
+        </Animated.View>
+        <View style={{ alignItems: 'center', gap: space.m }}>
+          {only && (
+            <View style={{ alignItems: 'center', gap: space.s }}>
+              <T variant="small" dim center>{strings.seal.choose}</T>
+              <SealPicker chosen={chosen} onPick={stamp} />
+            </View>
+          )}
+          <Button kind="primary" label={strings.common.done} onPress={onDone} />
+        </View>
+      </ScrollView>
+      {editing && (
+        <MemoryEditor memory={editing} onDone={(made) => store(editing, made)} onCancel={() => setEditing(null)} />
       )}
-    </ScrollView>
+    </>
   );
 }
 
+/** The photo, the video's still or the note's words, with what was added on top. */
+function Picture({ memory }: { memory: OpenMemory }) {
+  const theme = useTheme();
+  if (memory.kind === 'note') {
+    // As it looks when opened: the words, and the drawing on its own slip under them.
+    return (
+      <View style={[styles.picture, { backgroundColor: paperTheme.surface, padding: space.s }]}>
+        <T color={paperTheme.text} center numberOfLines={4} maxFontSizeMultiplier={1.4}>{memory.note}</T>
+        <DoodlePaper doodle={memory.doodle} style={styles.paper} />
+      </View>
+    );
+  }
+  const uri = memory.thumbnailUri ?? (memory.kind === 'photo' ? memory.mediaUri : null);
+  return (
+    <View
+      style={styles.picture}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={memory.kind === 'video' ? strings.look.video : strings.look.photo}
+    >
+      {uri ? (
+        <Image source={uri} style={StyleSheet.absoluteFill} contentFit="contain" />
+      ) : (
+        <Icon name={memory.kind === 'video' ? 'video' : 'photo'} size={48} color={theme.secondary} />
+      )}
+      <DoodleLayer doodle={memory.doodle} fit="contain" />
+      {memory.kind === 'video' && (
+        <View style={styles.play}>
+          <PixelFrame fill={theme.surface} line={theme.line} />
+          <Icon name="play" size={24} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** How far the seal hangs over the picture's corner. */
+const OVERHANG = 12;
+
 const styles = StyleSheet.create({
-  fill: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: space.l },
-  stage: { width: 200, height: 240, alignItems: 'center', justifyContent: 'center' },
-  card: { position: 'absolute', width: 150, height: 190, alignItems: 'center', paddingTop: 20 },
-  seal: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', marginTop: 90 },
+  fill: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
+  stage: { alignSelf: 'stretch', alignItems: 'center' },
+  list: { alignSelf: 'stretch', flexGrow: 0 },
+  // Room for the seal, which the list would otherwise cut off.
+  saved: { flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.m },
+  card: { width: 200, height: 250, padding: 10 },
+  picture: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: space.s },
+  paper: { width: 96 },
+  play: { position: 'absolute', right: 4, bottom: 4, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  stamp: {
+    position: 'absolute', left: -OVERHANG, bottom: -OVERHANG, width: 64, height: 64,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  seal: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center' },
 });

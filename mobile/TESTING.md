@@ -119,6 +119,16 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] After saving, the seal plays and you land back on the map.
 - [ ] While typing a note, Save stays visible above the keyboard.
 
+**Editing**
+- [ ] After saving a photo, the saved screen shows it with a pencil beside it and waits until Done. After several at once, each has its own pencil and the row scrolls.
+- [ ] Draw with a finger up to every edge; the lines stay under the finger. After Done, they sit in the same places on the saved screen and when the memory is opened, also zoomed in.
+- [ ] Tap the picture and type: the words stay above the keyboard, in all three styles and in Korean, and look the same size and line breaks after Done.
+- [ ] Drag text and a sticker, pinch and turn them with two fingers, and drag one onto the bin.
+- [ ] A video is edited over its still, and the player's controls still work with the edits on top.
+- [ ] A note's words can be changed and drawn under. The keyboard doesn't cover "Keep note".
+- [ ] On the smallest iPhone to hand, every button and all eight colours can be reached.
+- [ ] With VoiceOver, text and stickers can be found, moved, resized and deleted.
+
 **Top bar**
 - [ ] On Settings, Friends, Profile, Your avatar, Find people nearby, Suggestions, Add from Photos and Fix a recent location, everything starts below the bar without scrolling, and nothing shows through it.
 

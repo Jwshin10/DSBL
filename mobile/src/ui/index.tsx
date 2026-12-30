@@ -231,13 +231,11 @@ export function Section({ title, children }: { title: string; children: ReactNod
 
 /** Scrolls when the text size is large, with an optional area fixed at the bottom. */
 export function Screen({
-  children, footer, center, headerHeight = 0,
+  children, footer, center,
 }: {
   children: ReactNode;
   /** Stays above the keyboard. */
   footer?: ReactNode;
-  /** Space the navigation bar takes, for screens with a footer and one. */
-  headerHeight?: number;
   center?: boolean;
 }) {
   const theme = useTheme();
@@ -246,7 +244,6 @@ export function Screen({
     <KeyboardAvoidingView
       behavior="padding"
       enabled={Boolean(footer)}
-      keyboardVerticalOffset={headerHeight}
       style={{ flex: 1, backgroundColor: theme.background }}
     >
       <ScrollView
