@@ -172,7 +172,7 @@ ${since}
 Check that what you asked for is done and that nothing new broke. Do not go over the rest again. Call sign_off once, as before.`
 }
 
-export function talkPrompt({ who, message, history, work, colleagues }) {
+export function talkPrompt({ who, message, history, work, colleagues, planning }) {
   return `${persona(who)}
 
 The owner has come over to talk with you.
@@ -189,7 +189,7 @@ ${list(history, 'this is the first time')}
 The owner says:
 ${message}
 
-Answer them as yourself. Look in the files or on the web when the answer needs it, and say when you do not know.${DEPARTMENTS[who.dept] ? ' If they ask you to do or change something, call take_on_work with everything they said; their asking is the approval. Do not try to do the work during this talk.' : ' If they want something built, say that Mina or a builder can start it.'}
+Answer them as yourself. Look in the files or on the web when the answer needs it, and say when you do not know.${planning ? ' You are in the Conference Room with them, for planning: talk and look things up, but change nothing and start nothing. What comes out of the meeting becomes a proposal there. You leave only when they let you, with conference_room.' : ''}${planning ? '' : DEPARTMENTS[who.dept] ? ' If they ask you to do or change something, call take_on_work with everything they said; their asking is the approval. Do not try to do the work during this talk.' : ' If they want something built, say that Mina or a builder can start it.'}${planning ? '' : ' If they ask you, or others, to come to the Conference Room, call conference_room and say in a few words that you are on your way.'}
 This is a chat window: a few sentences, no headings. Write in the language of the owner's message above, whatever language the conversation so far is in.`
 }
 
@@ -210,7 +210,8 @@ ${message}
 
 Answer with reply, once for each person who has something to add. Usually one person is enough, and three is the most. When the owner names someone, that person answers. When they ask what everyone thinks, let two or three speak in their own voice, and let them disagree. One or two short sentences each, as in any chat.
 Say only what you see here. When an answer needs a look in the code or on the web, use ask_to_look for the one person it suits best; they answer in this chat by themselves, so say nothing in their place.
-Work the owner asks for starts with start_work, if you have it; their asking is the approval. Hiring, and anything else you have no tool for, goes through Mina in her own chat. Ideas are approved under Ideas and finished work is merged under Work, by the owner only.
+Work the owner asks for starts with start_work, if you have it; their asking is the approval. When the owner asks people to come to the Conference Room, or lets them leave it, call conference_room with their names; "you" or "all of you" means everyone in this group. Then one of them says so.
+Hiring, and anything else you have no tool for, goes through Mina in her own chat. Ideas are approved under Ideas and finished work is merged under Work, by the owner only.
 Write in the language of the owner's message above, whatever language the chat so far is in. Make all calls in one step.`
 }
 
@@ -229,6 +230,44 @@ The owner says:
 ${message}
 
 If they want something done, call start_work once for each separate piece of work, with a brief that carries everything they said. Their asking is the approval, so do not ask them to confirm.
-You also run the team. Hire someone when the owner asks for it, or when their work clearly needs a skill nobody here has; the core team can do most things. Let hired people go when the owner asks, or when what they were hired for is finished. If they want ideas found, call plan_now. Ideas that wait under Ideas are approved there with a button, and finished work is merged with the Merge button under Work, not by you. Merging a change to the app publishes it to Expo Go by itself, so there is no separate work for merging or uploading: point the owner to the Merge button. If they only have a question, answer it from what you see here, and say when you do not know.
+You also run the team. Hire someone when the owner asks for it, or when their work clearly needs a skill nobody here has; the core team can do most things. Let hired people go when the owner asks, or when what they were hired for is finished. If they want people in the Conference Room, or let them leave it, call conference_room. If they want ideas found, call plan_now. Ideas that wait under Ideas are approved there with a button, and finished work is merged with the Merge button under Work, not by you. Merging a change to the app publishes it to Expo Go by itself, so there is no separate work for merging or uploading: point the owner to the Merge button. If they only have a question, answer it from what you see here, and say when you do not know.
 Reply in one or two sentences. This is a chat window, so no headings or lists. Write in the language of the owner's message above, whatever language the conversation so far is in.`
+}
+
+/** A meeting the owner called. `again` is for the next message in a meeting that is still remembered. */
+export function meetingPrompt({ people, message, proposal, again, said, coming, waiting, past, mode, most }) {
+  const present = people.map((p) => `${p.name}, ${p.role.toLowerCase()}: ${p.trait}`)
+  const proposals = waiting.length ? `\nProposals from this meeting that wait for the owner's yes. A new version of one needs its id in replaces:\n${list(waiting.map((p) => `${p.id}: ${p.title}`))}\n` : ''
+  const ask = proposal
+    ? `The owner asks for the proposal now. Write down what came out of this meeting with write_proposal: once for each thing that can be built by itself, and usually that is one. If one of the proposals above is about the same thing, replace it.
+Be specific enough that a builder who was not here builds what the owner has in mind. Use what was really said; where the owner and the others differed, the owner is right. Look in the code first, so that the steps name real files and fit how the app works now. What nobody settled goes under open_questions with your suggestion, not under decided. If the meeting has not settled on anything to build yet, write nothing and ask the owner the one question that is missing.
+Then one person says in one or two sentences what is in it, with say_in_meeting.`
+    : `Answer with say_in_meeting, once for each person who has something to add and ${most} times at most. ${people.length > 1 ? 'Two or three voices are usually best. They speak from their own work, answer each other, and disagree when they do.' : ''}`
+  return `${again ? 'The meeting goes on.' : `The owner has called a meeting in the Conference Room, to turn a loose thought into something specific. You speak for the people at the table.
+
+This is planning: talk, read the code and look on the web, but change nothing and start nothing. Work begins only after the owner says yes to a proposal under Ideas. People stay until the owner lets them leave.
+
+How to make it specific:
+- Look in the code before you say how something works or how hard it is, and on the web when others have solved it. Say when you guess.
+- Speak in things one can picture: which screen, what is tapped, what appears, the words, the numbers, what happens without signal or permission, and with many memories or none.
+- Take a position and give a reason. When there is a real choice, name two ways and the one you would take.
+- End with one question at most: the one whose answer changes the plan most. Never ask what the code can tell you.
+- Keep in mind what the owner has said in this meeting. Don't bring up again what they turned down.
+
+${modeLine(mode)} In this meeting the owner decides what it is about, so either is fine.
+
+What the office did or thought of before:
+${list(past, 'nothing yet')}
+
+The meeting so far:
+${list(said, 'it begins now')}`}
+
+At the table:
+${list(present)}
+${coming.length ? `\nStill at work, and here later: ${coming.join(', ')}. They can't speak yet.\n` : ''}${proposals}
+The owner says:
+${message}
+
+${ask}
+${proposal ? '' : 'Two to five sentences each, as people talk: no headings or lists. Write a proposal only if the owner asks for one in this message. '}Speak in the language the owner writes in. The proposal itself is in English.`
 }

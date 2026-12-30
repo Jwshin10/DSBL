@@ -668,7 +668,7 @@ test('everyone who works in the code gets the same instructions, word for word, 
   await until(() => calls.length === 4 && office.live.size === 0, 'a build, a review, a plan and a talk')
   const opening = (c) => JSON.stringify([c.system, Object.entries(c.officeTools).map(([name, t]) => [name, t.about, t.fields])])
   assert.equal(new Set(calls.map(opening)).size, 1)
-  assert.deepEqual(calls.map((c) => Object.keys(own(c)).length), [3, 2, 2, 1])
+  assert.deepEqual(calls.map((c) => Object.keys(own(c)).length), [4, 3, 3, 2])
   assert.match(calls[1].officeTools.pitch_idea.run({}), /not part of this work/)
   clock += 56 * 60_000
   const later = ask(office, { title: 'B' })
