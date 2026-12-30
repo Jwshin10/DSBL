@@ -7,6 +7,7 @@ import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { space, T } from '@/ui';
 
+import { CameraOff } from './CameraOff';
 import { MemoryActions } from './MemoryActions';
 import { MemoryPage } from './MemoryPage';
 
@@ -14,9 +15,11 @@ const MOSTLY_VISIBLE = { itemVisiblePercentThreshold: 60 };
 
 /** Open memories as full-screen pages, for when the camera isn't available or wanted, oldest first. */
 export const Gallery = memo(function Gallery({
-  memories,
+  memories, cameraOff,
 }: {
   memories: OpenMemory[];
+  /** The camera was refused, so each page says so and offers the way to turn it on. */
+  cameraOff?: boolean;
   /** Changes when a page's "3 days ago" would, so it is redrawn then. */
   ages?: string;
 }) {
@@ -54,6 +57,7 @@ export const Gallery = memo(function Gallery({
                 memory={item}
                 active={index === current}
                 onZoom={(next) => setZoomed(next ? item.id : null)}
+                notice={cameraOff && <CameraOff />}
               >
                 <MemoryActions memory={item} onGone={() => undefined} />
               </MemoryPage>

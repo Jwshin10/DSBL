@@ -8,12 +8,14 @@ const DAY = 86_400_000;
 let mockNow = 10 * DAY;
 let mockGallery = true;
 const mockDrawn = jest.fn();
+const mockReadCamera = jest.fn();
 const mockMemories: OpenMemory[] = [{
   id: 'm', placeID: 'p', kind: 'note', capturedAt: 7.5 * DAY, timeZoneID: 'UTC', heading: null,
   note: 'hello', mediaUri: null, thumbnailUri: null, from: null, doodle: null,
 }];
 
-jest.mock('expo-camera', () => ({ useCameraPermissions: () => [{ granted: true }, jest.fn()] }));
+jest.mock('expo-camera', () => ({ useCameraPermissions: () => [{ granted: true }, jest.fn(), mockReadCamera] }));
+jest.mock('@/services/native/system', () => ({ openPhoneSettings: jest.fn() }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn() }) }));
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
