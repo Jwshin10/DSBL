@@ -133,6 +133,9 @@ const CardBody = memo(function CardBody({
         <Button kind="plain" label={strings.suggestions.showAll(assets.length)} onPress={() => setExpanded(true)} />
       )}
 
+      {picked.length > 0 && picked.length < assets.length && (
+        <T dim variant="small">{strings.suggestions.leftOut(assets.length - picked.length)}</T>
+      )}
       <Button
         kind="primary"
         label={strings.suggestions.save(picked.length)}

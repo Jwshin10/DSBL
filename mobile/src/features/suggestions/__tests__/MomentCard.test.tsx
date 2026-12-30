@@ -155,3 +155,18 @@ describe('holding a tile', () => {
     });
   });
 });
+
+test('says how many will be left out, only when some are picked', async () => {
+  const assets = [asset('one', 'photo'), asset('two', 'photo'), asset('three', 'photo')];
+  const moment = { key: 'k', assets, coordinate: null, startsAt: null, missingLocation: [] } as unknown as Moment;
+  const nothing = () => undefined;
+  await render(<MomentCard moment={moment} onSave={nothing} onSkip={nothing} onNotNow={nothing} onChangeDate={nothing} />);
+  const line = () => screen.queryByText(/you didn’t pick/);
+  expect(line()).toBeNull();
+  await fireEvent.press(screen.getAllByRole('checkbox')[0]!);
+  expect(screen.getByText(strings.suggestions.leftOut(2))).toBeTruthy();
+  await fireEvent.press(screen.getAllByRole('checkbox')[1]!);
+  expect(screen.getByText(strings.suggestions.leftOut(1))).toBeTruthy();
+  await fireEvent.press(screen.getAllByRole('checkbox')[2]!);
+  expect(line()).toBeNull();
+});

@@ -4,17 +4,22 @@ import { strings } from '@/strings';
 
 import { SuggestionsScreen } from '../SuggestionsScreen';
 
+let mockScreenReader = false;
+let mockMoments: { key: string }[] = [];
 let mockLookBack: number | null = null;
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('@/features/hooks', () => ({
-  useAppActive: () => true, useAreaName: () => null, useData: (read: () => unknown) => read(),
+  useAppActive: () => true, useAreaName: () => null, useScreenReader: () => mockScreenReader, useData: (read: () => unknown) => read(),
 }));
 jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: () => null }));
 jest.mock('@/features/saving/WhenStep', () => ({ WhenStep: () => null }));
-jest.mock('../MomentCard', () => ({ MomentCard: () => null }));
-jest.mock('../moments', () => ({ useMoments: () => [], skippedOftenAt: () => false }));
+jest.mock('../MomentCard', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { MomentCard: ({ onSkip }: { onSkip: () => void }) => <Text onPress={onSkip}>card</Text> };
+});
+jest.mock('../moments', () => ({ useMoments: () => mockMoments, skippedOftenAt: () => false, skipMoment: () => () => undefined, putOff: jest.fn() }));
 jest.mock('@/services/native/system', () => ({ openPhoneSettings: jest.fn() }));
 jest.mock('@/services/app', () => ({
   isScanning: () => false, scan: jest.fn(), suggestions: {},
@@ -39,4 +44,17 @@ test('has nothing to suggest once that was answered', async () => {
   mockLookBack = 0;
   await open();
   expect(screen.getByText(strings.suggestions.empty)).toBeTruthy();
+});
+
+test.each([false, true])('keeps Undo past 6 seconds only with VoiceOver on: %s', async (on) => {
+  mockScreenReader = on;
+  mockLookBack = 0;
+  mockMoments = [{ key: 'k' }];
+  jest.useFakeTimers();
+  await open();
+  await act(async () => void fireEvent.press(screen.getByText('card')));
+  expect(screen.getByText(strings.suggestions.skipped)).toBeTruthy();
+  await act(async () => void jest.advanceTimersByTime(6000));
+  expect(screen.queryByText(strings.suggestions.skipped) !== null).toBe(on);
+  jest.useRealTimers();
 });
