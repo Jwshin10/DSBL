@@ -75,18 +75,18 @@ beforeEach(() => {
   mockMemories.set('a', memory('a'));
 });
 
-test('stays until Done or the background is tapped, not the picture or its edit button', async () => {
+test('stays until Done is tapped: nothing around the picture closes it', async () => {
   jest.useFakeTimers();
   const onDone = jest.fn();
   await show(['a'], { onDone });
   await act(async () => jest.advanceTimersByTime(60_000));
   await act(async () => void fireEvent.press(screen.getByTestId('saved-picture')));
   await press(strings.doodle.edit('photo'));
+  // There is no tappable background to catch a finger that just misses the pencil.
+  expect(screen.queryByTestId('sealed-background', { includeHiddenElements: true })).toBeNull();
   expect(onDone).not.toHaveBeenCalled();
-  await act(async () => void fireEvent.press(screen.getByTestId('sealed-background', { includeHiddenElements: true })));
-  expect(onDone).toHaveBeenCalledTimes(1);
   await act(async () => void fireEvent.press(screen.getByText(strings.common.done)));
-  expect(onDone).toHaveBeenCalledTimes(2);
+  expect(onDone).toHaveBeenCalledTimes(1);
   jest.useRealTimers();
 });
 

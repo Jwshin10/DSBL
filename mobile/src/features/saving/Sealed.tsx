@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring,
   withTiming,
@@ -21,7 +21,7 @@ import { DoodleLayer, DoodlePaper } from '@/ui/pixel/DoodleLayer';
 import { SealPicker } from './SealPicker';
 
 /**
- * Shown after saving, until it is closed: what was just saved, sealed into its place, each with a
+ * Shown after saving, until Done is tapped, as away from the place this is the one chance to edit: what was just saved, sealed into its place, each with a
  * button to draw and write on it. With one place, a seal can be stamped on it.
  */
 export function Sealed({
@@ -114,9 +114,8 @@ export function Sealed({
     const memory = gate.justSaved(id);
     if (!memory) return null;
     return (
-      <View pointerEvents="box-none" style={styles.saved}>
-        {/* Takes its own taps, so touching the picture doesn't close the screen. */}
-        <View testID="saved-picture" onStartShouldSetResponder={() => true} style={styles.card}>
+      <View style={styles.saved}>
+        <View testID="saved-picture" style={styles.card}>
           <PixelFrame fill={theme.surface} line={theme.line} />
           <Picture memory={memory} />
           <Animated.View style={[styles.stamp, sealStyle]}>{sealMark(64, 32)}</Animated.View>
@@ -132,12 +131,10 @@ export function Sealed({
         style={{ alignSelf: 'stretch', backgroundColor: theme.background }}
         contentContainerStyle={[styles.fill, { paddingTop: insets.top + space.l, paddingBottom: insets.bottom + space.l }]}
       >
-        {/* Behind everything, so a tap on the background closes. VoiceOver has the Done button. */}
-        <Pressable testID="sealed-background" accessible={false} onPress={onDone} style={StyleSheet.absoluteFill} />
         {!shown ? (
-          <Animated.View pointerEvents="none" style={[styles.seal, sealStyle]}>{sealMark(84, 48)}</Animated.View>
+          <Animated.View style={[styles.seal, sealStyle]}>{sealMark(84, 48)}</Animated.View>
         ) : memoryIDs.length === 1 ? (
-          <View pointerEvents="box-none" style={styles.stage}>{saved(memoryIDs[0]!)}</View>
+          <View style={styles.stage}>{saved(memoryIDs[0]!)}</View>
         ) : (
           <FlatList
             horizontal
@@ -152,7 +149,6 @@ export function Sealed({
           />
         )}
         <Animated.View
-          pointerEvents="none"
           entering={still ? undefined : FadeIn.delay(600)}
           style={{ gap: space.s, padding: space.l }}
         >
@@ -161,7 +157,7 @@ export function Sealed({
           {!open && shown && <T dim center>{strings.saving.editNow}</T>}
           {warning && <T variant="small" center>{warning}</T>}
         </Animated.View>
-        <View pointerEvents="box-none" style={{ alignItems: 'center', gap: space.m }}>
+        <View style={{ alignItems: 'center', gap: space.m }}>
           {only && (
             <View style={{ alignItems: 'center', gap: space.s }}>
               <T variant="small" dim center>{strings.seal.choose}</T>

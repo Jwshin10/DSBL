@@ -100,6 +100,22 @@ test('text can be restyled, recoloured, changed and emptied away', async () => {
   expect((await done()).doodle).toBeNull();
 });
 
+test('long or enlarged words never cover the way out while being typed', async () => {
+  // Big text pinched to four times its size.
+  const { done } = await open({ doodle: '1.3k.3k;x011s1sb400:huge' });
+  await drag([64, 64], [64, 64]);
+  const input = () => screen.getByLabelText(strings.doodle.textLabel);
+  // Typed at normal size: 11 hundredths of the picture's width.
+  expect(input()).toHaveStyle({ fontSize: 128 * 0.11 });
+  await type('a\n'.repeat(100));
+  await act(async () => void fireEvent(screen.getByTestId('typing-room'), 'layout', { nativeEvent: { layout: { height: 200 } } }));
+  // The box stays inside the room between the buttons and the keyboard, and what overflows is cut off.
+  expect(input()).toHaveStyle({ maxHeight: 200 - 128 * 0.11 });
+  expect(screen.getByTestId('typing-room')).toHaveStyle({ overflow: 'hidden' });
+  await press(strings.doodle.done);
+  expect((await done()).marks[0]).toMatchObject({ size: 400 });
+});
+
 test('a sticker lands in the middle and is dragged where it belongs', async () => {
   const { done } = await open();
   await stick();

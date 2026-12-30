@@ -518,13 +518,12 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
           <KeyboardAvoidingView behavior="padding" accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.dim]}>
             {/* Tapping beside the words puts them on. */}
             <Pressable testID="typing-background" accessible={false} style={StyleSheet.absoluteFill} onPress={typed} />
+            {/* Always above the words, so there is a way out however long or large they are. */}
             <View style={[styles.typingTop, { paddingTop: top }]}>
               <ToolButton icon="text" label={`${strings.doodle.textStyle}: ${strings.doodle.textStyles[typing.mark.style]}`} onPress={nextStyle} />
               <ToolButton icon="check" label={strings.doodle.done} onPress={typed} />
             </View>
-            <View pointerEvents="box-none" style={styles.typing}>
-              <TypedText mark={typing.mark} width={shown!.width} onChange={(text) => change({ text })} />
-            </View>
+            <TypedText mark={typing.mark} width={shown!.width} onChange={(text) => change({ text })} />
             <View style={styles.typingColours}>
               <Colours chosen={typing.mark.colour} onPick={(next) => {
                 setColour(next);
@@ -563,23 +562,36 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
   );
 }
 
-/** The words as they are typed, looking as they will on the picture. */
+/**
+ * The words as they are typed, looking as they will on the picture, except that enlarged ones are
+ * typed at normal size. The box keeps to the room between the buttons and the keyboard, and scrolls.
+ */
 function TypedText({ mark, width, onChange }: { mark: Caption; width: number; onChange: (text: string) => void }) {
-  const look = captionLook(mark, captionFont(mark, width));
+  const [room, setRoom] = useState<number | null>(null);
+  const font = captionFont({ style: mark.style, size: Math.min(100, mark.size) }, width);
+  const look = captionLook(mark, font);
   const bar = mark.style === 'bar';
   return (
-    <View style={[look.box, bar ? { width } : { maxWidth: width * 0.9, minWidth: 60 }]}>
-      <TextInput
-        autoFocus
-        multiline
-        allowFontScaling={false}
-        maxLength={tuning.captionMaxLength}
-        value={mark.text}
-        onChangeText={onChange}
-        selectionColor={darkTheme.sea}
-        accessibilityLabel={strings.doodle.textLabel}
-        style={look.text}
-      />
+    <View
+      testID="typing-room"
+      pointerEvents="box-none"
+      style={styles.typing}
+      onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
+    >
+      <View style={[look.box, bar ? { width } : { maxWidth: width * 0.9, minWidth: 60 }]}>
+        <TextInput
+          autoFocus
+          multiline
+          allowFontScaling={false}
+          maxLength={tuning.captionMaxLength}
+          value={mark.text}
+          onChangeText={onChange}
+          selectionColor={darkTheme.sea}
+          accessibilityLabel={strings.doodle.textLabel}
+          // What is left for the box's own padding is at most one letter's height.
+          style={[look.text, room !== null && { maxHeight: Math.max(font * 1.25, room - font) }]}
+        />
+      </View>
     </View>
   );
 }
@@ -641,8 +653,8 @@ const styles = StyleSheet.create({
   full: { position: 'absolute', left: space.l, right: space.l },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   dim: { backgroundColor: 'rgba(0,0,0,0.65)' },
-  typingTop: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.s },
-  typing: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  typingTop: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.s, zIndex: 1 },
+  typing: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   typingColours: { alignItems: 'center', paddingVertical: space.s },
   noteBox: { justifyContent: 'center', padding: space.l, gap: space.s },
   noteInput: { minHeight: 110, maxHeight: 220, textAlignVertical: 'top' },

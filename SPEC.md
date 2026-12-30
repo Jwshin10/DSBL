@@ -403,7 +403,7 @@ Without these limits, a memory saved at home would notify every evening.
 
 Tapping a place that is locked and not nearby offers **Directions**, which opens a route in Apple Maps. Only a coordinate is sent: no names and nothing about the memory. With far places shown as glows it is the rough area, and the button says **Directions to the area**.
 
-After saving, the screen shows what was saved, each with an edit button beside it, and stays until it is closed. After saving to one place, a seal can be stamped on it; choosing is optional. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
+After saving, the screen shows what was saved, each with an edit button beside it, and stays until Done is tapped. After saving to one place, a seal can be stamped on it; choosing is optional. The user's own places can change or remove theirs with **Change seal**. A pin shows its seal as a small badge on the corner, told apart by shape. Friends' pins have none.
 
 There is no search and no list of memories, by design.
 
@@ -436,7 +436,7 @@ Every permission can be refused without a dead end. Show what still works and a 
 
 One full-screen editor, laid out like Snapchat's, does all of it: from the edit button after saving, or on the user's own memory while its place is open. The buttons sit over the picture and get out of the way while a finger is at work.
 
-- **Text:** tap the picture, or the **T** button. Three styles (a strip across the picture, large words, words on a box of colour) and eight colours, at most 200 characters.
+- **Text:** tap the picture, or the **T** button. While typing, the box stays between the buttons and the keyboard and scrolls, and enlarged text is typed at normal size. Three styles (a strip across the picture, large words, words on a box of colour) and eight colours, at most 200 characters.
 - **Draw:** pixel strokes in the same eight colours and three sizes.
 - **Stickers:** the eight pixel stickers.
 - Text and stickers are dragged to move, pinched to resize and turn, and dragged onto the bin to delete. A strip only moves up and down. VoiceOver has actions for the same.
