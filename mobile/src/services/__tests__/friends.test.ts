@@ -670,6 +670,167 @@ describe('backup', () => {
   });
 });
 
+describe('what goes ahead of the queue', () => {
+  /** Holds each upload until let through, and notes what the server is told, in order. */
+  function slow(phone: ReturnType<typeof setup>) {
+    const { server, backend } = phone;
+    const told: string[] = [];
+    const held: (() => void)[] = [];
+    server.gate = () => new Promise<void>((resolve) => held.push(resolve));
+    const { save, remove } = backend;
+    backend.save = async (memory, people, backup) => {
+      told.push(`save ${memory.id} ${people.join()}`);
+      await save(memory, people, backup);
+    };
+    backend.remove = async (id) => {
+      told.push(`remove ${id}`);
+      await remove(id);
+    };
+    /** Lets the current uploads finish, up to the next memory's. */
+    const next = async () => {
+      held.splice(0).forEach((finish) => finish());
+      await settle();
+    };
+    const drain = async () => {
+      while (held.length > 0) await next();
+    };
+    return { told, next, drain };
+  }
+
+  /** Two sent to Ana, then several that only wait to be backed up, the first on its way. */
+  async function queued() {
+    const phone = setup();
+    const { friends, save, gate, goTo } = phone;
+    await friends.refresh();
+    const shared = (await save('shared')).memoryID;
+    const doomed = (await save('doomed')).memoryID;
+    for (const id of [shared, doomed]) friends.share(id, ['ana']);
+    await friends.sync();
+    const waiting: string[] = [];
+    for (let i = 0; i < 4; i++) waiting.push((await save(`waiting ${i}`)).memoryID);
+    gate.begin();
+    goTo(HERE);
+    const server = slow(phone);
+    friends.setBackup(true);
+    const sending = friends.sync();
+    await settle();
+    return { ...phone, ...server, shared, doomed, waiting, sending };
+  }
+
+  test('stop sharing, a deletion and a new share are sent after the current one', async () => {
+    const { friends, gate, shared, doomed, waiting, sending, told, next, drain } = await queued();
+    friends.share(waiting[3]!, ['ben']);
+    gate.deleteMemory(doomed);
+    friends.stopSharing('ana', undefined);
+    await next();
+    await drain();
+    await sending;
+    const first = told.findIndex((line) => line.startsWith(`save ${waiting[0]}`));
+    expect(told.slice(first + 1, first + 4)).toEqual([
+      `save ${shared} `, `remove ${doomed}`, `save ${waiting[3]} ben`,
+    ]);
+  });
+
+  test('sharing the one on its way follows it, without waiting for the rest', async () => {
+    const { friends, waiting, sending, told, drain } = await queued();
+    friends.share(waiting[0]!, ['ben']);
+    await drain();
+    await sending;
+    const first = told.indexOf(`save ${waiting[0]} `);
+    expect(told[first + 1]).toBe(`save ${waiting[0]} ben`);
+  });
+
+  test('backup uploads that failed don’t go ahead of anything asked for since', async () => {
+    const phone = setup();
+    const { friends, save, gate, goTo, server } = phone;
+    await friends.refresh();
+    const shared = (await save('shared')).memoryID;
+    const doomed = (await save('doomed')).memoryID;
+    for (const id of [shared, doomed]) friends.share(id, ['ana']);
+    await friends.sync();
+    for (let i = 0; i < 3; i++) await save(`waiting ${i}`);
+    server.gate = () => Promise.reject(new Error('weak signal'));
+    friends.setBackup(true);
+    await expect(friends.sync()).rejects.toThrow('weak signal');
+
+    const fresh = (await save('fresh')).memoryID;
+    gate.begin();
+    goTo(HERE);
+    const { told, drain } = slow(phone);
+    friends.share(fresh, ['ben']);
+    gate.deleteMemory(doomed);
+    friends.stopSharing('ana');
+    const sending = friends.sync();
+    await settle();
+    await drain();
+    await sending;
+    expect(told.slice(0, 3)).toEqual([`save ${shared} `, `remove ${doomed}`, `save ${fresh} ben`]);
+    expect(told).toHaveLength(6);
+  });
+
+  test('a share that was never acknowledged is taken back first', async () => {
+    const phone = setup();
+    const { friends, save, server } = phone;
+    await friends.refresh();
+    await save('first');
+    const { memoryID } = await save('second');
+    friends.setBackup(true);
+    server.refuse = memoryID;
+    friends.share(memoryID, ['ben']);
+    await expect(friends.sync()).rejects.toThrow('refused');
+    server.refuse = null;
+    await save('third');
+    const { told, drain } = slow(phone);
+    friends.share(memoryID, []);
+    const sending = friends.sync();
+    await settle();
+    await drain();
+    await sending;
+    expect(told[0]).toBe(`save ${memoryID} `);
+  });
+
+  test('a failing one is tried once in a run', async () => {
+    const { friends, save, server } = setup();
+    await friends.refresh();
+    const { memoryID } = await save();
+    await save();
+    server.refuse = memoryID;
+    friends.setBackup(true);
+    await expect(friends.sync()).rejects.toThrow('refused');
+    expect(server.shared.size).toBe(1);
+  });
+
+  test('during a restore too', async () => {
+    const old = setup();
+    await old.friends.refresh();
+    for (let i = 0; i < 3; i++) await old.save(`note ${i}`);
+    old.friends.setBackup(true);
+    await old.friends.sync();
+
+    const phone = setup(old.server);
+    await phone.friends.refresh();
+    for (let i = 0; i < 20; i++) phone.makeID();
+    const { memoryID } = await phone.save('new', FAR);
+    const events: string[] = [];
+    const { download, save } = phone.backend;
+    let shareIt = true;
+    phone.backend.download = async (path) => {
+      events.push('download');
+      if (shareIt) phone.friends.share(memoryID, ['ben']);
+      shareIt = false;
+      return download(path);
+    };
+    phone.backend.save = async (memory, people, backup) => {
+      events.push(`save ${memory.id}`);
+      await save(memory, people, backup);
+    };
+    phone.friends.setBackup(true);
+    await phone.friends.sync();
+    // Both files of the first to come back, then the new share.
+    expect(events.slice(0, 3)).toEqual(['download', 'download', `save ${memoryID}`]);
+  });
+});
+
 describe('friends’ places', () => {
   test('are asked for along with the overview, once there is a username', async () => {
     const { backend, friends, gate, server } = setup();

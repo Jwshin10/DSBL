@@ -203,7 +203,10 @@ export type ShareState = {
 };
 
 /** A memory the server has yet to be told about. `want` is false if it should be gone from there. */
-type Todo = { id: string; want: boolean; people: string[] };
+type Todo = { id: string; want: boolean; people: string[]; gone: boolean; rank: number };
+
+/** What is sent first: the lowest. */
+const RANK = { takeBack: 0, remove: 1, share: 2, unheard: 3, backup: 4 };
 
 /**
  * What other people wrote is cleaned as it arrives, not as it is sent: a shared memory is also its
@@ -252,6 +255,8 @@ export function createFriends(deps: {
   let overviewAnswered = 0;
   // Known before the server answers, so friends are there when the app opens offline.
   let accountID = getSetting(db, 'friends')?.accountID ?? null;
+  /** Friends named in a save that was never acknowledged, by memory. The server may have it. */
+  const unacknowledged = new Map<string, string[]>();
   /** Memories in the backup that aren't on this phone; null until counted. */
   let toRestore: number | null = null;
   /** What `compare` found last, and how often its tables had been written to by then. */
@@ -344,7 +349,25 @@ export function createFriends(deps: {
     const people = share ? (JSON.parse(share.people) as string[]) : [];
     const want = wanted(row, place, people, on);
     if (want && share?.problem) found.stuck.push(share);
-    else if (!want || share?.sent !== want.key) found.todo.push({ id, want: want !== null, people });
+    else if (!want || share?.sent !== want.key) {
+      const gone = row === null;
+      found.todo.push({ id, want: want !== null, people, gone, rank: rankOf(id, share, people, want !== null, gone) });
+    }
+  }
+
+  function rankOf(id: string, share: friendsDb.ShareRow | null, people: string[], want: boolean, gone: boolean) {
+    // Someone loses access, or may have it from a send that was never acknowledged.
+    const may = [...sentPeople(share?.sent ?? null), ...(unacknowledged.get(id) ?? [])];
+    if (may.some((person) => !people.includes(person))) return RANK.takeBack;
+    // Nobody is chosen and the server never answered. A removal is quick; a backup upload may not be,
+    // and is all this usually is: one that failed.
+    const unheard = share !== null && share.sent === null && people.length === 0;
+    if (unheard && !want) return RANK.takeBack;
+    if (gone) return RANK.remove;
+    // One that just came back from the backup has nothing new for friends.
+    const restored = share?.sent === JSON.stringify([null, people]);
+    if (people.length > 0 && !restored) return RANK.share;
+    return unheard ? RANK.unheard : RANK.backup;
   }
 
   /**
@@ -458,9 +481,35 @@ export function createFriends(deps: {
     const me = accountID;
     if (!me || halted) return;
     let failure: unknown = null;
+    /** Each is tried once, unless who it is for changes or it is deleted. */
+    const tried = new Map<string, string>();
+    const versionOf = (todo: Todo) => JSON.stringify([todo.people, todo.gone]);
+    /** The most urgent job each time, as more can have been asked for during the last one. */
+    async function sendJobs(last: number) {
+      for (;;) {
+        if (accountID !== me || halted) return;
+        let next: Todo | null = null;
+        for (const todo of compare().todo) {
+          if (todo.rank > last || (next && todo.rank >= next.rank)) continue;
+          if (tried.get(todo.id) !== versionOf(todo)) next = todo;
+        }
+        if (!next) return;
+        tried.set(next.id, versionOf(next));
+        try {
+          await sendOne(me!, next.id);
+        } catch (error) {
+          // One that can't be sent mustn't hold up the others, unless nothing can be.
+          failure = error;
+          await refreshOverview();
+        }
+        sends++;
+        publish();
+      }
+    }
+    full = false;
     if (backupOn()?.restoring) {
       try {
-        await restore(me);
+        await restore(me, () => sendJobs(RANK.share));
       } catch (error) {
         failure = error;
       }
@@ -471,18 +520,7 @@ export function createFriends(deps: {
       friendsDb.forgetNoRoom(db, me);
     }
     full = false;
-    for (const { id } of compare().todo) {
-      if (accountID !== me || halted) return;
-      try {
-        await sendOne(me, id);
-      } catch (error) {
-        // One that can't be sent mustn't hold up the others, unless nothing can be.
-        failure = error;
-        await refreshOverview();
-      }
-      sends++;
-      publish();
-    }
+    await sendJobs(RANK.backup);
     if (failure) throw failure;
   }
 
@@ -491,6 +529,7 @@ export function createFriends(deps: {
     if (!want) {
       if (!share) return;
       await removeCopies(memoryID);
+      unacknowledged.delete(memoryID);
       full = false;
       // Others may fit now.
       if (compare().stuck.some((other) => other.problem === 'noRoom')) again = true;
@@ -518,7 +557,11 @@ export function createFriends(deps: {
         await backend.upload(path, deps.media.uri(want.row[field]!));
         uploaded.add(path);
       });
+      if (want.people.length > 0) {
+        unacknowledged.set(memoryID, [...(unacknowledged.get(memoryID) ?? []), ...want.people]);
+      }
       await backend.save(want.memory, want.people, want.backup);
+      unacknowledged.delete(memoryID);
       writeAbout(me, memoryID, () => friendsDb.setShareSent(db, me, memoryID, want.key));
     } catch (error) {
       const problem = problemOf(error);
@@ -536,7 +579,8 @@ export function createFriends(deps: {
   }
 
   /** Brings back what is in the backup but not on this phone, one at a time. */
-  async function restore(me: string) {
+  async function restore(me: string, sendUrgent: () => Promise<void>) {
+    await sendUrgent();
     const missing = (await backend.backup()).filter(
       // One that was sent from here and is gone was deleted; its copy is about to be removed.
       (m) => !getMemory(db, m.id) && !friendsDb.getShare(db, me, m.id),
@@ -547,6 +591,7 @@ export function createFriends(deps: {
     // Every place is read again each time, too much to do for each of thousands of memories.
     const placed = atMostEvery(RESTORED_EVERY, deps.onPlaces);
     for (const memory of missing) {
+      await sendUrgent();
       const stopped = () => accountID !== me || halted || !backupOn();
       if (stopped()) return;
       try {
