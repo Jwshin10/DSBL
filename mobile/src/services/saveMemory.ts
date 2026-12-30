@@ -1,4 +1,5 @@
 import { plausibleDate } from '@/core/dates';
+import { readDoodle } from '@/core/doodle';
 import { validCoordinate } from '@/core/geo';
 import { matchPlace } from '@/core/places';
 import type { Coordinate, LocationSource, MemoryKind } from '@/core/types';
@@ -22,6 +23,8 @@ export type SaveInput = {
   /** Degrees from true north. */
   heading?: number | null;
   note?: string | null;
+  /** What was drawn on it, as the text in `core/doodle.ts`. */
+  doodle?: string | null;
   /** Required for photos and videos. */
   media?: MediaSource;
   /** The photo's ID in the library, so it is never suggested again. */
@@ -106,7 +109,7 @@ export async function saveMemory(
         sourceAssetID: input.sourceAssetID ?? null,
         savedAt: now,
         placeID,
-        doodle: null,
+        doodle: input.doodle && readDoodle(input.doodle) ? input.doodle : null,
       });
       if (input.sourceAssetID) {
         decide(db, [input.sourceAssetID], 'saved', now, input.kind === 'video' ? 'video' : 'photo');

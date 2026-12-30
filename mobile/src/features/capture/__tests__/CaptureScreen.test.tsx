@@ -6,6 +6,7 @@ import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { zoomLimit } from '@/core/camera';
+import type { MemoryEditorProps } from '@/features/editor/MemoryEditor';
 import { tuning } from '@/core/tuning';
 import { strings } from '@/strings';
 import { formatDistance } from '@/ui/format';
@@ -48,6 +49,11 @@ jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+let mockEditor: MemoryEditorProps | null = null;
+jest.mock('@/features/editor/MemoryEditor', () => ({
+  MemoryEditor: (props: MemoryEditorProps) => ((mockEditor = props), null),
+}));
+jest.mock('@/ui/pixel/DoodleLayer', () => ({ DoodleLayer: () => null }));
 jest.mock('@/features/hooks', () => ({ useAppActive: () => mockActive, useAskForLocation: () => undefined }));
 const mockSaving = jest.fn();
 jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: (props: object) => (mockSaving(props), null) }));
@@ -154,15 +160,40 @@ describe('a written note', () => {
 describe('a photo', () => {
   beforeEach(() => (mockMode = 'photo'));
 
-  test('is saved as taken, with nothing to write or draw on it first', async () => {
+  test('is saved as taken when not edited', async () => {
     await render(<CaptureScreen />);
     await tap(strings.capture.takePhoto);
-    expect(screen.queryByLabelText(/note/i)).toBeNull();
     expect(screen.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(
-      [strings.common.save, strings.capture.retake],
+      [strings.common.save, strings.capture.editPhoto, strings.capture.retake],
     );
     await tap(strings.common.save);
     expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ kind: 'photo', fileUri: 'file:///a.jpg', note: null }]);
+  });
+
+  test('can be edited before saving, and the edit is saved with it', async () => {
+    await render(<CaptureScreen />);
+    await tap(strings.capture.takePhoto);
+    await tap(strings.capture.editPhoto);
+    expect(mockEditor!.memory).toMatchObject({ kind: 'photo', mediaUri: 'file:///a.jpg', note: null, doodle: null });
+    await act(async () => mockEditor!.onDone({ note: 'Hello', doodle: 'drawn' }));
+    expect(screen.getByText('Hello')).toBeTruthy();
+    // Opened again, it carries on from what was made.
+    await tap(strings.capture.editPhoto);
+    expect(mockEditor!.memory).toMatchObject({ note: 'Hello', doodle: 'drawn' });
+    await act(async () => mockEditor!.onCancel());
+    await tap(strings.common.save);
+    expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ note: 'Hello', doodle: 'drawn' }]);
+  });
+
+  test('asks before retaking once it has been edited', async () => {
+    await render(<CaptureScreen />);
+    await tap(strings.capture.takePhoto);
+    await tap(strings.capture.editPhoto);
+    await act(async () => mockEditor!.onDone({ note: null, doodle: 'drawn' }));
+    await tap(strings.capture.retake);
+    expect(alert.mock.lastCall![0]).toBe(strings.doodle.discard);
+    await answer(strings.capture.discard);
+    expect(screen.getByRole('button', { name: strings.capture.takePhoto })).toBeTruthy();
   });
 
   test('is retaken at once', async () => {
@@ -188,6 +219,7 @@ describe('a video', () => {
     await render(<CaptureScreen />);
     await tap(strings.capture.record);
     await act(async () => mockFinishRecording({ uri: 'file:///a.mov' }));
+    expect(screen.queryByRole('button', { name: strings.capture.editPhoto })).toBeNull();
     await tap(strings.capture.retake);
     expect(alert.mock.lastCall![0]).toBe(strings.capture.discardVideo);
     await answer(strings.capture.keep);

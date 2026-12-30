@@ -312,6 +312,7 @@ export const strings = {
     zoomed: (percent: number) => `Zoom ${percent}%`,
     resetZoom: 'Resets the zoom',
     retake: 'Retake',
+    editPhoto: 'Edit Photo',
     discardNote: 'Discard your note?',
     discardVideo: 'Discard this video?',
     keep: 'Keep',
