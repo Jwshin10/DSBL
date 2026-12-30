@@ -3,7 +3,6 @@ import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { inSight, shownAt } from '@/core/glows';
-import { atSpot } from '@/core/unlock';
 import { useData } from '@/features/hooks';
 import { RenamePlace } from '@/features/saving/RenamePlace';
 import { SealPicker } from '@/features/saving/SealPicker';
@@ -138,7 +137,6 @@ function Content({
       </T>
       {place.friend && <T dim>{strings.place.sharedBy(place.friend.username)}</T>}
       <T dim>{place.open ? strings.place.open : place.friend ? strings.place.lockedFriend : strings.place.locked}</T>
-      {atSpot(place) && <T dim>{strings.look.checking}</T>}
       {inSight(place) ? (
         <Button
           kind="primary"

@@ -67,8 +67,6 @@ export const strings = {
     nearestHint: 'Shows it on the map',
     closeTitle: 'A memory is close',
     closeBody: (togo: string) => `Go ${togo} closer to open it. Look around to see which way.`,
-    atSpotTitle: 'You’re at the spot',
-    atSpotBody: 'Wait a moment while Linger checks your location.',
     emptyTitle: 'No memories yet',
     emptyBody: 'Save one here, or pick from your photos.',
     findingTitle: 'Finding your location',

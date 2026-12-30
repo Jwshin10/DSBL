@@ -334,8 +334,8 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
     return (
       <Card>
         <View style={{ gap: 2 }}>
-          <T variant="heading">{atSpot(close) ? strings.map.atSpotTitle : strings.map.closeTitle}</T>
-          <T dim>{atSpot(close) ? strings.map.atSpotBody : strings.map.closeBody(formatToGo(close.distance!))}</T>
+          <T variant="heading">{strings.map.closeTitle}</T>
+          <T dim>{atSpot(close) ? strings.look.checking : strings.map.closeBody(formatToGo(close.distance!))}</T>
         </View>
         <Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />
       </Card>
