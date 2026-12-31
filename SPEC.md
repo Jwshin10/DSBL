@@ -284,7 +284,7 @@ One card per moment, newest first: place name, date and time, and a grid of its 
 - **Don't suggest from here** creates an ignored area. Offer it after the user skips two moments at the same place.
 - Notes and drawings are added after saving, with the edit button.
 
-Skipped photos can still be added through "Add from Photos".
+Skipped photos can still be added through "Add from Photos". If the picked items can't be fetched, the screen says some may be only in iCloud and offers "Choose again" and "Cancel". It never claims the phone is offline.
 
 After saving, a short animation shows the memories being sealed at the place. If the user is standing there now, the place stays open until they leave.
 

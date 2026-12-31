@@ -6,11 +6,12 @@ import { formatDateTime } from '@/ui/format';
 import { AddFromPhotosScreen } from '../AddFromPhotosScreen';
 
 const mockPick = jest.fn();
+const mockBack = jest.fn();
 jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: () => mockPick(),
   VideoExportPreset: { Passthrough: 0 },
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn(), dismissAll: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ back: () => mockBack(), dismissAll: jest.fn() }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 const mockSaving = jest.fn();
 jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: (props: object) => (mockSaving(props), null) }));
@@ -68,4 +69,20 @@ test('saves what stays chosen, with nothing to write or draw on first', async ()
   await fireEvent.press(screen.getAllByRole('checkbox')[0]!);
   await fireEvent.press(screen.getByRole('button', { name: strings.suggestions.save(1) }));
   expect(mockSaving.mock.lastCall![0].drafts).toMatchObject([{ key: 'ph://two', note: null }]);
+});
+
+test('says why photos could not be fetched, and lets you choose again or leave', async () => {
+  mockPick.mockRejectedValueOnce(new Error('unreadable'));
+  await render(<AddFromPhotosScreen />);
+  await act(async () => void (await jest.advanceTimersByTimeAsync(500)));
+  expect(screen.getByText(strings.add.failedTitle)).toBeTruthy();
+  expect(screen.getByText(strings.add.failedBody)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: strings.common.cancel }));
+  expect(mockBack).toHaveBeenCalledTimes(1);
+
+  mockPick.mockReturnValueOnce(new Promise(() => {}));
+  await fireEvent.press(screen.getByRole('button', { name: strings.add.chooseAgain }));
+  expect(mockPick).toHaveBeenCalledTimes(2);
+  expect(screen.getByText(strings.add.loading)).toBeTruthy();
+  expect(screen.queryByText(strings.add.failedTitle)).toBeNull();
 });
