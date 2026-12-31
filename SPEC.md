@@ -284,6 +284,7 @@ One card per moment, newest first: place name, date and time, and a grid of its 
 - The buttons read "Never suggest" (Skip) and "Ask later" (Not now). With only some of a moment picked, the card says how many won't be suggested again. With VoiceOver on, the undo stays until the next skip.
 - **Don't suggest from here** creates an ignored area. Offer it after the user skips two moments at the same place.
 - Notes and drawings are added after saving, with the edit button.
+- The small pictures of library items are kept in the cache for 7 days, so the grid is filled in when the app is opened again. "Delete everything" removes them.
 
 Skipped photos can still be added through "Add from Photos". If the picked items can't be fetched, the screen says some may be only in iCloud and offers "Choose again" and "Cancel". It never claims the phone is offline.
 

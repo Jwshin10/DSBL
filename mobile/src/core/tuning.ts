@@ -83,6 +83,8 @@ export const tuning = {
   thumbnailMaxSide: 640,
   /** Longest side of the pictures in suggestions, in pixels. */
   previewMaxSide: 480,
+  /** How long the small picture of a library item is kept from one launch to the next (ms). */
+  previewKeptFor: 7 * DAY,
   /** How long a picture is held before it opens large (ms). Shorter than the usual half second. */
   holdToViewMs: 300,
   maxVideoSeconds: 180,
