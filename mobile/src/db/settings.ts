@@ -25,6 +25,8 @@ export type Settings = {
   glowFar: boolean;
   /** The account and its friends as last heard from the server, for when it can't be reached. */
   friends: { accountID: string; username: string | null; avatar?: string | null; about?: string | null; friends: Friend[]; incoming: Person[]; outgoing: Person[]; blocked: Person[]; backup: number } | null;
+  /** Where a sign-in code was sent and when, until it is used; null when none is awaited. */
+  signInCode: { email: string; sentAt: number } | null;
   /** The account every memory is copied to; null while backup is off. */
   backup: { accountID: string; /** Until everything already on the server is on the phone. */ restoring: boolean } | null;
   arrivalAlerts: boolean;
@@ -51,6 +53,7 @@ export const defaultSettings: Settings = {
   mapFilter: 'all',
   glowFar: false,
   friends: null,
+  signInCode: null,
   backup: null,
   arrivalAlerts: false,
   arrivalOffered: false,

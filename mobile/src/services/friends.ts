@@ -1,5 +1,6 @@
 import { mapCaptions } from '@/core/doodle';
 import { friendPlaceID, type Friend, type FriendPin, type Person } from '@/core/friends';
+import { tuning } from '@/core/tuning';
 import type { Coordinate, LocationSource, MemoryKind, Place } from '@/core/types';
 import { hasRude, maskRude, rudeUsername } from '@/core/words';
 import * as friendsDb from '@/db/friends';
@@ -10,7 +11,7 @@ import type { Db, Table } from '@/db/types';
 
 import { atMostEvery } from './atMostEvery';
 import { inParallel } from './parallel';
-import type { MediaFiles } from './ports';
+import type { Clock, MediaFiles } from './ports';
 import { restoreMemory } from './restore';
 import { createSignal } from './signal';
 import type { FriendContent, OpenMemory } from './unlockGate';
@@ -235,6 +236,7 @@ export type Friends = ReturnType<typeof createFriends>;
 export function createFriends(deps: {
   db: Db;
   backend: Backend;
+  clock: Clock;
   media: Pick<MediaFiles, 'uri' | 'adopt' | 'remove'>;
   /** Friends' places changed, or their content arrived. */
   onPlaces: () => void;
@@ -721,9 +723,15 @@ export function createFriends(deps: {
     publish();
   }
 
+  /** Remembers where a sign-in code went, so it can still be typed after leaving the screen. */
+  function awaitCode(email: string | null) {
+    setSetting(db, 'signInCode', email === null ? null : { email, sentAt: deps.clock.now() });
+  }
+
   /** Whether there was an account to sign in to. */
   async function signedIn(account: string | null): Promise<boolean> {
     if (!account) return false;
+    awaitCode(null);
     accountID = account;
     publish();
     await refreshOverview();
@@ -760,7 +768,18 @@ export function createFriends(deps: {
       await recount();
     },
 
-    sendCode: backend.sendCode,
+    async sendCode(email: string): Promise<SendCodeResult> {
+      const result = await backend.sendCode(email);
+      if (result === 'sent') awaitCode(email);
+      return result;
+    },
+    /** The address a code was sent to, while that code can still work. */
+    codeSentTo(): string | null {
+      const sent = getSetting(db, 'signInCode');
+      return sent && deps.clock.now() - sent.sentAt < tuning.signInCodeLife ? sent.email : null;
+    },
+    /** The user says they have a code for this address, or with null, that they want another one. */
+    awaitCode,
     verifyCode: async (email: string, code: string) => signedIn(await backend.verifyCode(email, code)),
     signInWithPassword: async (email: string, password: string) =>
       signedIn(await backend.signInWithPassword(email, password)),
