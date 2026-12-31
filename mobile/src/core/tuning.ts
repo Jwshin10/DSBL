@@ -47,6 +47,8 @@ export const tuning = {
   usableAccuracy: 100,
   /** A location fix older than this can't unlock anything. */
   maxFixAge: 15_000,
+  /** How long “I’m here now” waits for a good enough location (ms). */
+  hereWait: 10_000,
 
   /** Background geofence size (metres). iOS doesn't notice smaller ones reliably. */
   arrivalRadius: 100,
