@@ -12,6 +12,7 @@ import {
   type Brush, type Caption, type Cell, type Grid, type Mark, type Stamp, type StickerName, type TextStyle, type Stroke,
 } from '@/core/doodle';
 import { tuning } from '@/core/tuning';
+import { CaptionBacking } from '@/features/look/CaptionBacking';
 import { previews } from '@/services/native/previews';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
@@ -498,7 +499,13 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
               </>
             )}
           </View>
-          {full && <T color={darkTheme.text} center accessibilityLiveRegion="polite" style={[styles.full, { bottom: bottom + 64 }]}>{strings.doodle.full}</T>}
+          {full && (
+            <View pointerEvents="none" style={[styles.full, { bottom: bottom + 64 }]}>
+              <CaptionBacking>
+                <T color={darkTheme.text} center accessibilityLiveRegion="polite">{strings.doodle.full}</T>
+              </CaptionBacking>
+            </View>
+          )}
           {mode === 'stickers' ? (
             <View style={[styles.sheet, { paddingBottom: bottom }]}>
               <StickerTray colour={colour} onColour={setColour} onPick={stick} />
@@ -650,7 +657,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: space.s, right: space.s, flexDirection: 'row',
     justifyContent: 'space-between', alignItems: 'center',
   },
-  full: { position: 'absolute', left: space.l, right: space.l },
+  full: { position: 'absolute', left: space.l, right: space.l, alignItems: 'center' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   dim: { backgroundColor: 'rgba(0,0,0,0.65)' },
   typingTop: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.s, zIndex: 1 },

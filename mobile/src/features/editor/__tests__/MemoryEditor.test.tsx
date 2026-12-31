@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Alert, type AlertButton } from 'react-native';
 
-import { readDoodle, type Mark } from '@/core/doodle';
+import { readDoodle, writeDoodle, type Mark } from '@/core/doodle';
+import { tuning } from '@/core/tuning';
 import { strings } from '@/strings';
 
 import { MemoryEditor, type Editable } from '../MemoryEditor';
@@ -217,4 +218,13 @@ test.each([
     // A video with no still has its first frame made.
     expect(mockPreview).toHaveBeenCalledWith(mediaUri, 'video', expect.any(Function));
   }
+});
+
+test('says on a dark label, which touches pass through, that nothing more fits', async () => {
+  const points = Array.from({ length: Math.floor((tuning.doodleMaxLength - 11) / 4) }, () => ({ x: 1, y: 1 }));
+  await open({ doodle: writeDoodle({ width: 128, height: 128, marks: [{ kind: 'stroke', colour: 0, brush: 0, points }] }) });
+  await stick();
+  const label = screen.getByTestId('caption-backing');
+  expect(within(label).getByText(strings.doodle.full)).toBeTruthy();
+  expect(label.parent).toHaveProp('pointerEvents', 'none');
 });
