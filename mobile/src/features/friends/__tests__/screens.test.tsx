@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 
-import { avatarCode } from '@/core/avatar';
+import { avatarCode, avatarOf } from '@/core/avatar';
 import type { BackupState, FriendsState } from '@/services/friends';
 import { TooManySpotsError } from '@/services/friends';
 import { strings } from '@/strings';
@@ -30,6 +30,7 @@ const mockFriends = {
   signInWithPassword: jest.fn(async () => false),
   deleteAccount: jest.fn(async () => undefined),
   signOutOthers: jest.fn(async () => undefined),
+  email: jest.fn(async (): Promise<string | null> => null),
   setUsername: jest.fn(async () => 'taken'),
   setAvatar: jest.fn(async () => undefined),
   setAbout: jest.fn(async () => 'ok'),
@@ -105,6 +106,25 @@ describe('friends screen', () => {
     mockFriends.state = { ...signedIn(), configured: false };
     await render(<FriendsScreen />);
     expect(screen.getByText(s.unavailableTitle)).toBeTruthy();
+  });
+
+  test('shows which email is signed in, under Account and while choosing a username', async () => {
+    const line = s.signedInAs('me@example.com');
+    mockFriends.state = { ...signedIn(), overview: { ...signedIn().overview!, avatar: avatarCode(avatarOf({ id: 'me' })) } };
+    mockFriends.email.mockResolvedValueOnce('me@example.com');
+    const account = await render(<FriendsScreen />);
+    expect(await screen.findByText(line)).toBeTruthy();
+    await account.unmount();
+
+    mockFriends.state = signedIn({ username: null });
+    mockFriends.email.mockResolvedValueOnce('me@example.com');
+    const naming = await render(<FriendsScreen />);
+    expect(await screen.findByText(line)).toBeTruthy();
+    await naming.unmount();
+
+    // No address, no line.
+    await render(<FriendsScreen />);
+    expect(screen.queryByText(s.signedInAs(''), { exact: false })).toBeNull();
   });
 
   test('signs in with a code and says when it is wrong', async () => {

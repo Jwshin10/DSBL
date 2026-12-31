@@ -113,6 +113,8 @@ export interface Backend {
   verifyCode(email: string, code: string): Promise<string | null>;
   /** The account, or null if they don't match. Only for accounts given a password by hand. */
   signInWithPassword(email: string, password: string): Promise<string | null>;
+  /** The address signed in with, as this phone remembers it. */
+  email(): Promise<string | null>;
   signOut(): Promise<void>;
   /** Every other phone signed in to the account. What they hold already can work for up to an hour. */
   signOutOthers(): Promise<void>;
@@ -806,6 +808,7 @@ export function createFriends(deps: {
       forget();
     },
     signOutOthers: () => backend.signOutOthers(),
+    email: () => backend.email(),
     async deleteAccount() {
       const me = accountID;
       if (!me) return;

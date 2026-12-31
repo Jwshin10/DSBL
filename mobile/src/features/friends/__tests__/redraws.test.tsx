@@ -21,6 +21,7 @@ const mockListeners = new Set<() => void>();
 jest.mock('@/services/app', () => ({
   friends: {
     getSnapshot: () => mockState, subscribe: () => () => undefined, refreshOverview: async () => undefined,
+    email: async () => null,
     sharedPlaces: () => [{ placeID: 'mine', count: 2, stopping: 0 }],
   },
   gate: {

@@ -499,6 +499,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - A username or bio with an offensive word is refused. In what a friend shares, such words in notes, place names and text typed on pictures are starred out on the phone that receives them, because the server's copy can also be the owner's backup. The user's own memories are never changed. The list is short and errs toward leaving words alone (`core/words.ts`). Pictures and hand drawings aren't checked: reporting and blocking are for those.
 - There is also a sign-in with a password, for accounts given one by hand in Supabase, such as the one for Apple's reviewer, who can't receive a code.
 - **Sign out my other phones**, under Account, is for a lost or sold phone. The server stops renewing every other sign-in, so those phones lose the account within about an hour. Memories saved on them stay.
+- Account also shows **Signed in as** and the email address, as does the step where a username is first chosen. It is read from the phone, never shown to friends and not stored in our database.
 - Arrival alerts cover only the user's own places.
 
 ### Tutorial

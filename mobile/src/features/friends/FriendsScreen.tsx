@@ -11,7 +11,7 @@ import { Avatar, Button, Card, Icon, Input, Message, Screen, Section, space, T }
 
 import { AvatarEditor } from './AvatarEditor';
 import { askToTurnOn } from './backup';
-import { ChooseUsername, SignIn } from './SignIn';
+import { ChooseUsername, SignedInAs, SignIn } from './SignIn';
 import { useTask } from './useTask';
 
 const s = strings.friends;
@@ -145,6 +145,7 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
       )}
 
       <Section title={s.account}>
+        <SignedInAs />
         <Button label={s.signOut} onPress={() => confirm(s.signOut, s.signOutBody, s.signOut, friends.signOut)} />
         <Button
           label={s.signOutOthers} busy={phones.busy}
