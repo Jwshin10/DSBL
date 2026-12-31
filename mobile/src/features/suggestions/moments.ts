@@ -7,20 +7,28 @@ import { dataChanged, ignored, settings, suggestions } from '@/services/app';
 
 /** Moments put off with "Not now". They come back the next time the app starts. */
 const later = new Set<string>();
+/** Goes up whenever `later` changes. */
+let laterVersion = 0;
 
-export function putOff(moment: Moment) {
-  moment.assets.forEach((a) => later.add(a.assetID));
-  dataChanged.emit();
+/** Puts off a whole moment and returns how to undo it. */
+export function putOff(moment: Moment): () => void {
+  const ids = moment.assets.map((a) => a.assetID);
+  const change = (apply: (id: string) => void) => {
+    ids.forEach(apply);
+    laterVersion++;
+    dataChanged.emit();
+  };
+  change((id) => later.add(id));
+  return () => change((id) => later.delete(id));
 }
 
-let grouped: { from: readonly FoundAsset[]; without: number; moments: Moment[] } | null = null;
+let grouped: { from: readonly FoundAsset[]; version: number; moments: Moment[] } | null = null;
 
 /** The map and the list both show these, and there can be thousands of photos in them. */
 function currentMoments(): Moment[] {
   const from = suggestions.pending();
-  // `later` only ever grows.
-  if (grouped?.from !== from || grouped.without !== later.size) {
-    grouped = { from, without: later.size, moments: groupMoments(from.filter((a) => !later.has(a.assetID))) };
+  if (grouped?.from !== from || grouped.version !== laterVersion) {
+    grouped = { from, version: laterVersion, moments: groupMoments(from.filter((a) => !later.has(a.assetID))) };
   }
   return grouped.moments;
 }

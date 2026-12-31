@@ -279,7 +279,7 @@ One card per moment, newest first: place name, date and time, and a grid of its 
 - Press and hold a picture, here or in "Add from Photos", to see it large or play the video before choosing. VoiceOver has a "View larger" action. A video's original is fetched only when held. Never used for saved memories.
 - **Save** stores the chosen items and marks the rest of that moment as skipped.
 - **Skip** marks the whole moment as skipped, with an undo for a few seconds.
-- **Not now** leaves the moment for later.
+- **Not now** leaves the moment for later, until the app restarts. It says so, with an undo like Skip's.
 - A pencil beside the card's date shows that tapping the date changes it.
 - The buttons read "Never suggest" (Skip) and "Ask later" (Not now). With only some of a moment picked, the card says how many won't be suggested again. With VoiceOver on, the undo stays until the next skip.
 - **Don't suggest from here** creates an ignored area. Offer it after the user skips two moments at the same place.
