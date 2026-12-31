@@ -61,12 +61,14 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
   const router = useRouter();
   const { overview, waiting, tooLarge, unsupported, noRoom, backup } = useFriends();
   const other = useTask();
+  /** Apart, so its answer shows beside its button, far below the others'. */
+  const phones = useTask();
   if (!overview) return null;
 
-  function confirm(title: string, body: string, yes: string, work: () => Promise<void>) {
+  function confirm(title: string, body: string, yes: string, work: () => Promise<string | void>, task = other) {
     Alert.alert(title, body, [
       { text: strings.common.cancel, style: 'cancel' },
-      { text: yes, style: 'destructive', onPress: () => void other.run(work) },
+      { text: yes, style: 'destructive', onPress: () => void task.run(work) },
     ]);
   }
 
@@ -144,6 +146,14 @@ function Everyone({ me, offline }: { me: Person; offline: boolean }) {
 
       <Section title={s.account}>
         <Button label={s.signOut} onPress={() => confirm(s.signOut, s.signOutBody, s.signOut, friends.signOut)} />
+        <Button
+          label={s.signOutOthers} busy={phones.busy}
+          onPress={() => confirm(s.signOutOthers, s.signOutOthersBody, s.signOut, async () => {
+            await friends.signOutOthers();
+            return strings.common.done;
+          }, phones)}
+        />
+        {phones.message && <T dim accessibilityLiveRegion="polite">{phones.message}</T>}
         <Button
           kind="danger" label={s.deleteAccount} busy={other.busy}
           onPress={() => confirm(s.deleteAccount, s.deleteAccountBody, s.deleteAccount, friends.deleteAccount)}

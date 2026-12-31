@@ -24,6 +24,7 @@ const mockFriends = {
   sendCode: jest.fn(async () => 'sent'),
   verifyCode: jest.fn(async () => false),
   signInWithPassword: jest.fn(async () => false),
+  signOutOthers: jest.fn(async () => undefined),
   setUsername: jest.fn(async () => 'taken'),
   setAvatar: jest.fn(async () => undefined),
   setAbout: jest.fn(async () => 'ok'),
@@ -124,6 +125,22 @@ describe('friends screen', () => {
     expect(screen.getByText(s.wrongPassword)).toBeTruthy();
     await press(s.useCode);
     expect(screen.getByRole('button', { name: s.sendCode })).toBeTruthy();
+  });
+
+  test('signs out other phones once confirmed, and says if it couldn’t', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockFriends.state = signedIn();
+    await render(<FriendsScreen />);
+    await press(s.signOutOthers);
+    expect(mockFriends.signOutOthers).not.toHaveBeenCalled();
+    const confirm = () => act(async () => alert.mock.calls.at(-1)![2]![1]!.onPress!());
+    mockFriends.signOutOthers.mockRejectedValueOnce(new Error('offline'));
+    await confirm();
+    expect(screen.getByText(s.failed)).toBeTruthy();
+    await press(s.signOutOthers);
+    await confirm();
+    expect(screen.getByText(strings.common.done)).toBeTruthy();
+    expect(screen.queryByText(s.failed)).toBeNull();
   });
 
   test('says why a rude username is refused', async () => {

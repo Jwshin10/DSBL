@@ -49,6 +49,7 @@ function setup(server = newServer()) {
     signInWithPassword: async (_, password) => (password === 'secret' ? (server.account = 'me') : null),
     verifyCode: async (_, code) => (code === '123456' ? (server.account = 'me') : null),
     signOut: async () => void (server.account = null),
+    signOutOthers: nothing,
     deleteAccount: nothing,
     overview: async () => {
       reach();

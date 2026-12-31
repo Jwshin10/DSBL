@@ -52,7 +52,9 @@ export const supabaseBackend: Backend = {
   configured: Boolean(url && key),
 
   async account() {
-    const { data, error } = await server().auth.getSession();
+    let { data, error } = await server().auth.getSession();
+    // Signed out from another phone: the first answer is the refusal, and by then the session is gone.
+    if (error && !supabase().isAuthRetryableFetchError(error)) ({ data, error } = await server().auth.getSession());
     // Offline with an old session is an error, not signed out.
     if (error) throw error;
     return data.session?.user.id ?? null;
@@ -79,6 +81,15 @@ export const supabaseBackend: Backend = {
   async signOut() {
     // Only this phone, and even when the server can't be reached.
     await server().auth.signOut({ scope: 'local' });
+  },
+  async signOutOthers() {
+    const { auth } = server();
+    const { data, error } = await auth.getSession();
+    if (error) throw error;
+    if (!data.session) throw new Error('Signed out');
+    // Not `auth.signOut`: that reports success when the server refuses because this phone was signed out.
+    const { error: refused } = await auth.admin.signOut(data.session.access_token, 'others');
+    if (refused) throw refused;
   },
   deleteAccount: () => call('delete_account'),
 
