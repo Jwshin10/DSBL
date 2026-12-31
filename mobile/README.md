@@ -95,7 +95,7 @@ npx eas-cli build --platform ios --profile development
 
 It runs without the computer and includes the developer screen. `preview` is the same without it, and `production` is for TestFlight and the App Store.
 
-These builds get the server's address from Expo, not from GitHub. Once, on [expo.dev](https://expo.dev), open the project's **Project settings → Environment variables** and choose **Add Variables**. Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`, with the same values as `SUPABASE_URL` and `SUPABASE_KEY` on GitHub, as **Plain text** for all three environments. Without them a `production` build stops with an error, and the others have friends and backup switched off.
+These builds get the server's address from Expo, not from GitHub. The publish workflow copies `SUPABASE_URL` and `SUPABASE_KEY` there each time it runs, as `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`. Without them a `production` build stops with an error, and the others have friends and backup switched off.
 
 Before the App Store:
 

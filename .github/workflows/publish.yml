@@ -41,6 +41,19 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
           MESSAGE: ${{ github.sha }}
+      # Real builds are made on Expo's servers, which can't see GitHub's variables.
+      - name: Give full builds the server's address
+        if: vars.SUPABASE_URL != '' && vars.SUPABASE_KEY != ''
+        run: |
+          for name in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_KEY; do
+            npx --yes eas-cli@28.5.0 env:set --name "$name" --value "${!name}" --type string --visibility plaintext \
+              --environment development --environment preview --environment production --non-interactive
+          done
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
       - name: Say how to open it
         run: |
           {
