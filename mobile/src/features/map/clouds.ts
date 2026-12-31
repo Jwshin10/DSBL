@@ -36,7 +36,7 @@ export const CLOUDS: readonly Cloud[] = [
   { shape: 0, x: 0.75, y: 1.03, size: 1.2, turn: 5 },
 ];
 
-export type Drift = { x: number; y: number; scale: number; turn: number; opacity: number };
+type Drift = { x: number; y: number; scale: number; turn: number; opacity: number };
 
 /** How much of a drift toward the middle of the map is left, so clouds never push far into it. */
 const INWARD = 0.35;

@@ -19,9 +19,9 @@ export type Matrix = readonly [
 
 export type Vector = readonly [number, number, number];
 export type Direction = { heading: number; tilt: number };
-export type ScreenPoint = { x: number; y: number; inFront: boolean };
+type ScreenPoint = { x: number; y: number; inFront: boolean };
 
-export function normalizeDegrees(degrees: number): number {
+function normalizeDegrees(degrees: number): number {
   'worklet';
   return ((degrees % 360) + 360) % 360;
 }

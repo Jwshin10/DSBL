@@ -50,7 +50,7 @@ export type PlaceView = LockedPlace & {
   fetched: 'loading' | 'ready' | 'failed' | null;
 };
 
-export type GateStatus =
+type GateStatus =
   /** Waiting for a usable fix. */
   | 'searching'
   /** Fixes arrive but aren't accurate enough. */
@@ -82,8 +82,6 @@ export class LockedError extends Error {
     this.name = 'LockedError';
   }
 }
-
-export type UnlockGate = ReturnType<typeof createUnlockGate>;
 
 /**
  * Decides which places are open, and is the only thing that hands memory content to screens.
@@ -194,6 +192,8 @@ export function createUnlockGate(deps: {
     for (const id of step.opened) seenFromOutside.delete(id);
     for (const place of all) {
       if (
+        // Nearly every place, on every fix.
+        !seenFromOutside.has(place.id) &&
         !lock.openIDs.includes(place.id) &&
         fix.accuracy <= tuning.usableAccuracy &&
         distance(place, fix) > tuning.awayDistance

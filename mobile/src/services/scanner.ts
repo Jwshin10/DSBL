@@ -20,8 +20,6 @@ const RECHECK = 1000;
 /** A page of the library is worth reading to check for deletion while it lists this many of them. */
 const WORTH_A_PAGE = 20;
 
-export type Scanner = ReturnType<typeof createScanner>;
-
 export function createScanner(deps: {
   db: Db;
   photos: PhotoLibrary;

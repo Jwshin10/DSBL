@@ -13,7 +13,7 @@ const CORNERS = {
   large: { line: [[0, 4], [1, 2], [2, 1], [4, 0]], fill: [[1, 4], [2, 2], [4, 1]] },
 } as const;
 
-export type Frame = {
+type Frame = {
   fill: string;
   line: string;
   /** Colour of the edge along the bottom that makes it look raised. */

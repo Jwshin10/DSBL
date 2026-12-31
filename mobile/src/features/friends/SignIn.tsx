@@ -40,22 +40,27 @@ export function SignIn() {
     setSentTo(null);
   };
 
+  /** `content` tells iOS what to fill in: the name that goes with a password, or just an address. */
+  const emailInput = (content: 'username' | 'emailAddress') => (
+    <Input
+      value={email}
+      onChangeText={setEmail}
+      placeholder={s.email}
+      accessibilityLabel={s.email}
+      keyboardType="email-address"
+      textContentType={content}
+      autoComplete="email"
+      autoCapitalize="none"
+      autoCorrect={false}
+    />
+  );
+
   if (password !== null) {
     return (
       <Screen>
         <T variant="title">{s.usePassword}</T>
         <T dim>{s.passwordBody}</T>
-        <Input
-          value={email}
-          onChangeText={setEmail}
-          placeholder={s.email}
-          accessibilityLabel={s.email}
-          keyboardType="email-address"
-          textContentType="username"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+        {emailInput('username')}
         <Input
           value={password}
           onChangeText={setPassword}
@@ -84,17 +89,7 @@ export function SignIn() {
       <Screen>
         <T variant="title">{s.signInTitle}</T>
         <T dim>{s.signInBody}</T>
-        <Input
-          value={email}
-          onChangeText={setEmail}
-          placeholder={s.email}
-          accessibilityLabel={s.email}
-          keyboardType="email-address"
-          textContentType="emailAddress"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+        {emailInput('emailAddress')}
         {message && <T dim accessibilityLiveRegion="polite">{message}</T>}
         <Button kind="primary" label={s.sendCode} busy={busy} disabled={!validAddress} onPress={() => void send()} />
         {message === s.tooManyCodes && (

@@ -9,14 +9,17 @@ import { formatDistance } from '@/ui/format';
 import { Sealed } from '../Sealed';
 
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: {} }));
-jest.mock('expo-image', () => ({ Image: () => null }));
+let mockPictures = 0;
+jest.mock('expo-image', () => ({ Image: () => (mockPictures++, null) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  // As the real one, the same style each time.
+  const style = {};
   const value = (v: number) => ({ get: () => v, set: () => undefined });
   return {
     __esModule: true, default: { View }, FadeIn: { delay: () => undefined },
-    useAnimatedStyle: () => ({}), useReducedMotion: () => true, useSharedValue: value, withSequence: jest.fn(),
+    useAnimatedStyle: () => style, useReducedMotion: () => true, useSharedValue: value, withSequence: jest.fn(),
   };
 });
 let mockEditor: MemoryEditorProps | null = null;
@@ -27,15 +30,16 @@ jest.mock('@/features/editor/MemoryEditor', () => ({
     return <Text>editor</Text>;
   },
 }));
-const mockSnapshot = { places: [{ id: 'p', name: 'Pier', open: false, seal: null }, { id: 'q', open: false, seal: null }] };
+let mockSnapshot = { places: [{ id: 'p', name: 'Pier', open: false, seal: null }, { id: 'q', open: false, seal: null }] };
 const mockMemories = new Map<string, OpenMemory>();
+const mockListeners = new Set<() => void>();
 const mockSetSeal = jest.fn();
 const mockEdit = jest.fn();
 const mockPlacesChanged = jest.fn();
 const mockDiscard = jest.fn();
 jest.mock('@/services/app', () => ({
   gate: {
-    subscribe: () => () => undefined,
+    subscribe: (listener: () => void) => (mockListeners.add(listener), () => mockListeners.delete(listener)),
     getSnapshot: () => mockSnapshot,
     setSeal: (...args: unknown[]) => mockSetSeal(...args),
     justSaved: (id: string) => mockMemories.get(id) ?? null,
@@ -209,4 +213,36 @@ test('puts the seal back when discarding after choosing one', async () => {
   await pressText(strings.saving.discard);
   await answer(strings.saving.discard);
   expect(mockSetSeal).toHaveBeenLastCalledWith('p', null);
+});
+
+/** A new location: the gate says so with a new snapshot of the same places. */
+const fix = () => act(async () => {
+  mockSnapshot = { ...mockSnapshot };
+  mockListeners.forEach((listener) => listener());
+});
+
+test('a new location redraws neither the pictures nor an open editor', async () => {
+  mockMemories.set('b', memory('b'));
+  await show(['a', 'b']);
+  await press(strings.doodle.edit('photo', 1));
+  const { onDone, onCancel } = mockEditor!;
+  // Read from the database again, so not the same objects.
+  mockMemories.set('a', memory('a')).set('b', memory('b'));
+  mockPictures = 0;
+  await fix();
+  expect(mockPictures).toBe(0);
+  expect(mockEditor!.onDone).toBe(onDone);
+  expect(mockEditor!.onCancel).toBe(onCancel);
+});
+
+test('a picture whose time is up goes with the next location', async () => {
+  mockMemories.set('b', memory('b'));
+  await show(['a', 'b']);
+  mockMemories.delete('a');
+  await fix();
+  expect(button(strings.doodle.edit('photo', 1))).toBeNull();
+  expect(button(strings.doodle.edit('photo', 2))).toBeTruthy();
+  mockMemories.clear();
+  await fix();
+  expect(screen.queryByTestId('saved-picture')).toBeNull();
 });

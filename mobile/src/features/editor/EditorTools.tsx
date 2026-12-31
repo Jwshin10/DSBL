@@ -3,16 +3,87 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { stickers, type Brush, type StickerName } from '@/core/doodle';
+import { CaptionBacking } from '@/features/look/CaptionBacking';
 import { strings } from '@/strings';
-import { darkTheme, Icon, PixelDisc, PixelFrame, space, type IconName } from '@/ui';
+import { Button, darkTheme, Icon, PixelDisc, PixelFrame, space, T, type IconName } from '@/ui';
 import { isDarkColor } from '@/ui/pixel/shapes';
 import { stickerRows } from '@/ui/pixel/stickers';
 import { doodlePalette, paperTheme } from '@/ui/theme';
+
+export type Mode = 'move' | 'draw' | 'stickers' | 'text' | 'note';
 
 /** The order to show the colours in; drawings number them differently. */
 const COLOUR_ORDER = [0, 5, 2, 6, 1, 3, 4, 7] as const;
 /** Smallest first, each with the width of the square that shows it. */
 const SIZES = [{ brush: 2, dot: 5 }, { brush: 0, dot: 10 }, { brush: 1, dot: 18 }] as const;
+
+/**
+ * Everything around the picture. Apart from the editor so that it isn't drawn again on every step of
+ * a finger: everything passed in stays the same meanwhile.
+ */
+export const EditorTools = memo(function EditorTools({
+  top, bottom, mode, ready, canUndo, full, noteLabel, colour, brush, setMode, setColour, setBrush, on,
+}: {
+  top: number;
+  bottom: number;
+  mode: Mode;
+  /** The picture is there to be worked on. */
+  ready: boolean;
+  canUndo: boolean;
+  /** No more can be added. */
+  full: boolean;
+  noteLabel: string;
+  colour: number;
+  brush: Brush;
+  setMode: (mode: Mode) => void;
+  setColour: (colour: number) => void;
+  setBrush: (brush: Brush) => void;
+  on: Record<'cancel' | 'undo' | 'addText' | 'done', () => void> & { stick: (sticker: StickerName) => void };
+}) {
+  return (
+    <>
+      <View style={[styles.topLeft, { top }]}>
+        <ToolButton icon="close" label={strings.doodle.cancel} onPress={on.cancel} />
+        {canUndo && <ToolButton icon="undo" label={strings.doodle.undo} onPress={on.undo} />}
+      </View>
+      <View style={[styles.tools, { top }]}>
+        {mode === 'draw' ? (
+          <>
+            <ToolButton icon="draw" label={strings.doodle.drawTool} selected onPress={() => setMode('move')} />
+            <Colours column chosen={colour} onPick={setColour} />
+          </>
+        ) : (
+          <>
+            <ToolButton icon="text" label={strings.doodle.addText} disabled={!ready} onPress={on.addText} />
+            <ToolButton icon="draw" label={strings.doodle.drawTool} disabled={!ready} selected={false} onPress={() => setMode('draw')} />
+            <ToolButton
+              icon="sticker" label={strings.doodle.stickerTool} disabled={!ready} selected={mode === 'stickers'}
+              onPress={() => setMode(mode === 'stickers' ? 'move' : 'stickers')}
+            />
+            <ToolButton icon="note" label={noteLabel} onPress={() => setMode('note')} />
+          </>
+        )}
+      </View>
+      {full && (
+        <View pointerEvents="none" style={[styles.full, { bottom: bottom + 64 }]}>
+          <CaptionBacking>
+            <T color={darkTheme.text} center accessibilityLiveRegion="polite">{strings.doodle.full}</T>
+          </CaptionBacking>
+        </View>
+      )}
+      {mode === 'stickers' ? (
+        <View style={[styles.sheet, { paddingBottom: bottom }]}>
+          <StickerTray colour={colour} onColour={setColour} onPick={on.stick} />
+        </View>
+      ) : (
+        <View pointerEvents="box-none" style={[styles.bottom, { bottom }]}>
+          <View>{mode === 'draw' && <Sizes chosen={brush} onPick={setBrush} />}</View>
+          <Button theme={darkTheme} kind="primary" icon="check" label={strings.doodle.done} onPress={on.done} />
+        </View>
+      )}
+    </>
+  );
+});
 
 /** A round button over the picture. One that is switched on is filled and ticked. */
 export const ToolButton = memo(function ToolButton({
@@ -80,7 +151,7 @@ export const Colours = memo(function Colours({
 });
 
 /** How wide the pen is. */
-export const Sizes = memo(function Sizes({ chosen, onPick }: { chosen: Brush; onPick: (brush: Brush) => void }) {
+function Sizes({ chosen, onPick }: { chosen: Brush; onPick: (brush: Brush) => void }) {
   return (
     <View style={styles.row}>
       {SIZES.map(({ brush, dot }) => (
@@ -90,10 +161,10 @@ export const Sizes = memo(function Sizes({ chosen, onPick }: { chosen: Brush; on
       ))}
     </View>
   );
-});
+}
 
 /** The stickers, in the colour chosen under them. */
-export const StickerTray = memo(function StickerTray({
+function StickerTray({
   colour, onColour, onPick,
 }: {
   colour: number;
@@ -113,7 +184,7 @@ export const StickerTray = memo(function StickerTray({
       <Colours chosen={colour} onPick={onColour} />
     </View>
   );
-});
+}
 
 /** One thing to pick. The chosen one has an outline around it. */
 function Choice({
@@ -154,6 +225,14 @@ function Sticker({ name, value, shadow }: { name: StickerName; value: string; sh
 }
 
 const styles = StyleSheet.create({
+  topLeft: { position: 'absolute', left: space.s, flexDirection: 'row', gap: space.s },
+  tools: { position: 'absolute', right: space.s, alignItems: 'center', gap: space.s },
+  bottom: {
+    position: 'absolute', left: space.s, right: space.s, flexDirection: 'row',
+    justifyContent: 'space-between', alignItems: 'center',
+  },
+  full: { position: 'absolute', left: space.l, right: space.l, alignItems: 'center' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   tool: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.4 },
   tick: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },

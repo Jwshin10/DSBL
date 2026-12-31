@@ -13,10 +13,11 @@ import { MemoryActions } from './MemoryActions';
 import { MemoryPage } from './MemoryPage';
 
 const MOSTLY_VISIBLE = { itemVisiblePercentThreshold: 60 };
+const nothing = () => undefined;
 
 /** Open memories as full-screen pages, for when the camera isn't available or wanted, oldest first. */
 export const Gallery = memo(function Gallery({
-  memories, cameraOff,
+  memories, cameraOff, ages,
 }: {
   memories: OpenMemory[];
   /** The camera was refused, so each page says so and offers the way to turn it on. */
@@ -54,14 +55,7 @@ export const Gallery = memo(function Gallery({
             {/* The list never drops its first page, so that one lets go of its photo or video here
                 once it is as far away as any other page would be dropped. */}
             {(index > 0 || current <= 1 || current >= pages.length) && (
-              <MemoryPage
-                memory={item}
-                active={index === current}
-                onZoom={(next) => setZoomed(next ? item.id : null)}
-                notice={cameraOff && <CameraOff />}
-              >
-                <MemoryActions memory={item} onGone={() => undefined} />
-              </MemoryPage>
+              <Page memory={item} active={index === current} cameraOff={cameraOff} ages={ages} onZoomed={setZoomed} />
             )}
           </View>
         )}
@@ -76,6 +70,29 @@ export const Gallery = memo(function Gallery({
         </View>
       )}
     </View>
+  );
+});
+
+/** On its own, so turning the page or zooming redraws only the pages it changes. */
+const Page = memo(function Page({
+  memory, active, cameraOff, onZoomed,
+}: {
+  memory: OpenMemory;
+  active: boolean;
+  cameraOff?: boolean;
+  ages?: string;
+  /** Told which memory is being looked at closely, or null. */
+  onZoomed: (id: string | null) => void;
+}) {
+  return (
+    <MemoryPage
+      memory={memory}
+      active={active}
+      onZoom={(next) => onZoomed(next ? memory.id : null)}
+      notice={cameraOff && <CameraOff />}
+    >
+      <MemoryActions memory={memory} onGone={nothing} />
+    </MemoryPage>
   );
 });
 

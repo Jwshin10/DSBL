@@ -10,10 +10,8 @@ import { strings } from '@/strings';
 
 import { darkTheme, doodlePalette, kraft, paperTheme, PIXEL_FONT, useTheme } from '../theme';
 import { PixelBox } from './PixelBox';
-import { isDarkColor } from './shapes';
+import { box, isDarkColor } from './shapes';
 import { stickerRows } from './stickers';
-
-const bar = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
 
 /** Runs of neighbouring cells become one bar each, so a long drawing stays quick to draw. */
 function cellsPath(cells: readonly number[], grid: Grid, size = 1, inset = 0): string {
@@ -26,7 +24,7 @@ function cellsPath(cells: readonly number[], grid: Grid, size = 1, inset = 0): s
       length++;
       i++;
     }
-    path += bar(x * size + inset, Math.floor(from / grid.width) * size + inset, length * size, size);
+    path += box(x * size + inset, Math.floor(from / grid.width) * size + inset, length * size, size);
   }
   return path;
 }
@@ -69,7 +67,7 @@ function stampPath({ sticker, brush, at }: Stamp): string {
   let path = '';
   rows.forEach((row, y) => {
     for (const run of row.matchAll(/#+/g)) {
-      path += bar(left + run.index * scale, top + y * scale, run[0].length * scale, scale);
+      path += box(left + run.index * scale, top + y * scale, run[0].length * scale, scale);
     }
   });
   return path;
@@ -188,10 +186,11 @@ export const DoodleLayer = memo(function DoodleLayer({
   const drawing = useMemo(() => (typeof doodle === 'string' ? readDoodle(doodle) : doodle), [doodle]);
   /** Needed to place text, which is not part of the scaled drawing. */
   const [area, setArea] = useState<Size | null>(null);
-  if (!drawing) return null;
-  const { width, height, marks } = drawing;
+  const { width = 1, height = 1, marks } = drawing ?? {};
   const scale = area && (fit === 'cover' ? Math.max : Math.min)(area.width / width, area.height / height);
-  const picture = scale ? { width: width * scale, height: height * scale } : null;
+  // The same one while something is being drawn, so the text isn't redrawn with every step of a finger.
+  const picture = useMemo(() => (scale ? { width: width * scale, height: height * scale } : null), [height, scale, width]);
+  if (!marks) return null;
   return (
     <View
       testID="doodle"
@@ -226,10 +225,11 @@ export const DoodleLayer = memo(function DoodleLayer({
 });
 
 /** A note's drawing, on its own slip of brown paper. Nothing if there is none. */
-export function DoodlePaper({ doodle, style }: { doodle: string | null | undefined; style?: StyleProp<ViewStyle> }) {
+export function DoodlePaper({ doodle, style }: { doodle: string | Doodle | null | undefined; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
+  const drawing = useMemo(() => (typeof doodle === 'string' ? readDoodle(doodle) : doodle), [doodle]);
   if (!doodle) return null;
-  const words = readDoodle(doodle)?.marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : [])) ?? [];
+  const words = drawing?.marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : [])) ?? [];
   return (
     <PixelBox fill={kraft} line={theme.line} style={[styles.paper, style]}>
       <View
@@ -238,7 +238,7 @@ export function DoodlePaper({ doodle, style }: { doodle: string | null | undefin
         accessibilityRole="image"
         accessibilityLabel={[strings.doodle.drawing, ...words].join(', ')}
       >
-        <DoodleLayer doodle={doodle} />
+        <DoodleLayer doodle={drawing} />
       </View>
     </PixelBox>
   );

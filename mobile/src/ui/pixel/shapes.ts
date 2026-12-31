@@ -14,8 +14,28 @@ export function cellsToPath(rows: readonly string[], mark: string, grid: number)
   return path;
 }
 
+/** A path for a block of cells. */
+export const box = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
+
 /** A path for cells side by side in one row. */
-export const bar = (x: number, y: number, width: number) => `M${x} ${y}h${width}v1h${-width}z`;
+export const bar = (x: number, y: number, width: number) => box(x, y, width, 1);
+
+export type ColorPath = { color: string; path: string };
+
+/** One path for each colour in a grid of cells, whose first column is at `left`. Empty cells are left out. */
+export function colorPaths(cells: readonly (readonly (string | null)[])[], left = 0): ColorPath[] {
+  const byColor = new Map<string, string>();
+  cells.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      const color = row[x];
+      if (!color) continue;
+      const from = x;
+      while (row[x + 1] === color) x++;
+      byColor.set(color, (byColor.get(color) ?? '') + bar(left + from, y, x + 1 - from));
+    }
+  });
+  return [...byColor].map(([color, path]) => ({ color, path }));
+}
 
 /** Where each row of a round shape `size` cells across starts. It ends as far from the other side. */
 export function discRows(size: number): number[] {

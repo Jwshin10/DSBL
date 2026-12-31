@@ -13,7 +13,7 @@ import { tuning } from './tuning';
 export const stickers = ['heart', 'star', 'arrow', 'circle', 'smile', 'moustache', 'crown', 'flower'] as const;
 export type StickerName = (typeof stickers)[number];
 /** How many colours there are. `ui/theme.ts` says what they look like. */
-export const DOODLE_COLOURS = 8;
+const DOODLE_COLOURS = 8;
 /** A strip across the whole picture, large words on their own, or words on a box of colour. */
 export const textStyles = ['bar', 'big', 'label'] as const;
 export type TextStyle = (typeof textStyles)[number];

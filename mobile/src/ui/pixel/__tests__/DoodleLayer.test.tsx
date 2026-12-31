@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import type { Doodle } from '@/core/doodle';
+import { readDoodle, type Caption, type Doodle } from '@/core/doodle';
 
-import { DoodleLayer } from '../DoodleLayer';
+import { DoodleLayer, DoodlePaper } from '../DoodleLayer';
 
 /** The outlines drawn, shadows included. */
 async function paths(code: string) {
@@ -54,4 +54,39 @@ test('text is as large as the picture makes it, whatever the phone’s text size
 test('a sticker that was sized and turned is drawn that way, about its middle', async () => {
   // Twice the size and a quarter turn, with (50, 50) staying where it is.
   expect(await paths('1.3k.3k;t0001e1e5k2i')).toContain(',2,-2,1.2246467991473532e-16,150,-50]');
+});
+
+test('text stays as it is while something else is drawn', async () => {
+  let drawn = 0;
+  const words: Caption = {
+    kind: 'text', style: 'label', colour: 0, at: { x: 8, y: 8 }, size: 100, turn: 0,
+    get text() {
+      drawn++;
+      return 'hello';
+    },
+  };
+  const drawing = (points: number): Doodle => ({
+    width: 16, height: 16,
+    marks: [words, { kind: 'stroke', colour: 1, brush: 0, points: Array.from({ length: points }, (_, x) => ({ x, y: 1 })) }],
+  });
+  const view = await render(<DoodleLayer doodle={drawing(1)} />);
+  await lay(200, 200);
+  drawn = 0;
+  for (let n = 2; n < 12; n++) await view.rerender(<DoodleLayer doodle={drawing(n)} />);
+  expect(drawn).toBe(0);
+  // Another size of picture does change it.
+  await lay(400, 400);
+  expect(drawn).toBeGreaterThan(0);
+  expect(screen.getByText('hello')).toHaveStyle({ fontSize: 400 * 0.07 });
+});
+
+test('a note’s drawing reads the same from its stored text and once read', async () => {
+  const code = '1.3k.3k;s0001e1e2525;x001s1s2s00:hello';
+  const show = async (doodle: string | Doodle) => {
+    await render(<DoodlePaper doodle={doodle} />);
+    return JSON.stringify(screen.toJSON());
+  };
+  const stored = await show(code);
+  expect(stored).toContain('hello');
+  expect(await show(readDoodle(code)!)).toBe(stored);
 });

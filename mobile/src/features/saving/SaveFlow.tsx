@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, StyleSheet, View } from 'react-native';
 
 import { plausibleDate } from '@/core/dates';
 import type { Person } from '@/core/friends';
@@ -311,16 +311,22 @@ function AskWhere({
       skipLabel={asked.length > 1 ? strings.where.skipMany : strings.where.skip}
       onClose={onClose}
     >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {asked.map((d) => (
+      <FlatList
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        data={asked}
+        keyExtractor={(d) => d.key}
+        // There can be hundreds, and only those near the screen are worth making.
+        initialNumToRender={5}
+        windowSize={5}
+        renderItem={({ item: d }) => (
           <Preview
-            key={d.key}
             uri={previewUri(d)}
             kind={d.kind === 'video' ? 'video' : 'photo'}
             style={{ width: 120, height: 120, borderWidth: 2, borderColor: theme.line, marginRight: space.s }}
           />
-        ))}
-      </ScrollView>
+        )}
+      />
       {drafts.length > 1 && (
         <Button
           kind="plain"

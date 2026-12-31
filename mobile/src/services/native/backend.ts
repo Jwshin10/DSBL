@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AuthError, SupabaseClient } from '@supabase/supabase-js';
 import { Directory, File, Paths } from 'expo-file-system';
 import storage from 'expo-sqlite/kv-store';
 
@@ -42,6 +42,10 @@ async function call<T>(name: string, params?: Record<string, unknown>): Promise<
 const said = (error: unknown, words: string) =>
   typeof error === 'object' && error !== null && 'message' in error && String(error.message).includes(words);
 
+/** Whether the server turned down what was typed, rather than being busy or out of reach. */
+const turnedDown = (error: AuthError) =>
+  supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429;
+
 const downloads = () => new Directory(Paths.cache, 'friends');
 
 const TYPES: Record<string, string> = {
@@ -63,19 +67,19 @@ export const supabaseBackend: Backend = {
     const { error } = await server().auth.signInWithOtp({ email });
     if (!error) return 'sent';
     if (error.status === 429) return 'tooMany';
-    if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500) return 'invalid';
+    if (turnedDown(error)) return 'invalid';
     throw error;
   },
   async verifyCode(email, code) {
     const { data, error } = await server().auth.verifyOtp({ email, token: code, type: 'email' });
     if (!error) return data.user?.id ?? null;
-    if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429) return null;
+    if (turnedDown(error)) return null;
     throw error;
   },
   async signInWithPassword(email, password) {
     const { data, error } = await server().auth.signInWithPassword({ email, password });
     if (!error) return data.user?.id ?? null;
-    if (supabase().isAuthApiError(error) && error.status >= 400 && error.status < 500 && error.status !== 429) return null;
+    if (turnedDown(error)) return null;
     throw error;
   },
   async signOut() {

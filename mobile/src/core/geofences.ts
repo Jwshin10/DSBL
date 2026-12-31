@@ -41,7 +41,7 @@ export function selectGeofences(
 
 export type Presence = 'inside' | 'outside' | 'unknown';
 export type RegionEvent = 'enter' | 'exit';
-export type Transition = { presence: Presence; arrived: boolean; left: boolean };
+type Transition = { presence: Presence; arrived: boolean; left: boolean };
 
 /**
  * Turns an iOS region event into what really happened. iOS reports the state of every area again

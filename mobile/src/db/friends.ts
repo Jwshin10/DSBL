@@ -20,10 +20,18 @@ export const friendPlaces = (db: Db) => db.all<FriendPlace>('SELECT * FROM frien
 export const getFriendPlace = (db: Db, id: string) =>
   db.first<FriendPlace>('SELECT * FROM friendPlace WHERE id = ?', [id]);
 
-/** Replaces what is known, remembering which places were opened before. */
+/** Replaces what is known, remembering which places were opened before. Writes nothing if that is the same. */
 export function setFriendPins(db: Db, pins: readonly FriendPin[]): void {
+  const known = friendPlaces(db);
+  const same = known.length === pins.length && known.every((p, i) => {
+    const pin = pins[i]!;
+    return p.ownerID === pin.owner.id && p.ownerName === pin.owner.username && p.placeID === pin.placeID &&
+      p.latitude === pin.latitude && p.longitude === pin.longitude && p.name === pin.name &&
+      p.memoryCount === pin.memoryCount;
+  });
+  if (same) return;
   db.transaction(() => {
-    const opened = new Map(friendPlaces(db).map((p) => [p.id, p.openedAt]));
+    const opened = new Map(known.map((p) => [p.id, p.openedAt]));
     db.run('DELETE FROM friendPlace');
     for (const pin of pins) {
       const id = friendPlaceID(pin.owner.id, pin.placeID);
@@ -58,11 +66,14 @@ export type ShareRow = {
 export const sharesOf = (db: Db, accountID: string) =>
   db.all<ShareRow>('SELECT * FROM share WHERE accountID = ?', [accountID]);
 
-/** The same, each with where its memory is now, in one read; null if it has been deleted. */
-export const placedSharesOf = (db: Db, accountID: string) =>
-  db.all<ShareRow & { placeID: string | null }>(
-    `SELECT share.*, memory.placeID FROM share LEFT JOIN memory ON memory.id = share.memoryID
-     WHERE share.accountID = ?`,
+/**
+ * Who each shared memory is for and where it is now; null if it has been deleted. Leaves out the ones
+ * that are only backed up: with backup on, that is nearly every memory.
+ */
+export const sharedPeople = (db: Db, accountID: string) =>
+  db.all<Pick<ShareRow, 'memoryID' | 'people'> & { placeID: string | null }>(
+    `SELECT share.memoryID, share.people, memory.placeID FROM share LEFT JOIN memory ON memory.id = share.memoryID
+     WHERE share.accountID = ? AND share.people != '[]'`,
     [accountID],
   );
 
@@ -73,10 +84,6 @@ export const placedSharesWith = (db: Db, accountID: string, friendID: string) =>
      WHERE share.accountID = ? AND (instr(share.people, ?) OR instr(share.sent, ?))`,
     [accountID, friendID, friendID],
   );
-
-/** Who each shared memory is for, leaving out the ones that are only backed up. */
-export const sharedPeople = (db: Db, accountID: string) =>
-  db.all<{ people: string }>(`SELECT people FROM share WHERE accountID = ? AND people != '[]'`, [accountID]);
 
 export const getShare = (db: Db, accountID: string, memoryID: string) =>
   db.first<ShareRow>('SELECT * FROM share WHERE accountID = ? AND memoryID = ?', [accountID, memoryID]);

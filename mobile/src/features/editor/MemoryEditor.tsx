@@ -1,27 +1,28 @@
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Pressable, StyleSheet, TextInput, View,
+  ActivityIndicator, Alert, Modal, Pressable, StyleSheet, View,
   type AccessibilityActionEvent, type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  addPoint, clampSize, fits, gridFor, readDoodle, textStyles, wrapTurn, writeDoodle,
+  addPoint, clampSize, fits, gridFor, readDoodle, wrapTurn, writeDoodle,
   type Brush, type Caption, type Cell, type Grid, type Mark, type Stamp, type StickerName, type TextStyle, type Stroke,
 } from '@/core/doodle';
 import { tuning } from '@/core/tuning';
-import { CaptionBacking } from '@/features/look/CaptionBacking';
+import { useSteady } from '@/features/useSteady';
 import { previews } from '@/services/native/previews';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, darkTheme, Icon, Input, PixelFrame, space, T } from '@/ui';
-import { captionFont, captionLook, DoodleLayer, STICKER_SCALE } from '@/ui/pixel/DoodleLayer';
+import { darkTheme, Icon, PixelFrame, space, T } from '@/ui';
+import { captionFont, DoodleLayer, STICKER_SCALE } from '@/ui/pixel/DoodleLayer';
 import { stickerRows } from '@/ui/pixel/stickers';
 import { kraft } from '@/ui/theme';
 
-import { Colours, Sizes, StickerTray, ToolButton } from './EditorTools';
+import { EditorTools, type Mode } from './EditorTools';
+import { CaptionBox, NoteBox } from './EditorWriting';
 
 /** What the editor hands back. */
 export type Edit = { note: string | null; doodle: string | null };
@@ -36,10 +37,9 @@ export type MemoryEditorProps = {
 
 /** Stickers and text: the things that can be picked up again once they are on the picture. */
 type Item = Stamp | Caption;
-type Mode = 'move' | 'draw' | 'stickers' | 'text' | 'note';
 type Point = { x: number; y: number };
 type Size = { width: number; height: number };
-/** Text being typed, and which piece it replaces. */
+/** Text being typed, as it was before, and which piece it replaces. */
 type Typing = { index: number | null; mark: Caption };
 
 /** What one touch is doing, from the finger going down to it lifting. */
@@ -60,6 +60,8 @@ type Gesture = {
     pinch: { distance: number; angle: number; size: number; turn: number } | null;
     /** Over the bin, so lifting throws it away. */
     binned: boolean;
+    /** How it was last drawn. */
+    seen: { mark: Item; binned: boolean } | null;
   }
 );
 
@@ -70,11 +72,31 @@ const BIN = { up: 36, reach: 44 };
 /** Half the smallest area that can be picked up (points). */
 const REACH = 22;
 
+/** What VoiceOver offers for a sticker or text. */
+const ITEM_ACTIONS = [
+  { name: 'activate' },
+  { name: 'delete', label: strings.doodle.remove },
+  { name: 'bigger', label: strings.doodle.bigger },
+  { name: 'smaller', label: strings.doodle.smaller },
+  { name: 'turn', label: strings.doodle.turn },
+  { name: 'up', label: strings.doodle.moveUp },
+  { name: 'down', label: strings.doodle.moveDown },
+  { name: 'left', label: strings.doodle.moveLeft },
+  { name: 'right', label: strings.doodle.moveRight },
+];
+/** A bar is always level and as wide as the picture, so it only goes up and down. */
+const BAR_ACTIONS = ITEM_ACTIONS.filter(({ name }) => ['activate', 'delete', 'up', 'down'].includes(name));
+
+const isBar = (item: Item) => item.kind === 'text' && item.style === 'bar';
+/** The nearest of this many cells. */
+const within = (cell: number, cells: number) => Math.min(cells - 1, Math.max(0, cell));
+
 /**
  * Full screen, over the picture: draw with a finger, type on it, stick things on it and change the
- * note. The picture itself is never changed.
+ * note. The picture itself is never changed. Drawn again only for its own changes, if what it is
+ * given stays the same.
  */
-export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
+export const MemoryEditor = memo(function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
   const insets = useSafeAreaInsets();
   const isNote = memory.kind === 'note';
   // A video's still stands in for it; a note has only its paper.
@@ -93,7 +115,6 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
   const [brush, setBrush] = useState<Brush>(0);
   const [full, setFull] = useState(false);
   const [typing, setTyping] = useState<Typing | null>(null);
-  const [writing, setWriting] = useState('');
   /** What is under the finger, so it can be shown before it is kept. */
   const [live, setLive] = useState<{ index: number; mark: Mark; binned?: boolean } | null>(null);
   const [area, setArea] = useState<Size | null>(null);
@@ -122,8 +143,8 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
   }
 
   const cellAt = (at: Point): Cell => ({
-    x: Math.min(grid!.width - 1, Math.max(0, Math.floor(at.x / scale))),
-    y: Math.min(grid!.height - 1, Math.max(0, Math.floor(at.y / scale))),
+    x: within(Math.floor(at.x / scale), grid!.width),
+    y: within(Math.floor(at.y / scale), grid!.height),
   });
   const centre = (): Cell => ({ x: Math.floor(grid!.width / 2), y: Math.floor(grid!.height / 2) });
 
@@ -174,7 +195,7 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
 
   const grab = (index: number, from: Point, page: Point): Gesture => {
     const item = marks[index] as Item;
-    return { kind: 'item', index, start: item, mark: item, pinch: null, binned: false, from, page, moved: false };
+    return { kind: 'item', index, start: item, mark: item, pinch: null, binned: false, seen: null, from, page, moved: false };
   };
 
   function start(e: GestureResponderEvent) {
@@ -228,7 +249,7 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
       now.binned = false;
       now.pinch ??= { distance, angle, size: now.mark.size ?? 100, turn: now.mark.turn ?? 0 };
       // A bar is always as wide as the picture and level.
-      if (now.mark.kind === 'text' && now.mark.style === 'bar') return;
+      if (isBar(now.mark)) return;
       const turn = wrapTurn(now.pinch.turn + angle - now.pinch.angle);
       hold(now, {
         ...now.mark,
@@ -244,11 +265,10 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
     now.moved = true;
     // After two fingers, the one left behind would make it jump.
     if (now.kind !== 'item' || now.pinch) return;
-    const bar = now.start.kind === 'text' && now.start.style === 'bar';
-    const clamp = (value: number, cells: number) => Math.min(cells - 1, Math.max(0, value));
+    const { at: before } = now.start;
     const at = {
-      x: bar ? now.start.at.x : clamp(now.start.at.x + Math.round(dx / scale), grid!.width),
-      y: clamp(now.start.at.y + Math.round(dy / scale), grid!.height),
+      x: isBar(now.start) ? before.x : within(before.x + Math.round(dx / scale), grid!.width),
+      y: within(before.y + Math.round(dy / scale), grid!.height),
     };
     now.binned = Math.hypot(now.from.x + dx - shown!.width / 2, now.from.y + dy - (shown!.height - BIN.up)) <= BIN.reach;
     hold(now, { ...now.mark, at });
@@ -256,10 +276,17 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
 
   /** Shows the thing where the fingers have it. */
   function hold(now: Extract<Gesture, { kind: 'item' }>, mark: Item) {
+    const { binned, seen } = now;
+    // Fingers moving within one cell change nothing, as with the pen.
+    if (
+      seen?.binned === binned && seen.mark.at.x === mark.at.x && seen.mark.at.y === mark.at.y &&
+      seen.mark.size === mark.size && seen.mark.turn === mark.turn
+    ) return;
     const next = marks.map((m, i) => (i === now.index ? mark : m));
     if (!fits({ ...grid!, marks: next })) return setFull(true);
     now.mark = mark;
-    setLive({ index: now.index, mark, binned: now.binned });
+    now.seen = { mark, binned };
+    setLive({ index: now.index, mark, binned });
   }
 
   function lift() {
@@ -293,26 +320,19 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
     setTypingOn(null, { kind: 'text', text: '', style, colour, at: { x: centre().x, y }, size: 100, turn: 0 });
   }
 
-  const change = (mark: Partial<Caption>) => setTyping((t) => t && { ...t, mark: { ...t.mark, ...mark } });
-
-  function nextStyle() {
-    const style = textStyles[(textStyles.indexOf(typing!.mark.style) + 1) % textStyles.length]!;
-    lastStyle.current = style;
-    change(style === 'bar' ? { style, at: { x: centre().x, y: typing!.mark.at.y }, size: 100, turn: 0 } : { style });
-  }
-
-  function typed() {
-    const { index, mark } = typing!;
+  function typed(mark: Caption) {
+    const { index } = typing!;
     setTyping(null);
     setMode('move');
     const text = mark.text.trim();
     const next = { ...mark, text };
     if (index === null) {
       if (text) keep([...marks, next]);
-    } else if (!text) keep(without(index));
-    else if (next.text !== (marks[index] as Caption).text || next.style !== (marks[index] as Caption).style || next.colour !== (marks[index] as Caption).colour) {
-      keep([...without(index), next]);
+      return;
     }
+    if (!text) return keep(without(index));
+    const before = marks[index] as Caption;
+    if (text !== before.text || next.style !== before.style || next.colour !== before.colour) keep([...without(index), next]);
   }
 
   function stick(sticker: StickerName) {
@@ -332,8 +352,8 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
     const step = Math.round(tuning.editorStep * Math.max(grid!.width, grid!.height));
     const moved = (x: number, y: number) => ({
       at: {
-        x: Math.min(grid!.width - 1, Math.max(0, item.at.x + x * step)),
-        y: Math.min(grid!.height - 1, Math.max(0, item.at.y + y * step)),
+        x: within(item.at.x + x * step, grid!.width),
+        y: within(item.at.y + y * step, grid!.height),
       },
     });
     const changes: Record<string, Partial<Item>> = {
@@ -367,12 +387,16 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
     ? live.index === marks.length ? [...marks, live.mark] : marks.map((m, i) => (i === live.index ? live.mark : m))
     : typing?.index != null ? without(typing.index) : marks;
   const dragging = live !== null && live.mark.kind !== 'stroke';
-  const canUndo = history.length > 1;
   const top = insets.top + space.s;
-  const bottom = insets.bottom + space.s;
   // Out of the way while a finger is at work, and while something else is being done.
   const hidden = live !== null || mode === 'text' || mode === 'note';
   const noteLabel = memory.note || note ? strings.memory.editNote : strings.memory.addNote;
+  // The same ones throughout, so the tools aren't drawn again on every step of a finger.
+  const on = useSteady({
+    cancel, undo, stick,
+    addText: () => type(centre().y),
+    done: () => onDone({ note: note.trim() || null, doodle: result() }),
+  });
 
   return (
     <Modal visible animationType="fade" onRequestClose={cancel}>
@@ -427,15 +451,6 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
                 if (mark.kind === 'stroke') return null;
                 const { width, height } = sizeOf(mark, index);
                 const at = middle(mark.at);
-                // A bar is always level and as wide as the picture, so it only goes up and down.
-                const actions = mark.kind === 'text' && mark.style === 'bar'
-                  ? (['delete', 'up', 'down'] as const)
-                  : (['delete', 'bigger', 'smaller', 'turn', 'up', 'down', 'left', 'right'] as const);
-                const labels = {
-                  delete: strings.doodle.remove, bigger: strings.doodle.bigger, smaller: strings.doodle.smaller,
-                  turn: strings.doodle.turn, up: strings.doodle.moveUp, down: strings.doodle.moveDown,
-                  left: strings.doodle.moveLeft, right: strings.doodle.moveRight,
-                };
                 return (
                   <View
                     key={index}
@@ -445,7 +460,7 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
                       ? strings.doodle.textItem(mark.text)
                       : strings.doodle.stickerItem(strings.doodle.stickers[mark.sticker])}
                     accessibilityHint={mark.kind === 'text' ? strings.doodle.textItemHint : strings.doodle.itemHint}
-                    accessibilityActions={[{ name: 'activate' }, ...actions.map((name) => ({ name, label: labels[name] }))]}
+                    accessibilityActions={isBar(mark) ? BAR_ACTIONS : ITEM_ACTIONS}
                     onAccessibilityAction={(e) => act(index, e)}
                     onAccessibilityTap={() => mark.kind === 'text' && setTypingOn(index, mark)}
                     style={[styles.handle, { left: at.x - width / 2, top: at.y - height / 2, width, height }]}
@@ -471,137 +486,36 @@ export function MemoryEditor({ memory, onDone, onCancel }: MemoryEditorProps) {
           importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
           style={[StyleSheet.absoluteFill, hidden && styles.hidden]}
         >
-          <View style={[styles.topLeft, { top }]}>
-            <ToolButton icon="close" label={strings.doodle.cancel} onPress={cancel} />
-            {canUndo && <ToolButton icon="undo" label={strings.doodle.undo} onPress={undo} />}
-          </View>
-          <View style={[styles.tools, { top }]}>
-            {mode === 'draw' ? (
-              <>
-                <ToolButton icon="draw" label={strings.doodle.drawTool} selected onPress={() => setMode('move')} />
-                <Colours column chosen={colour} onPick={setColour} />
-              </>
-            ) : (
-              <>
-                <ToolButton icon="text" label={strings.doodle.addText} disabled={!shown} onPress={() => type(centre().y)} />
-                <ToolButton icon="draw" label={strings.doodle.drawTool} disabled={!shown} selected={false} onPress={() => setMode('draw')} />
-                <ToolButton
-                  icon="sticker" label={strings.doodle.stickerTool} disabled={!shown} selected={mode === 'stickers'}
-                  onPress={() => setMode(mode === 'stickers' ? 'move' : 'stickers')}
-                />
-                <ToolButton
-                  icon="note" label={noteLabel}
-                  onPress={() => {
-                    setWriting(note);
-                    setMode('note');
-                  }}
-                />
-              </>
-            )}
-          </View>
-          {full && (
-            <View pointerEvents="none" style={[styles.full, { bottom: bottom + 64 }]}>
-              <CaptionBacking>
-                <T color={darkTheme.text} center accessibilityLiveRegion="polite">{strings.doodle.full}</T>
-              </CaptionBacking>
-            </View>
-          )}
-          {mode === 'stickers' ? (
-            <View style={[styles.sheet, { paddingBottom: bottom }]}>
-              <StickerTray colour={colour} onColour={setColour} onPick={stick} />
-            </View>
-          ) : (
-            <View pointerEvents="box-none" style={[styles.bottom, { bottom }]}>
-              <View>{mode === 'draw' && <Sizes chosen={brush} onPick={setBrush} />}</View>
-              <Button
-                theme={darkTheme} kind="primary" icon="check" label={strings.doodle.done}
-                onPress={() => onDone({ note: note.trim() || null, doodle: result() })}
-              />
-            </View>
-          )}
+          <EditorTools
+            top={top} bottom={insets.bottom + space.s} mode={mode} ready={Boolean(shown)}
+            canUndo={history.length > 1} full={full} noteLabel={noteLabel} colour={colour} brush={brush}
+            setMode={setMode} setColour={setColour} setBrush={setBrush} on={on}
+          />
         </View>
 
         {mode === 'text' && typing && (
-          <KeyboardAvoidingView behavior="padding" accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.dim]}>
-            {/* Tapping beside the words puts them on. */}
-            <Pressable testID="typing-background" accessible={false} style={StyleSheet.absoluteFill} onPress={typed} />
-            {/* Always above the words, so there is a way out however long or large they are. */}
-            <View style={[styles.typingTop, { paddingTop: top }]}>
-              <ToolButton icon="text" label={`${strings.doodle.textStyle}: ${strings.doodle.textStyles[typing.mark.style]}`} onPress={nextStyle} />
-              <ToolButton icon="check" label={strings.doodle.done} onPress={typed} />
-            </View>
-            <TypedText mark={typing.mark} width={shown!.width} onChange={(text) => change({ text })} />
-            <View style={styles.typingColours}>
-              <Colours chosen={typing.mark.colour} onPick={(next) => {
-                setColour(next);
-                change({ colour: next });
-              }} />
-            </View>
-          </KeyboardAvoidingView>
+          <CaptionBox
+            start={typing.mark} top={top} width={shown!.width} middle={centre().x}
+            onStyle={(style) => void (lastStyle.current = style)} onColour={setColour} onDone={typed}
+          />
         )}
 
         {mode === 'note' && (
-          <KeyboardAvoidingView behavior="padding" accessibilityViewIsModal style={[StyleSheet.absoluteFill, styles.dim, styles.noteBox]}>
-            <T variant="heading" color={darkTheme.text}>{noteLabel}</T>
-            <Input
-              autoFocus
-              multiline
-              maxLength={tuning.noteMaxLength}
-              style={styles.noteInput}
-              value={writing}
-              onChangeText={setWriting}
-              accessibilityLabel={strings.doodle.noteLabel}
-            />
-            <Button
-              theme={darkTheme} kind="primary" label={strings.doodle.noteDone}
-              // A note memory is nothing without its text.
-              disabled={isNote && !writing.trim()}
-              onPress={() => {
-                setNote(writing);
-                setMode('move');
-              }}
-            />
-            <Button theme={darkTheme} label={strings.common.cancel} onPress={() => setMode('move')} />
-          </KeyboardAvoidingView>
+          <NoteBox
+            label={noteLabel} start={note}
+            // A note memory is nothing without its text.
+            required={isNote}
+            onDone={(next) => {
+              setNote(next);
+              setMode('move');
+            }}
+            onCancel={() => setMode('move')}
+          />
         )}
       </View>
     </Modal>
   );
-}
-
-/**
- * The words as they are typed, looking as they will on the picture, except that enlarged ones are
- * typed at normal size. The box keeps to the room between the buttons and the keyboard, and scrolls.
- */
-function TypedText({ mark, width, onChange }: { mark: Caption; width: number; onChange: (text: string) => void }) {
-  const [room, setRoom] = useState<number | null>(null);
-  const font = captionFont({ style: mark.style, size: Math.min(100, mark.size) }, width);
-  const look = captionLook(mark, font);
-  const bar = mark.style === 'bar';
-  return (
-    <View
-      testID="typing-room"
-      pointerEvents="box-none"
-      style={styles.typing}
-      onLayout={(e) => setRoom(e.nativeEvent.layout.height)}
-    >
-      <View style={[look.box, bar ? { width } : { maxWidth: width * 0.9, minWidth: 60 }]}>
-        <TextInput
-          autoFocus
-          multiline
-          allowFontScaling={false}
-          maxLength={tuning.captionMaxLength}
-          value={mark.text}
-          onChangeText={onChange}
-          selectionColor={darkTheme.sea}
-          accessibilityLabel={strings.doodle.textLabel}
-          // What is left for the box's own padding is at most one letter's height.
-          style={[look.text, room !== null && { maxHeight: Math.max(font * 1.25, room - font) }]}
-        />
-      </View>
-    </View>
-  );
-}
+});
 
 /** The largest size of the grid's shape that fits the space. */
 function fitted(grid: Grid, area: Size) {
@@ -651,18 +565,4 @@ const styles = StyleSheet.create({
   bin: { position: 'absolute', width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   binned: { transform: [{ scale: 1.25 }] },
   hidden: { opacity: 0 },
-  topLeft: { position: 'absolute', left: space.s, flexDirection: 'row', gap: space.s },
-  tools: { position: 'absolute', right: space.s, alignItems: 'center', gap: space.s },
-  bottom: {
-    position: 'absolute', left: space.s, right: space.s, flexDirection: 'row',
-    justifyContent: 'space-between', alignItems: 'center',
-  },
-  full: { position: 'absolute', left: space.l, right: space.l, alignItems: 'center' },
-  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  dim: { backgroundColor: 'rgba(0,0,0,0.65)' },
-  typingTop: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.s, zIndex: 1 },
-  typing: { flex: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  typingColours: { alignItems: 'center', paddingVertical: space.s },
-  noteBox: { justifyContent: 'center', padding: space.l, gap: space.s },
-  noteInput: { minHeight: 110, maxHeight: 220, textAlignVertical: 'top' },
 });

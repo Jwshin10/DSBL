@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState, type ComponentProps } from 'react';
 import { AccessibilityInfo, Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withSpring,
@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Seal } from '@/core/types';
 import { MemoryEditor, type Edit } from '@/features/editor/MemoryEditor';
 import { useGate } from '@/features/hooks';
+import { useSteady } from '@/features/useSteady';
 import { gate, placesChanged } from '@/services/app';
 import { LockedError, type OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
@@ -78,7 +79,9 @@ export function Sealed({
     else cantEdit();
   }
 
-  function store(memory: OpenMemory, { note, doodle }: Edit) {
+  function store({ note, doodle }: Edit) {
+    const memory = editing;
+    if (!memory) return;
     setEditing(null);
     if (note === memory.note && doodle === memory.doodle) return;
     try {
@@ -89,6 +92,10 @@ export function Sealed({
       cantEdit();
     }
   }
+
+  // The same ones throughout: this is drawn again on every location fix, but not the pictures, the
+  // seals or an open editor.
+  const on = useSteady({ stamp, edit, store, closeEditor: () => setEditing(null) });
 
   function discard() {
     // An older place stays, so it shouldn't keep a seal chosen for what is thrown away.
@@ -118,29 +125,10 @@ export function Sealed({
     transform: [{ scale: seal.get() }],
   }));
 
-  function sealMark(size: number, icon: number) {
-    return (
-      <>
-        <PixelDisc size={size} fill={theme.glow} line={theme.line} shade={theme.glowShade} />
-        <Icon name={chosen ? `seal-${chosen}` : 'lock'} tone="cream" size={icon} color={theme.onGlow} />
-      </>
-    );
-  }
-
   /** One thing saved, with its button beside it. Nothing once it may no longer be shown. */
   function saved(id: string, n?: number) {
     const memory = gate.justSaved(id);
-    if (!memory) return null;
-    return (
-      <View style={styles.saved}>
-        <View testID="saved-picture" style={styles.card}>
-          <PixelFrame fill={theme.surface} line={theme.line} />
-          <Picture memory={memory} />
-          <Animated.View style={[styles.stamp, sealStyle]}>{sealMark(64, 32)}</Animated.View>
-        </View>
-        <RoundButton icon="pencil" label={strings.doodle.edit(memory.kind, n)} onPress={() => edit(id)} />
-      </View>
-    );
+    return memory && <SavedCard memory={memory} n={n} chosen={chosen} stampStyle={sealStyle} onEdit={on.edit} />;
   }
 
   return (
@@ -150,7 +138,7 @@ export function Sealed({
         contentContainerStyle={[styles.fill, { paddingTop: insets.top + space.l, paddingBottom: insets.bottom + space.l }]}
       >
         {!shown ? (
-          <Animated.View style={[styles.seal, sealStyle]}>{sealMark(84, 48)}</Animated.View>
+          <Animated.View style={[styles.seal, sealStyle]}><SealMark chosen={chosen} size={84} icon={48} /></Animated.View>
         ) : memoryIDs.length === 1 ? (
           <View style={styles.stage}>{saved(memoryIDs[0]!)}</View>
         ) : (
@@ -179,7 +167,7 @@ export function Sealed({
           {only && (
             <View style={{ alignItems: 'center', gap: space.s }}>
               <T variant="small" dim center>{strings.seal.choose}</T>
-              <SealPicker chosen={chosen} onPick={stamp} />
+              <SealPicker chosen={chosen} onPick={on.stamp} />
             </View>
           )}
           <View style={styles.buttons}>
@@ -189,11 +177,52 @@ export function Sealed({
         </View>
       </ScrollView>
       {editing && (
-        <MemoryEditor memory={editing} onDone={(made) => store(editing, made)} onCancel={() => setEditing(null)} />
+        <MemoryEditor memory={editing} onDone={on.store} onCancel={on.closeEditor} />
       )}
     </>
   );
 }
+
+function SealMark({ chosen, size, icon }: { chosen: Seal | null; size: number; icon: number }) {
+  const theme = useTheme();
+  return (
+    <>
+      <PixelDisc size={size} fill={theme.glow} line={theme.line} shade={theme.glowShade} />
+      <Icon name={chosen ? `seal-${chosen}` : 'lock'} tone="cream" size={icon} color={theme.onGlow} />
+    </>
+  );
+}
+
+type SavedProps = {
+  memory: OpenMemory;
+  /** Which one it is, if there are several. */
+  n?: number;
+  chosen: Seal | null;
+  stampStyle: ComponentProps<typeof Animated.View>['style'];
+  onEdit: (id: string) => void;
+};
+
+/** A memory is read afresh each time, as a new object, so it is compared by what is in it. */
+function sameSaved(a: SavedProps, b: SavedProps) {
+  return (
+    a.n === b.n && a.chosen === b.chosen && a.stampStyle === b.stampStyle && a.onEdit === b.onEdit &&
+    (Object.keys(a.memory) as (keyof OpenMemory)[]).every((key) => a.memory[key] === b.memory[key])
+  );
+}
+
+const SavedCard = memo(function SavedCard({ memory, n, chosen, stampStyle, onEdit }: SavedProps) {
+  const theme = useTheme();
+  return (
+    <View style={styles.saved}>
+      <View testID="saved-picture" style={styles.card}>
+        <PixelFrame fill={theme.surface} line={theme.line} />
+        <Picture memory={memory} />
+        <Animated.View style={[styles.stamp, stampStyle]}><SealMark chosen={chosen} size={64} icon={32} /></Animated.View>
+      </View>
+      <RoundButton icon="pencil" label={strings.doodle.edit(memory.kind, n)} onPress={() => onEdit(memory.id)} />
+    </View>
+  );
+}, sameSaved);
 
 /** The photo, the video's still or the note's words, with what was added on top. */
 function Picture({ memory }: { memory: OpenMemory }) {

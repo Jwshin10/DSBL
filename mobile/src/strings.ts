@@ -445,13 +445,11 @@ export const strings = {
     moveLeft: 'Move left',
     moveRight: 'Move right',
     remove: 'Delete',
-    trash: 'Drag here to delete',
     done: 'Done',
     cancel: 'Cancel',
     undo: 'Undo',
     // Both lists are in the order drawings number them, not the order they are shown in.
     sizes: ['Medium', 'Big', 'Small'],
-    pen: 'Pen',
     colours: ['White', 'Yellow', 'Red', 'Green', 'Blue', 'Black', 'Orange', 'Pink'],
     stickers: {
       heart: 'Heart', star: 'Star', arrow: 'Arrow', circle: 'Circle', smile: 'Smile',

@@ -44,7 +44,7 @@ export type Settings = {
   namedPlaces: string[];
 };
 
-export const defaultSettings: Settings = {
+const defaultSettings: Settings = {
   onboarded: false,
   tutorialDue: false,
   lookBackFrom: null,

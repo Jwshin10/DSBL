@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SEALS, type Seal } from '@/core/types';
@@ -7,7 +8,7 @@ import { Icon, PixelFrame, space, useTheme } from '@/ui';
 const SIZE = 56;
 
 /** The seals, four to a row. The chosen one is filled in and ticked. */
-export function SealPicker({ chosen, onPick }: { chosen: Seal | null; onPick: (seal: Seal) => void }) {
+export const SealPicker = memo(function SealPicker({ chosen, onPick }: { chosen: Seal | null; onPick: (seal: Seal) => void }) {
   const theme = useTheme();
   return (
     <View style={styles.row}>
@@ -34,7 +35,7 @@ export function SealPicker({ chosen, onPick }: { chosen: Seal | null; onPick: (s
       })}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {

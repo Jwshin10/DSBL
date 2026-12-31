@@ -81,7 +81,7 @@ export function MemoryPage({
       {isNote && (
         <ScrollView contentContainerStyle={[styles.note, !!notice && styles.aboveNotice]} style={{ marginTop: insets.top + 60 }}>
           <T style={styles.noteText} color={darkTheme.text}>{memory.note}</T>
-          {shown && <DoodlePaper doodle={memory.doodle} style={styles.paper} />}
+          {shown && <DoodlePaper doodle={shown} style={styles.paper} />}
         </ScrollView>
       )}
       <View
