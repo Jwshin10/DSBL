@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { tidyUsername, validUsername } from '@/core/friends';
@@ -145,6 +145,15 @@ export function SignIn() {
   );
 }
 
+/** Which account this is: a mistyped address makes a new, empty one. */
+export function SignedInAs() {
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => {
+    void friends.email().then(setEmail, () => undefined);
+  }, []);
+  return email ? <T dim>{s.signedInAs(email)}</T> : null;
+}
+
 export function ChooseUsername({ current = '', onDone }: { current?: string; onDone?: () => void }) {
   const [name, setName] = useState(current);
   const { busy, message, run } = useTask();
@@ -186,6 +195,7 @@ export function ChooseUsername({ current = '', onDone }: { current?: string; onD
       ) : (
         // The account is there already, with an email address, so it can also be left or deleted here.
         <>
+          <SignedInAs />
           <Button kind="plain" label={s.signOut} disabled={busy} onPress={() => void run(() => friends.signOut())} />
           <Button kind="danger" label={s.deleteAccount} disabled={busy} onPress={confirmDelete} />
         </>

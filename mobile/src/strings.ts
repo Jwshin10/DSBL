@@ -691,6 +691,7 @@ export const strings = {
     unsupported: (n: number) => `${plural(n, 'video')} can’t be shared: Linger’s server doesn’t take this kind of file. ${n === 1 ? 'It’s' : 'They’re'} still saved on this iPhone.`,
     noRoom: (n: number) => `${plural(n, 'memory', 'memories')} can’t be shared: your space on Linger’s server is full. Deleting memories that are on it, or turning off backup, makes room.`,
     account: 'Account',
+    signedInAs: (email: string) => `Signed in as ${email}`,
     changeUsername: 'Change username',
     signOut: 'Sign out',
     signOutBody: 'Friends keep what you shared, and your backup is kept but stops being updated. Your own memories stay on this iPhone.',

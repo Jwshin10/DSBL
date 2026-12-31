@@ -82,6 +82,10 @@ export const supabaseBackend: Backend = {
     if (turnedDown(error)) return null;
     throw error;
   },
+  async email() {
+    const { data } = await server().auth.getSession();
+    return data.session?.user.email ?? null;
+  },
   async signOut() {
     // Only this phone, and even when the server can't be reached.
     await server().auth.signOut({ scope: 'local' });

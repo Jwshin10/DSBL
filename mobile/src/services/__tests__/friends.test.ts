@@ -49,6 +49,7 @@ function setup(server = newServer()) {
     sendCode: async () => 'sent',
     signInWithPassword: async (_, password) => (password === 'secret' ? (server.account = 'me') : null),
     verifyCode: async (_, code) => (code === '123456' ? (server.account = 'me') : null),
+    email: async () => (server.account ? 'me@example.com' : null),
     signOut: async () => void (server.account = null),
     signOutOthers: nothing,
     deleteAccount: nothing,
@@ -915,7 +916,9 @@ describe('friends’ places', () => {
     const { overview, accountID } = friends.getSnapshot();
     expect({ accountID, name: overview?.username }).toEqual({ accountID: 'me', name: 'me' });
     expect(gate.getSnapshot().places).toHaveLength(1);
+    expect(await friends.email()).toBe('me@example.com');
     await friends.signOut();
+    expect(await friends.email()).toBeNull();
     expect(gate.getSnapshot().places).toEqual([]);
     expect(friends.getSnapshot()).toMatchObject({ accountID: null, overview: null });
   });
