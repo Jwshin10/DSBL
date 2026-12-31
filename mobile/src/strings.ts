@@ -529,6 +529,8 @@ export const strings = {
     changeUsername: 'Change username',
     signOut: 'Sign out',
     signOutBody: 'Friends keep what you shared, and your backup is kept but stops being updated. Your own memories stay on this iPhone.',
+    signOutOthers: 'Sign out my other phones',
+    signOutOthersBody: 'Any other iPhone signed in to your account is signed out. It can take about an hour. Memories already saved on it stay on it.',
     deleteAccount: 'Delete account',
     deleteAccountBody: 'Your username, profile, friends, backup and everything you shared are removed from the server for good. Your own memories stay on this iPhone.',
     onboardingTitle: 'Add your friends',
