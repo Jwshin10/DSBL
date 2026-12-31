@@ -8,8 +8,9 @@ import { strings } from '@/strings';
 import { darkTheme, PixelFrame, RoundButton, space, T } from '@/ui';
 import { formatToGo } from '@/ui/format';
 import { AVATAR_ORB, AvatarOrb, ORB, ORB_LIGHT, PixelLight, PixelOrb } from '@/ui/pixel/PixelOrb';
-import { discPath } from '@/ui/pixel/shapes';
+import { box, discPath } from '@/ui/pixel/shapes';
 
+import { lines, scenery } from '../scenery';
 import { Spot } from '../Stage';
 import type { PageProps } from './index';
 
@@ -68,16 +69,9 @@ const ACROSS = 120;
 const DOWN = 90;
 const SKY = '#40323F';
 
-const box = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
-const band = (y: number, height: number) => box(0, y, ACROSS, height);
+const { band, dots, land } = scenery(ACROSS, DOWN);
 /** Two rows of single pixels, to blend the band below them with what is above. */
-const blend = (y: number) =>
-  [0, 1].map((row) => Array.from({ length: ACROSS / 2 }, (_, i) => box(2 * i + row, y - 1 - row, 1, 1)).join('')).join('');
-const hills = (top: number, height: number, length: number, shift: number) =>
-  Array.from({ length: ACROSS / 2 }, (_, i) => {
-    const y = Math.round(top - height * Math.sin(((2 * i + shift) / length) * 2 * Math.PI));
-    return box(2 * i, y, 2, DOWN - y);
-  }).join('');
+const blend = (y: number) => dots(y - 1) + dots(y - 2, 1);
 const house = (x: number, y: number, width: number) =>
   box(x + 3, y - 3, width - 6, 1) + box(x + 1, y - 2, width - 2, 1) + box(x - 1, y - 1, width + 2, 1) + box(x, y, width, 80 - y);
 const tree = (x: number, y: number, size: number) =>
@@ -92,8 +86,8 @@ const evening = [
     path: [[24, 22], [37, 12], [52, 27], [63, 15], [71, 30], [84, 21], [96, 13], [103, 28], [44, 34], [15, 31]]
       .map(([x, y]) => box(x!, y!, 1, 1)).join(''),
   },
-  { color: '#775962', path: hills(67, 4, 74, 10) },
-  { color: '#5D464D', path: hills(72, 3, 52, 34) },
+  { color: '#775962', path: land(67, 4, 74, 10) },
+  { color: '#5D464D', path: land(72, 3, 52, 34) },
   { color: '#46343A', path: house(20, 66, 14) + house(36, 69, 11) + house(84, 67, 15) + tree(50, 65, 10) + tree(72, 62, 12) + tree(101, 60, 14) + tree(6, 60, 13) },
   // Lit windows, and a lamp by the path.
   { color: '#E3AC6C', path: box(23, 69, 3, 3) + box(29, 69, 2, 3) + box(39, 72, 2, 2) + box(88, 70, 3, 3) + box(94, 70, 2, 3) + box(64, 66, 3, 3) },
@@ -101,8 +95,7 @@ const evening = [
   { color: '#5A4442', path: box(57, 79, 5, 2) + box(55, 81, 9, 2) + box(52, 83, 14, 3) + box(48, 86, 22, 4) },
   {
     color: '#4A3839',
-    path: [[16, 82, 4], [27, 85, 3], [36, 81, 3], [41, 87, 4], [77, 82, 4], [86, 86, 3], [95, 82, 5], [104, 87, 3], [22, 88, 3]]
-      .map(([x, y, width]) => box(x!, y!, width!, 1)).join(''),
+    path: lines([16, 82, 4], [27, 85, 3], [36, 81, 3], [41, 87, 4], [77, 82, 4], [86, 86, 3], [95, 82, 5], [104, 87, 3], [22, 88, 3]),
   },
 ];
 

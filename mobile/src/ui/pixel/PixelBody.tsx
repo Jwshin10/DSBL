@@ -3,8 +3,8 @@ import Svg, { Path } from 'react-native-svg';
 
 import { avatarCode, type Avatar } from '@/core/avatar';
 
-import { colorsOf, headDrawings, outline, stamp, type AvatarPath, type Cells, type Drawing } from './avatarParts';
-import { bar } from './shapes';
+import { colorsOf, headDrawings, outline, stamp, type Cells, type Drawing } from './avatarParts';
+import { colorPaths, type ColorPath } from './shapes';
 
 /** One pixel of the figure, in points. The head and the body are drawn on the same pixels. */
 export const CELL = 3;
@@ -117,24 +117,14 @@ export function bodyCells(avatar: Avatar, pose: BodyPose): Cells {
 /** The drawing is centred in a square as tall as it is, so this is where it starts in it. */
 const LEFT = Math.floor((ROWS - COLUMNS) / 2);
 
-const drawn = new Map<string, AvatarPath[]>();
+const drawn = new Map<string, ColorPath[]>();
 
 /** One path for each colour of the figure. Kept, as they appear while something else is moving. */
-export function bodyPaths(avatar: Avatar, pose: BodyPose): AvatarPath[] {
+export function bodyPaths(avatar: Avatar, pose: BodyPose): ColorPath[] {
   const key = `${avatarCode(avatar)} ${pose}`;
   let paths = drawn.get(key);
   if (!paths) {
-    const byColor = new Map<string, string>();
-    bodyCells(avatar, pose).forEach((row, y) => {
-      for (let x = 0; x < COLUMNS; x++) {
-        const color = row[x];
-        if (!color) continue;
-        const from = x;
-        while (x + 1 < COLUMNS && row[x + 1] === color) x++;
-        byColor.set(color, (byColor.get(color) ?? '') + bar(LEFT + from, y, x + 1 - from));
-      }
-    });
-    paths = [...byColor].map(([color, path]) => ({ color, path }));
+    paths = colorPaths(bodyCells(avatar, pose), LEFT);
     if (drawn.size >= 90) drawn.clear();
     drawn.set(key, paths);
   }

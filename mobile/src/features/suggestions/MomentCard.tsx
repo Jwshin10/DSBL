@@ -6,16 +6,16 @@ import { tuning } from '@/core/tuning';
 import type { FoundAsset } from '@/core/types';
 import { useAreaName } from '@/features/hooks';
 import { Preview } from '@/features/saving/Preview';
+import { useSteady } from '@/features/useSteady';
 import { strings } from '@/strings';
 import { Button, Card, Icon, PixelFrame, space, T, useTheme, type Theme } from '@/ui';
 import { formatDateTime, formatDuration } from '@/ui/format';
 
 import { LargeView } from './LargeView';
-import { useSteady } from './useSteady';
 
 const COLLAPSED = 12;
 
-export type MomentActions = {
+type MomentActions = {
   onSave: (chosen: FoundAsset[]) => void;
   onSkip: () => void;
   onNotNow: () => void;
@@ -31,11 +31,10 @@ export function MomentCard({ moment, onSave, onSkip, onNotNow, onIgnore, onChang
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [expanded, setExpanded] = useState(false);
   const { assets } = moment;
-  const picked = assets.filter((a) => chosen.has(a.assetID));
   const title = moment.coordinate ? (name ?? strings.common.unnamedPlace) : strings.suggestions.unknownPlace;
   const date = moment.startsAt === null ? strings.suggestions.unknownDate : formatDateTime(moment.startsAt);
   const on = useSteady({
-    save: () => onSave(picked),
+    save: () => onSave(assets.filter((a) => chosen.has(a.assetID))),
     skip: onSkip,
     notNow: onNotNow,
     ignore: () => onIgnore?.(name),

@@ -6,6 +6,7 @@ import { hasRude, maskRude, rudeUsername } from '@/core/words';
 import * as friendsDb from '@/db/friends';
 import { allMemories, getMemory, memoryCount, sharedMemories, type MemoryRow } from '@/db/memories';
 import { allPlaces, getPlace } from '@/db/places';
+import { remember } from '@/db/remember';
 import { getSetting, setSetting } from '@/db/settings';
 import type { Db, Table } from '@/db/types';
 
@@ -31,7 +32,7 @@ export type Overview = {
   backup: number;
 };
 export type RequestResult = 'sent' | 'accepted' | 'already' | 'not_found' | 'self' | 'too_many';
-export type SendCodeResult = 'sent' | 'tooMany' | 'invalid';
+type SendCodeResult = 'sent' | 'tooMany' | 'invalid';
 
 export type SharedMemory = {
   id: string;
@@ -257,8 +258,11 @@ export function createFriends(deps: {
   /** Counts questions about friends, and the latest one answered, as answers can arrive out of order. */
   let overviewsAsked = 0;
   let overviewAnswered = 0;
+  // Asked for many times with every memory sent, and hardly ever written.
+  const knownFriends = remember(db, ['setting'], () => getSetting(db, 'friends'));
+  const knownBackup = remember(db, ['setting'], () => getSetting(db, 'backup'));
   // Known before the server answers, so friends are there when the app opens offline.
-  let accountID = getSetting(db, 'friends')?.accountID ?? null;
+  let accountID = knownFriends()?.accountID ?? null;
   /** Friends named in a save that was never acknowledged, by memory. The server may have it. */
   const unacknowledged = new Map<string, string[]>();
   /** Memories in the backup that aren't on this phone; null until counted. */
@@ -270,12 +274,12 @@ export function createFriends(deps: {
 
   /** The backup, if it is on for the signed-in account. */
   function backupOn() {
-    const backup = getSetting(db, 'backup');
+    const backup = knownBackup();
     return backup && backup.accountID === accountID ? backup : null;
   }
 
   function build(): FriendsState {
-    const known = getSetting(db, 'friends');
+    const known = knownFriends();
     const { on, total, todo, stuck } = compare();
     const shared = stuck.filter((share) => share.people !== '[]');
     return {
@@ -394,6 +398,9 @@ export function createFriends(deps: {
       stuck: known.stuck.filter((s) => s.memoryID !== memoryID),
     };
     if (share || (on && row)) consider(found, memoryID, share, row, row && getPlace(db, row.placeID), on);
+    // One that was waiting already keeps its turn.
+    const turn = known.todo.findIndex((t) => t.id === memoryID);
+    if (turn >= 0 && found.todo.length === known.todo.length) found.todo.splice(turn, 0, found.todo.pop()!);
     if (share) known.shared.add(memoryID);
     else known.shared.delete(memoryID);
     compared = {
@@ -641,7 +648,7 @@ export function createFriends(deps: {
     // An answer from before the one already shown could miss someone who has just become a friend.
     if (accountID !== me || asked < overviewAnswered) return;
     overviewAnswered = asked;
-    const before = getSetting(db, 'friends');
+    const before = knownFriends();
     setSetting(db, 'friends', { ...overview, accountID: me });
     publish();
     const lost = noLongerSharedWith(me, before?.accountID === me ? before.friends : [], overview.friends);
@@ -877,8 +884,9 @@ export function createFriends(deps: {
     /** Remembers who a memory is for. `sync` does the sending. */
     share(memoryID: string, people: readonly string[]) {
       if (!accountID) return;
-      if (people.length === 0 && !friendsDb.getShare(db, accountID, memoryID)) return;
-      friendsDb.setSharePeople(db, accountID, memoryID, people);
+      const me = accountID;
+      if (people.length === 0 && !friendsDb.getShare(db, me, memoryID)) return;
+      writeAbout(me, memoryID, () => friendsDb.setSharePeople(db, me, memoryID, people));
       publish();
     },
     /** Turns backup on, which first brings back what is there already, or off, which removes it. */
@@ -889,7 +897,7 @@ export function createFriends(deps: {
       publish();
     },
     /** Whether copies are on the server that can't be removed now, because the user is signed out. */
-    leftOnServer: () => accountID === null && (getSetting(db, 'backup') !== null || friendsDb.anyShares(db)),
+    leftOnServer: () => accountID === null && (knownBackup() !== null || friendsDb.anyShares(db)),
     /** Before everything on the phone is erased. Fails if the server can't be reached. */
     async removeAll() {
       const me = accountID;
@@ -974,7 +982,7 @@ export function createFriends(deps: {
     const me = accountID;
     if (!me) return;
     db.transaction(() => {
-      for (const share of friendsDb.placedSharesOf(db, me)) {
+      for (const share of friendsDb.sharedPeople(db, me)) {
         const people = JSON.parse(share.people) as string[];
         if (people.some((p) => ids.includes(p)) && (!placeID || share.placeID === placeID)) {
           friendsDb.setSharePeople(db, me, share.memoryID, people.filter((p) => !ids.includes(p)));

@@ -33,7 +33,7 @@ export type SaveInput = {
 
 export type SaveResult = { memoryID: string; placeID: string; isNewPlace: boolean };
 
-export type SaveDeps = {
+type SaveDeps = {
   db: Db;
   media: MediaFiles;
   geocoder: Geocoder;

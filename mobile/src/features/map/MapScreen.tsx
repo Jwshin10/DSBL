@@ -51,7 +51,6 @@ const TAP = 32;
 /** The same for a glow at its full size. */
 const TAP_GLOW = 55;
 
-
 /** The same list for as long as only distances change, which they do with every fix. */
 function useSteady(next: PlaceView[]): PlaceView[] {
   const [kept, setKept] = useState(next);

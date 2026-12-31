@@ -1,5 +1,5 @@
 import { avatarCode, type Avatar } from '../../core/avatar';
-import { discRows } from './shapes';
+import { colorPaths, discRows, type ColorPath } from './shapes';
 
 /**
  * Avatars, drawn by hand on 16 by 16 pixels. A drawing is the row it starts at and its rows.
@@ -283,27 +283,21 @@ function draw(avatar: Avatar): Cells {
   return cells;
 }
 
-export type AvatarPath = { color: string; path: string };
-const drawn = new Map<string, AvatarPath[]>();
+const drawn = new Map<string, ColorPath[]>();
 
 /** One path for each colour, inside a round shape `AVATAR_GRID` cells across. */
-export function avatarPaths(avatar: Avatar): AvatarPath[] {
+export function avatarPaths(avatar: Avatar): ColorPath[] {
   const code = avatarCode(avatar);
   let paths = drawn.get(code);
   if (!paths) {
     const cells = draw(avatar);
-    const byColor = new Map<string, string>();
     discRows(AVATAR_GRID).forEach((start, y) => {
-      const colorAt = (x: number) => cells[y]![x] ?? BACKGROUNDS[avatar.background]!;
-      for (let x = start; x < AVATAR_GRID - start; x++) {
-        const from = x;
-        const color = colorAt(x);
-        while (x + 1 < AVATAR_GRID - start && colorAt(x + 1) === color) x++;
-        const width = x + 1 - from;
-        byColor.set(color, `${byColor.get(color) ?? ''}M${from} ${y}h${width}v1h${-width}z`);
+      const row = cells[y]!;
+      for (let x = 0; x < AVATAR_GRID; x++) {
+        row[x] = x < start || x >= AVATAR_GRID - start ? null : (row[x] ?? BACKGROUNDS[avatar.background]!);
       }
     });
-    paths = [...byColor].map(([color, path]) => ({ color, path }));
+    paths = colorPaths(cells);
     // Shuffling makes a new one each time.
     if (drawn.size >= 300) drawn.clear();
     drawn.set(code, paths);

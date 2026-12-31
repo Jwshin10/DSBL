@@ -233,7 +233,7 @@ function Undo({
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={[styles.undo, { bottom: insets.bottom + space.m, }]}
+      style={[styles.undo, { bottom: insets.bottom + space.m }]}
     >
       <PixelFrame corner="large" fill={theme.surface} line={theme.line} />
       <T style={{ flexGrow: 1, flexShrink: 1 }}>{message}</T>

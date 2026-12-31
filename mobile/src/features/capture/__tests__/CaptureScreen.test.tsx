@@ -76,10 +76,11 @@ jest.mock('@/services/native/location', () => ({
 }));
 jest.mock('@/services/native/system', () => ({ makeID: () => 'id', openPhoneSettings: jest.fn() }));
 jest.mock('../VideoPreview', () => ({ VideoPreview: () => null }));
+let mockButtons = 0;
 jest.mock('@/ui', () => {
   const { Pressable, TextInput, View, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   const button = ({ label, onPress }: { label: string; onPress: () => void }) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
+    mockButtons++, <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} />
   );
   return {
     Button: button,
@@ -290,6 +291,14 @@ describe('zoom', () => {
     await pinch(2);
     expect(mockCamera.zoom).toBeGreaterThan(0);
     expect(config()).toBe(first);
+  });
+
+  test('doesn’t draw the buttons again', async () => {
+    await render(<CaptureScreen />);
+    mockButtons = 0;
+    await pinch(2);
+    expect(mockCamera.zoom).toBeGreaterThan(0);
+    expect(mockButtons).toBe(0);
   });
 });
 

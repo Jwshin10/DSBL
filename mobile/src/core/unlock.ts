@@ -14,7 +14,7 @@ export type LockState = {
   tryingSince: number | null;
 };
 
-export type LockStep = { state: LockState; opened: string[]; closed: string[] };
+type LockStep = { state: LockState; opened: string[] };
 
 export function startTrying(now: number): LockState {
   return { openIDs: [], farCounts: {}, tryingSince: now };
@@ -83,11 +83,5 @@ export function stepLock(
   }
 
   open.sort((a, b) => a.d - b.d);
-  const openIDs = open.map((p) => p.id);
-  const stillOpen = new Set(openIDs);
-  return {
-    state: { openIDs, farCounts, tryingSince },
-    opened,
-    closed: state.openIDs.filter((id) => !stillOpen.has(id)),
-  };
+  return { state: { openIDs: open.map((p) => p.id), farCounts, tryingSince }, opened };
 }

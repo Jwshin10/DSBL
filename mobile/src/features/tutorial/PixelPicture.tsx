@@ -2,7 +2,9 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { discPath } from '@/ui/pixel/shapes';
+import { box, discPath } from '@/ui/pixel/shapes';
+
+import { lines, scenery } from './scenery';
 
 type Scene = 'harbour' | 'hills' | 'garden';
 type Layer = { color: string; path: string };
@@ -11,19 +13,7 @@ type Layer = { color: string; path: string };
 const ACROSS = 48;
 const DOWN = 64;
 
-const box = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
-const band = (y: number, height: number) => box(0, y, ACROSS, height);
-/** Every other pixel of a row, to blend two colours. */
-const dots = (y: number, from = 0) =>
-  Array.from({ length: ACROSS / 2 }, (_, i) => box(2 * i + from, y, 1, 1)).join('');
-/** Lines of a few pixels, such as light on water or grass: x, y and width of each. */
-const lines = (...all: [number, number, number][]) => all.map(([x, y, width]) => box(x, y, width, 1)).join('');
-/** Land up to a wavy edge around row `top`. */
-const land = (top: number, height: number, length: number, shift: number) =>
-  Array.from({ length: ACROSS / 2 }, (_, i) => {
-    const y = Math.round(top - height * Math.sin(((2 * i + shift) / length) * 2 * Math.PI));
-    return box(2 * i, y, 2, DOWN - y);
-  }).join('');
+const { band, dots, land } = scenery(ACROSS, DOWN);
 const cloud = (x: number, y: number) => box(x + 2, y, 5, 1) + box(x, y + 1, 11, 1) + box(x - 2, y + 2, 15, 1);
 const tree = (x: number, y: number) => box(x + 2, y, 2, 2) + box(x + 1, y + 2, 4, 2) + box(x, y + 4, 6, 3);
 /** Four petals around a middle that is left open. */

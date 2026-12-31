@@ -11,7 +11,8 @@ import { makeID } from './system';
 
 const folder = () => new Directory(Paths.cache, 'previews');
 
-const fresh = (file: File) => file.exists && isPreviewFresh(file.name, file.lastModified, Date.now());
+/** One that doesn't exist was never modified, so it isn't. */
+const fresh = (file: File) => isPreviewFresh(file.name, file.lastModified, Date.now());
 
 /** `writeJpeg` moves a finished file into place, so a half-written one is never found here. */
 async function shrink(source: PictureSource, name = `${makeID()}.jpg`): Promise<string> {

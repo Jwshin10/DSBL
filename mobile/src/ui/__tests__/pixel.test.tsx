@@ -5,7 +5,7 @@ import { Button, Toggle } from '@/ui';
 import { icons } from '@/ui/pixel/icons';
 import { LINE, outline } from '@/ui/pixel/avatarParts';
 import { bodyCells, bodyPaths, BODY_POSES } from '@/ui/pixel/PixelBody';
-import { cellsToPath, discRows, isDarkColor } from '@/ui/pixel/shapes';
+import { cellsToPath, colorPaths, discRows, isDarkColor } from '@/ui/pixel/shapes';
 
 test.each(Object.entries(icons))('the drawing of %s fits its square and has straight sides', (_, { rows }) => {
   expect(rows.length).toBeLessThanOrEqual(16);
@@ -16,6 +16,13 @@ test.each(Object.entries(icons))('the drawing of %s fits its square and has stra
 
 test('joins cells next to each other and centres the drawing', () => {
   expect(cellsToPath(['##.#'], '#', 6)).toBe('M1 2h2v1h-2zM4 2h1v1h-1z');
+});
+
+test('makes one path for each colour, and none for empty cells', () => {
+  expect(colorPaths([['a', 'a', 'b'], [null, 'a', null]], 1)).toEqual([
+    { color: 'a', path: 'M1 0h2v1h-2zM2 1h1v1h-1z' },
+    { color: 'b', path: 'M3 0h1v1h-1z' },
+  ]);
 });
 
 test('round shapes are the same upside down', () => {

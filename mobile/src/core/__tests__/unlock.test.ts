@@ -14,6 +14,9 @@ const at = (metres: number, extra: Partial<Fix> = {}): Fix => ({
 const step = (state: LockState, fix: Fix, now = NOW, precise = true) =>
   stepLock(state, [place], fix, now, precise);
 const opened = step(startTrying(NOW), at(0)).state;
+/** What a step locked. */
+const closed = (before: LockState, { state }: { state: LockState }) =>
+  before.openIDs.filter((id) => !state.openIDs.includes(id));
 
 describe('unlocking', () => {
   test('opens at 9 m but not 11 m', () => {
@@ -57,7 +60,7 @@ describe('locking again', () => {
     let state = opened;
     for (const metres of [11, 14, 10.5, 14.9, 13]) {
       const r = step(state, at(metres));
-      expect(r.closed).toEqual([]);
+      expect(closed(state, r)).toEqual([]);
       state = r.state;
     }
     expect(state.openIDs).toEqual(['a']);
@@ -67,20 +70,21 @@ describe('locking again', () => {
     const twice = (state: LockState) => {
       const first = step(state, at(16));
       const second = step(first.state, at(16));
-      expect([...first.closed, ...second.closed]).toEqual([]);
+      expect([...closed(state, first), ...closed(first.state, second)]).toEqual([]);
       return second.state;
     };
-    const back = step(twice(opened), at(10));
-    expect(step(twice(back.state), at(16)).closed).toEqual(['a']);
+    const again = twice(step(twice(opened), at(10)).state);
+    expect(closed(again, step(again, at(16)))).toEqual(['a']);
   });
 
   test('checking the same fix twice does not count twice', () => {
     const stray = step(step(opened, at(300)).state, at(300)).state;
-    expect(stepLock(stray, [place], at(300), NOW, true, false).closed).toEqual([]);
+    expect(stray.openIDs).toEqual(['a']);
+    expect(closed(stray, stepLock(stray, [place], at(300), NOW, true, false))).toEqual([]);
   });
 
   test('a deleted place closes', () => {
-    expect(stepLock(opened, [], at(0), NOW, true).closed).toEqual(['a']);
+    expect(closed(opened, stepLock(opened, [], at(0), NOW, true))).toEqual(['a']);
   });
 });
 

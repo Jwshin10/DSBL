@@ -2,7 +2,7 @@ import { turnBetween } from './aim';
 import { project } from './mapFrame';
 import type { Coordinate } from './types';
 
-export type Area = { left: number; top: number; right: number; bottom: number };
+type Area = { left: number; top: number; right: number; bottom: number };
 
 /**
  * Which way one place lies from another on a flat map with north up, in degrees clockwise from up.

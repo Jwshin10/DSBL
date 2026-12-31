@@ -742,6 +742,17 @@ describe('what goes ahead of the queue', () => {
     expect(told[first + 1]).toBe(`save ${waiting[0]} ben`);
   });
 
+  test('one that is waiting keeps its turn when someone is added to it', async () => {
+    const { friends, waiting, sending, told, drain } = await queued();
+    friends.share(waiting[2]!, ['ben']);
+    friends.share(waiting[3]!, ['ben']);
+    friends.share(waiting[2]!, ['ben', 'ana']);
+    await drain();
+    await sending;
+    const first = told.findIndex((line) => line.startsWith(`save ${waiting[0]}`));
+    expect(told.slice(first + 1, first + 3)).toEqual([`save ${waiting[2]} ben,ana`, `save ${waiting[3]} ben`]);
+  });
+
   test('backup uploads that failed don’t go ahead of anything asked for since', async () => {
     const phone = setup();
     const { friends, save, gate, goTo, server } = phone;
@@ -1066,6 +1077,25 @@ describe('keeping count', () => {
     expect(fullReads(reads)).toBeLessThanOrEqual(3);
     reads.mockRestore();
     expect(phone.friends.getSnapshot().backup).toMatchObject({ total: 5, waiting: 0, restoring: 0 });
+  });
+
+  test('choosing who one is for doesn’t read all the others again', async () => {
+    const phone = await withMemories(4);
+    const { friends, ids, db } = phone;
+    friends.setBackup(true);
+    await friends.sync();
+    const reads = jest.spyOn(db, 'all');
+    friends.share(ids[1]!, ['ana']);
+    expect(friends.getSnapshot()).toMatchObject({ waiting: 1, backup: { waiting: 1 } });
+    friends.share(ids[2]!, ['ana']);
+    friends.share(ids[1]!, []);
+    expect(fullReads(reads)).toBe(0);
+    reads.mockRestore();
+    expect(friends.getSnapshot()).toMatchObject({ waiting: 1, backup: { total: 4, waiting: 1 } });
+    watch(phone);
+    friends.share(ids[3]!, ['ben']);
+    await friends.sync();
+    expect(friends.getSnapshot()).toMatchObject({ waiting: 0, backup: { waiting: 0 } });
   });
 
   test('places are read as memories come back, not once for each', async () => {

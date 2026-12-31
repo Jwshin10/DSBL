@@ -2,7 +2,7 @@ import { withTimeout } from './ports';
 
 export type PreviewKind = 'photo' | 'video';
 /** Makes a small picture of a library item or file, and returns its address. */
-export type MakePreview = (uri: string, kind: PreviewKind) => Promise<string>;
+type MakePreview = (uri: string, kind: PreviewKind) => Promise<string>;
 
 type Job = { uri: string; kind: PreviewKind; listeners: Set<(preview: string | null) => void> };
 

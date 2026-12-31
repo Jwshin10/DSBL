@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -83,12 +83,18 @@ export function TutorialScreen() {
 }
 
 function Picture({ step, friends, onPressSpot }: { step: TutorialStep; friends: boolean; onPressSpot: () => void }) {
-  if (step.page === 'welcome' || step.page === 'finish') return <Cover page={step.page} />;
-  const Page = pages[step.page];
+  const { page } = step;
+  // Drawn once, and not again for each of its steps.
+  const drawn = useMemo(() => {
+    if (page === 'welcome' || page === 'finish') return null;
+    const Page = pages[page];
+    return <Page friends={friends} />;
+  }, [friends, page]);
+  if (page === 'welcome' || page === 'finish') return <Cover page={page} />;
   // Another page starts afresh, so its light doesn't slide in from the one before.
   return (
-    <Stage key={step.page} spot={step.id} onPressSpot={onPressSpot}>
-      <Page friends={friends} />
+    <Stage key={page} spot={step.id} onPressSpot={onPressSpot}>
+      {drawn}
     </Stage>
   );
 }

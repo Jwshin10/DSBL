@@ -15,7 +15,7 @@ export type LibraryAsset = RawAsset & {
   pixelHeight: number | null;
 };
 
-export type LibraryPage = {
+type LibraryPage = {
   /** Only assets taken at or after this time. */
   capturedSince?: number;
   /** Only assets changed at or after this time. */

@@ -4,7 +4,7 @@ import { cameraDirection, type Matrix } from '@/core/aim';
 import { tuning } from '@/core/tuning';
 import { watchAim } from '@/services/native/aim';
 
-export type CardFrame = {
+type CardFrame = {
   /** Whether saved directions are used. Otherwise cards fill an arc. */
   reliable: boolean;
   declination: number;

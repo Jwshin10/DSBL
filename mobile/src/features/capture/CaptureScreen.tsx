@@ -2,7 +2,7 @@ import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView, usePinchGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { useAppActive, useAskForLocation } from '@/features/hooks';
 import { CaptionBacking } from '@/features/look/CaptionBacking';
 import type { Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
+import { useSteady } from '@/features/useSteady';
 import { clock } from '@/services/app';
 import { aimAvailable, trueHeading, watchAim, type AimReading } from '@/services/native/aim';
 import { location } from '@/services/native/location';
@@ -244,6 +245,20 @@ function Camera({
     }
   }
 
+  // The front camera has no light, and flipping to it keeps the choice for the back one.
+  const back = facing === 'back';
+  // The same ones throughout, so the buttons aren't drawn again on every step of a pinch.
+  const on = useSteady({
+    close: () => (recordingSince === null ? onClose() : askToDiscard(strings.capture.discardVideo, onClose)),
+    flash: () => onFlash(nextFlash(flash, mode)),
+    shutter: () => void (mode === 'photo' ? takePhoto() : record()),
+    mode: onMode,
+    flip: () => {
+      onFacing(back ? 'front' : 'back');
+      setZoom(0);
+    },
+  });
+
   if (!camera) return <View style={styles.camera} />;
   if (!camera.granted) {
     return (
@@ -270,10 +285,7 @@ function Camera({
   // Wait for the microphone answer: changing sound mid-session restarts the camera.
   if (mode === 'video' && (!microphone || microphone.status === 'undetermined')) return <View style={styles.camera} />;
 
-  // The front camera has no light, and flipping to it keeps the choice for the back one.
-  const back = facing === 'back';
   const percent = zoomPercent(zoom);
-  const flashLabel = mode === 'photo' ? strings.capture.flash[flash] : strings.capture.light[flash === 'off' ? 'off' : 'on'];
 
   return (
     <GestureHandlerRootView style={styles.camera}>
@@ -310,22 +322,7 @@ function Camera({
           }}
         />
       </GestureDetector>
-      <View style={[styles.top, { top: insets.top + space.s }]}>
-        <RoundButton icon="close" size={44} theme={darkTheme} background={darkTheme.raised} label={strings.common.close}
-          onPress={() => (recordingSince === null ? onClose() : askToDiscard(strings.capture.discardVideo, onClose))}
-        />
-        {recordingSince !== null && <Elapsed since={recordingSince} />}
-        {back ? (
-          <RoundButton
-            icon={flash === 'off' ? 'flashOff' : mode === 'photo' && flash === 'auto' ? 'flashAuto' : 'flashOn'}
-            size={44} theme={darkTheme} background={darkTheme.raised} label={flashLabel}
-            onPress={() => onFlash(nextFlash(flash, mode))}
-          />
-        ) : (
-          // As wide as the close button, so the time stays centred.
-          <View style={{ width: 44 }} />
-        )}
-      </View>
+      <TopButtons mode={mode} flash={back ? flash : null} recordingSince={recordingSince} on={on} />
       {/* The space around the controls can still be pinched. */}
       <View pointerEvents="box-none" style={[styles.bottom, { bottom: insets.bottom + space.l }]}>
         {percent > 0 && (
@@ -348,56 +345,102 @@ function Camera({
             </CaptionBacking>
           </View>
         )}
-        {!busy && (
-          <View style={styles.modes}>
-            {(['photo', 'video'] as const).map((choice) => (
-              <Button
-                key={choice}
-                label={strings.capture.modes[choice]}
-                theme={darkTheme}
-                selected={mode === choice}
-                onPress={() => {
-                  if (choice !== mode) onMode(choice);
-                }}
-                style={styles.mode}
-              />
-            ))}
-          </View>
-        )}
-        <View style={styles.controls}>
-          {/* As wide as the switch button, so the shutter stays centred. */}
-          <View style={{ width: FLIP_SIZE }} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              mode === 'photo' ? strings.capture.takePhoto : recordingSince !== null ? strings.capture.stop : strings.capture.record
-            }
-            disabled={!ready || (busy && recordingSince === null)}
-            onPress={() => void (mode === 'photo' ? takePhoto() : record())}
-            style={({ pressed }) => [styles.shutter, { opacity: !ready || pressed ? 0.6 : 1 }]}
-          >
-            <PixelDisc size={SHUTTER} fill={paperTheme.surface} line={paperTheme.line} shade={paperTheme.shade} />
-            {recordingSince !== null ? (
-              <PixelBox fill={RED} line={paperTheme.line} style={{ width: 32, height: 32 }} />
-            ) : (
-              <View style={{ width: SHUTTER_INNER, height: SHUTTER_INNER }}>
-                <PixelDisc size={SHUTTER_INNER} fill={mode === 'video' ? RED : paperTheme.raised} line={paperTheme.line} />
-              </View>
-            )}
-          </Pressable>
-          <RoundButton
-            icon="flip" size={FLIP_SIZE} theme={darkTheme} background={darkTheme.raised}
-            label={strings.capture.flip} disabled={busy}
-            onPress={() => {
-              onFacing(back ? 'front' : 'back');
-              setZoom(0);
-            }}
-          />
-        </View>
+        <LowerButtons mode={mode} ready={ready} busy={busy} recording={recordingSince !== null} on={on} />
       </View>
     </GestureHandlerRootView>
   );
 }
+
+/** Close and the light, with the time in between while recording. */
+const TopButtons = memo(function TopButtons({
+  mode, flash, recordingSince, on,
+}: {
+  mode: 'photo' | 'video';
+  /** Null while the camera in use has no light. */
+  flash: Flash | null;
+  recordingSince: number | null;
+  on: Record<'close' | 'flash', () => void>;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.top, { top: insets.top + space.s }]}>
+      <RoundButton icon="close" size={44} theme={darkTheme} background={darkTheme.raised} label={strings.common.close}
+        onPress={on.close}
+      />
+      {recordingSince !== null && <Elapsed since={recordingSince} />}
+      {flash ? (
+        <RoundButton
+          icon={flash === 'off' ? 'flashOff' : mode === 'photo' && flash === 'auto' ? 'flashAuto' : 'flashOn'}
+          size={44} theme={darkTheme} background={darkTheme.raised}
+          label={mode === 'photo' ? strings.capture.flash[flash] : strings.capture.light[flash === 'off' ? 'off' : 'on']}
+          onPress={on.flash}
+        />
+      ) : (
+        // As wide as the close button, so the time stays centred.
+        <View style={{ width: 44 }} />
+      )}
+    </View>
+  );
+});
+
+/** The modes, the shutter and the switch to the other camera. */
+const LowerButtons = memo(function LowerButtons({
+  mode, ready, busy, recording, on,
+}: {
+  mode: 'photo' | 'video';
+  ready: boolean;
+  busy: boolean;
+  recording: boolean;
+  on: Record<'shutter' | 'flip', () => void> & { mode: (mode: 'photo' | 'video') => void };
+}) {
+  return (
+    <>
+      {!busy && (
+        <View style={styles.modes}>
+          {(['photo', 'video'] as const).map((choice) => (
+            <Button
+              key={choice}
+              label={strings.capture.modes[choice]}
+              theme={darkTheme}
+              selected={mode === choice}
+              onPress={() => {
+                if (choice !== mode) on.mode(choice);
+              }}
+              style={styles.mode}
+            />
+          ))}
+        </View>
+      )}
+      <View style={styles.controls}>
+        {/* As wide as the switch button, so the shutter stays centred. */}
+        <View style={{ width: FLIP_SIZE }} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            mode === 'photo' ? strings.capture.takePhoto : recording ? strings.capture.stop : strings.capture.record
+          }
+          disabled={!ready || (busy && !recording)}
+          onPress={on.shutter}
+          style={({ pressed }) => [styles.shutter, { opacity: !ready || pressed ? 0.6 : 1 }]}
+        >
+          <PixelDisc size={SHUTTER} fill={paperTheme.surface} line={paperTheme.line} shade={paperTheme.shade} />
+          {recording ? (
+            <PixelBox fill={RED} line={paperTheme.line} style={{ width: 32, height: 32 }} />
+          ) : (
+            <View style={{ width: SHUTTER_INNER, height: SHUTTER_INNER }}>
+              <PixelDisc size={SHUTTER_INNER} fill={mode === 'video' ? RED : paperTheme.raised} line={paperTheme.line} />
+            </View>
+          )}
+        </Pressable>
+        <RoundButton
+          icon="flip" size={FLIP_SIZE} theme={darkTheme} background={darkTheme.raised}
+          label={strings.capture.flip} disabled={busy}
+          onPress={on.flip}
+        />
+      </View>
+    </>
+  );
+});
 
 function Elapsed({ since }: { since: number }) {
   const [now, setNow] = useState(since);

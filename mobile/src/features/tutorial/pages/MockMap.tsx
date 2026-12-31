@@ -1,10 +1,11 @@
-import { memo } from 'react';
+import { memo, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { PinFace } from '@/features/map/PinFace';
 import { strings } from '@/strings';
-import { Icon, PIXEL_FONT, PixelDisc, T, useTheme, type IconName } from '@/ui';
-import { discPath } from '@/ui/pixel/shapes';
+import { useTheme, type IconName } from '@/ui';
+import { box, discPath } from '@/ui/pixel/shapes';
 
 /** How far away the place in the tutorial is (metres). */
 export const SAMPLE_DISTANCE = 240;
@@ -13,7 +14,6 @@ export const SAMPLE_DISTANCE = 240;
 const ACROSS = 108;
 const DOWN = 140;
 
-const box = (x: number, y: number, width: number, height: number) => `M${x} ${y}h${width}v${height}h${-width}z`;
 /** A road that goes `down` rows for every step to the right. */
 const slanted = (x: number, y: number, width: number, steps: number, down: number) =>
   Array.from({ length: steps }, (_, i) => box(x + i, y + i * down, width, down)).join('');
@@ -71,34 +71,13 @@ export const MockMap = memo(function MockMap() {
   );
 });
 
-/** A pin that looks like the ones on the map. */
-export function MockPin({
-  open, count = 1, seal, friend, selected,
-}: { open?: boolean; count?: number; seal?: IconName; friend?: boolean; selected?: boolean }) {
+/** A pin like the ones on the map, with a light that keeps its size. */
+export function MockPin({ open, ...pin }: Omit<ComponentProps<typeof PinFace>, 'children'>) {
   const theme = useTheme();
-  const size = (selected ? 48 : 40) + (friend && count > 1 ? 8 : 0);
-  const color = open ? theme.onGlow : theme.text;
   return (
-    <View style={[styles.pin, { width: size, height: size }]}>
-      {open && <View style={[styles.halo, { left: size / 2 - 42, top: size / 2 - 42, backgroundColor: theme.glow }]} />}
-      <PixelDisc
-        size={size}
-        fill={open ? theme.glow : theme.surface}
-        line={selected ? theme.sea : theme.line}
-        shade={open ? theme.glowShade : theme.shade}
-      />
-      {friend && <Icon name="person" size={16} color={color} />}
-      <View style={friend && styles.beside}>
-        <Icon name={open ? 'unlock' : 'lock'} size={!friend && count === 1 ? 21 : 16} tone={open ? 'cream' : undefined} color={color} />
-      </View>
-      {count > 1 && <T allowFontScaling={false} color={color} style={styles.count}>{count}</T>}
-      {seal && (
-        <View style={styles.seal}>
-          <PixelDisc size={BADGE} fill={theme.surface} line={theme.line} />
-          <Icon name={seal} size={16} />
-        </View>
-      )}
-    </View>
+    <PinFace open={open} {...pin}>
+      {open && <View style={[styles.halo, { backgroundColor: theme.glow }]} />}
+    </PinFace>
   );
 }
 
@@ -107,16 +86,10 @@ export const SAMPLE_COUNT = 3;
 export const sampleSeal = 'seal-star' satisfies IconName;
 export const samplePlace = strings.tutorial.sample.place;
 
-const BADGE = 22;
-
 const styles = StyleSheet.create({
-  // As in Pin.tsx.
-  pin: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', paddingBottom: 2 },
-  halo: { position: 'absolute', width: 84, height: 84, borderRadius: 42, opacity: 0.3 },
-  beside: { marginLeft: -3 },
-  seal: {
-    position: 'absolute', top: -8, right: -9, width: BADGE, height: BADGE,
-    alignItems: 'center', justifyContent: 'center',
+  // As in Pin.tsx. Its middle is the pin's.
+  halo: {
+    position: 'absolute', left: '50%', top: '50%', marginLeft: -42, marginTop: -42,
+    width: 84, height: 84, borderRadius: 42, opacity: 0.3,
   },
-  count: { fontFamily: PIXEL_FONT, fontSize: 17, lineHeight: 18, marginLeft: 1 },
 });
