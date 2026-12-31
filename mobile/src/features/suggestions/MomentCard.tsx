@@ -109,9 +109,10 @@ const CardBody = memo(function CardBody({
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <T variant="heading">{title}</T>
-          <Pressable accessibilityRole="button" accessibilityHint={strings.suggestions.changeDate} onPress={on.changeDate} hitSlop={{ top: 4, bottom: 10, left: 8, right: 8 }} style={styles.date}>
+          <Pressable accessibilityRole="button" accessibilityHint={strings.suggestions.changeDate} onPress={on.changeDate} hitSlop={{ left: 8, right: 8 }} style={styles.date}>
             <Icon name="calendar" size={16} color={theme.secondary} />
-            <T dim variant="small">{date}</T>
+            <T dim variant="small" style={styles.dateText}>{date}</T>
+            <Icon name="pencil" size={16} />
           </Pressable>
         </View>
         <Pressable
@@ -228,7 +229,8 @@ export const Tile = memo(function Tile({
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.m },
-  date: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 30 },
+  date: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 44 },
+  dateText: { flexShrink: 1 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: {
     width: '31.8%', aspectRatio: 1, overflow: 'hidden',
