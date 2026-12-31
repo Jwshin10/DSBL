@@ -402,7 +402,7 @@ Without these limits, a memory saved at home would notify every evening.
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Light, dark or automatic appearance, permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Tutorial (starts it again from the beginning), light, dark or automatic appearance, permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
 | **Friends** | Sign in, username, the first avatar, adding by username, requests, friends with their avatars, blocked people, account |
 | **Profile** | The user's own: avatar, username, a short bio, and how many memories and friends they have. A friend's: avatar, username, bio, since when they are friends, the places they shared, removing and blocking |
 | **Nearby** | People within about 150 m who have this screen open |
