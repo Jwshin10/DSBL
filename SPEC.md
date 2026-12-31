@@ -352,7 +352,7 @@ The **+** button offers **Photo**, **Video**, **Note** and **Add from Photos**.
 - A video just recorded can be watched before saving or retaking it. It doesn't play until asked.
 - Cancel, Retake and close ask "Discard?" before throwing away a typed note or a video, including one still recording. A photo is retaken at once.
 - Photos and videos made in the app are also saved to the Photos library by default, so they aren't lost if the app is deleted. This can be turned off. Ask for write-only access if full access wasn't granted, and record the new asset as `saved` so it's never suggested back. For photos, include the location in the EXIF data. Videos saved this way may have no location in Photos.
-- If no accurate location is available, use the "Where was this?" screen.
+- If no accurate location is available, use the "Where was this?" screen. There, **I'm here now** waits up to 10 seconds for one. If location or Precise Location is off, it says so and offers iPhone Settings. Choosing anything else stops the wait, so a late location is never applied.
 - If the location is usable but rougher than 25 m, say before saving about how far off the memory may be, and again after saving, with how to move it within 24 hours. This never stops or delays the save.
 
 ## 10. Arriving at a place
