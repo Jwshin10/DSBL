@@ -58,6 +58,24 @@ test.each(Array.from({ length: choicesOf('top') }, (_, top) => top))(
   },
 );
 
+test('a crouch brings the figure down two pixels and leaves the shoes where they are', () => {
+  for (let top = 0; top < choicesOf('top'); top++) {
+    for (let hair = 0; hair < choicesOf('hair'); hair++) {
+      for (let hat = 0; hat < choicesOf('hat'); hat++) {
+        const avatar = { ...avatarOf({ id: 'a' }), top, hair, hat };
+        const rest = bodyCells(avatar, 'rest');
+        const crouch = bodyCells(avatar, 'crouch');
+        expect(crouch.map((r) => r.length)).toEqual(rest.map((r) => r.length));
+        expect(crouch.flat()).not.toContain(undefined);
+        // The shoes and the line under them.
+        expect(crouch.slice(-2)).toEqual(rest.slice(-2));
+        // Head and body, with nothing lost off the top.
+        expect(crouch.slice(2, 23)).toEqual(rest.slice(0, 21));
+      }
+    }
+  }
+});
+
 test('outlines what is drawn, up to the edges of the grid', () => {
   const cells = [['a', null, null], [null, null, null], [null, null, 'b']];
   outline(cells);

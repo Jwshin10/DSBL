@@ -26,6 +26,7 @@ import { AVATAR_CELL } from '@/ui/pixel/PixelOrb';
 
 import { CARD, CardFace, LockedOrb } from './CardFace';
 import { Character, CHARACTER_WIDTH } from './Character';
+import { JUMP_MS, jumpAt } from './jump';
 import { useCardFrame } from './useCardFrame';
 
 const EDGE_GLOW = 340;
@@ -38,7 +39,6 @@ const LANDED = CARD.height / 2 - BODY.height - 24;
 /** How big a character starts, so its head matches the avatar on the orb. */
 const FROM_ORB = AVATAR_CELL / CELL;
 const HOP_HEIGHT = 90;
-const HOP_MS = 650;
 
 export type NearPlace = {
   id: string;
@@ -249,16 +249,16 @@ function FloatingCard({
 }
 
 /**
- * A friend's character. It hops out of the orb to the side of the card, then moves with it. It
- * waves once it has landed.
+ * A friend's character. It crouches on the orb, hops out to the side of the card and squashes as it
+ * lands, then moves with the card. It waves once it has stood up.
  */
 function FloatingFriend({
   vector, matrix, focal, width, height, name, avatar, onOpen,
 }: { vector: Vector; name: string; avatar: Avatar; onOpen: () => void } & View3D) {
   const glide = useGlide(vector);
   const still = useReducedMotion();
-  /** How much of the hop is done. */
-  const jump = useSharedValue(still ? 1 : 0);
+  /** Milliseconds into the jump. */
+  const time = useSharedValue(still ? JUMP_MS : 0);
   /** 1 to the right of the card, -1 to the left. 0 until the card is first seen. */
   const side = useSharedValue(0);
   const spot = useDerivedValue(() => {
@@ -271,12 +271,13 @@ function FloatingFriend({
     (p) => {
       if (!p || side.get() !== 0) return;
       side.set(landingSide(p.x, BESIDE_CARD + CHARACTER_WIDTH / 2, width));
-      if (!still) jump.set(withTiming(1, { duration: HOP_MS, easing: Easing.linear }));
+      if (!still) time.set(withTiming(JUMP_MS, { duration: JUMP_MS, easing: Easing.linear }));
     },
   );
+  const crouching = useDerivedValue(() => jumpAt(time.get()).crouched);
   const inView = useDerivedValue(() => {
     const p = spot.get();
-    if (!p || jump.get() < 1) return false;
+    if (!p || !jumpAt(time.get()).over) return false;
     const x = p.x + side.get() * BESIDE_CARD;
     const y = p.y + LANDED;
     return x > 0 && x < width && y > 0 && y < height;
@@ -286,7 +287,7 @@ function FloatingFriend({
     if (!p || side.get() === 0) {
       return { opacity: 0, transform: [{ translateX: -9999 }, { translateY: 0 }, { scale: 1 }] };
     }
-    const t = jump.get();
+    const t = jumpAt(time.get()).hop;
     const at = hopPoint(t, { x: 0, y: -FACE }, { x: side.get() * BESIDE_CARD, y: LANDED }, HOP_HEIGHT);
     return {
       opacity: 1,
@@ -299,7 +300,7 @@ function FloatingFriend({
   });
   return (
     <Animated.View pointerEvents="box-none" style={[styles.friend, style]}>
-      <Character name={name} avatar={avatar} inView={inView} onOpen={onOpen} />
+      <Character name={name} avatar={avatar} inView={inView} crouching={crouching} onOpen={onOpen} />
     </Animated.View>
   );
 }
