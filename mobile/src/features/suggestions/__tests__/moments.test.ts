@@ -11,13 +11,13 @@ const mockPending = [asset('old', 1_700_000_000_000), asset('new', 1_750_000_000
 jest.mock('@/features/hooks', () => ({ useData: (read: () => unknown) => read() }));
 jest.mock('@/services/app', () => ({ dataChanged: { emit: jest.fn() }, suggestions: { pending: () => mockPending } }));
 
-const shown = () => useMoments().map((m: Moment) => m.assets[0]!.assetID);
+const useShown = () => useMoments().map((m: Moment) => m.assets[0]!.assetID);
 
 test('undo brings back only the last moment put off', () => {
   const [first, second] = useMoments();
   putOff(first!);
   const undo = putOff(second!);
-  expect(shown()).toEqual([]);
+  expect(useShown()).toEqual([]);
   undo();
-  expect(shown()).toEqual(['old']);
+  expect(useShown()).toEqual(['old']);
 });
