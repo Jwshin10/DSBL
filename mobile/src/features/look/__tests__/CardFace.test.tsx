@@ -10,7 +10,7 @@ import { CardFace, LockedOrb } from '../CardFace';
 // Reanimated's own mock needs its native part. Nothing here depends on the movement.
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const effect = { duration: () => effect };
+  const effect = { duration: () => effect, delay: () => effect };
   return {
     __esModule: true,
     default: { View },
@@ -18,6 +18,8 @@ jest.mock('react-native-reanimated', () => {
     FadeOut: effect,
     ZoomIn: effect,
     useAnimatedStyle: () => ({}),
+    // Opens at once. Waiting for a friend to land is in CardWait.test.tsx.
+    useReducedMotion: () => true,
     useSharedValue: (value: number) => ({ get: () => value, set: () => undefined }),
     withRepeat: () => 0,
     withTiming: () => 0,

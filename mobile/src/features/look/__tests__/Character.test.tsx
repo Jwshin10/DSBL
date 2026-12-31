@@ -29,8 +29,9 @@ jest.mock('@/ui', () => {
 jest.mock('@/ui/pixel/PixelBody', () => ({ BODY: { width: 48, height: 62 }, BODY_POSES: ['rest'], PixelBody: () => null }));
 
 const inView = { get: () => true } as never;
+const standing = { get: () => false } as never;
 const character = (onOpen: () => void) => (
-  <Character name="sam" avatar={avatarOf({ id: 'a' })} inView={inView} onOpen={onOpen} />
+  <Character name="sam" avatar={avatarOf({ id: 'a' })} inView={inView} crouching={standing} onOpen={onOpen} />
 );
 const tap = () => fireEvent.press(screen.getByRole('button', { name: 'sam, waving' }));
 

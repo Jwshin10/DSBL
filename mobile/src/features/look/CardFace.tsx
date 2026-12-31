@@ -1,9 +1,9 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, {
-  Easing, FadeOut, useAnimatedStyle, useSharedValue, withRepeat, withTiming, ZoomIn,
+  Easing, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, ZoomIn,
 } from 'react-native-reanimated';
 
 import type { Avatar } from '@/core/avatar';
@@ -11,6 +11,8 @@ import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
 import { darkTheme, Icon, paperTheme, PixelFrame, space, T } from '@/ui';
 import { AVATAR_ORB, AvatarOrb, ORB, ORB_LIGHT, PixelLight, PixelOrb } from '@/ui/pixel/PixelOrb';
+
+import { LANDING_MS } from './jump';
 
 export const CARD = { width: 156, height: 208 };
 /** Wider than the card, so long names fit. */
@@ -28,6 +30,7 @@ export function CardFace({
   onReveal: () => void;
   onOpen: () => void;
 }) {
+  const still = useReducedMotion();
   if (!revealed) {
     return (
       <Orb
@@ -42,9 +45,28 @@ export function CardFace({
       />
     );
   }
+  // A friend who jumps out of the orb lands first.
+  return <OpenCard memory={memory} wait={memory.from && avatar && !still ? LANDING_MS : 0} onOpen={onOpen} />;
+}
+
+/** The memory's card. It unfolds after `wait`, and can't be tapped before then. */
+function OpenCard({ memory, wait, onOpen }: { memory: OpenMemory; wait: number; onOpen: () => void }) {
+  // As it was when the card appeared, which is when it starts to unfold.
+  const [delay] = useState(wait);
+  const [waiting, setWaiting] = useState(delay > 0);
+  useEffect(() => {
+    if (delay === 0) return;
+    const timer = setTimeout(() => setWaiting(false), delay);
+    return () => clearTimeout(timer);
+  }, [delay]);
   const label = { photo: strings.look.photo, video: strings.look.video, note: strings.look.note }[memory.kind];
   return (
-    <Animated.View entering={ZoomIn.duration(320)} style={styles.card}>
+    <Animated.View
+      entering={ZoomIn.delay(delay).duration(320)}
+      pointerEvents={waiting ? 'none' : 'auto'}
+      accessibilityElementsHidden={waiting}
+      style={styles.card}
+    >
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onOpen} style={{ flex: 1 }}>
         {/* A printed photo, with a wider edge at the bottom, or a slip of paper. */}
         <PixelFrame fill={paperTheme.surface} line={paperTheme.line} />

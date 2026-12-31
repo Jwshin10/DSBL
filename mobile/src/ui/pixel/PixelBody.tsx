@@ -15,8 +15,8 @@ export const BODY = { width: COLUMNS * CELL, height: ROWS * CELL };
 const HEAD_LEFT = 4;
 export const FACE_ROW = 8;
 
-/** At rest, and the two ends of a wave. */
-export const BODY_POSES = ['rest', 'waveOut', 'waveIn'] as const;
+/** At rest, the two ends of a wave, and knees bent before and after a jump. */
+export const BODY_POSES = ['rest', 'waveOut', 'waveIn', 'crouch'] as const;
 export type BodyPose = (typeof BODY_POSES)[number];
 
 /**
@@ -55,7 +55,10 @@ const CLOTHES: readonly Drawing[] = [
   [13, '........aaaaaaaa........', '........AaaaaaaA........', '............aa..........', '............aa..........', '............AA..........'],
 ];
 
-const ARMS: Record<BodyPose, Drawing> = {
+/** The rows of the legs that a crouch does without. Everything above comes down by as many. */
+const KNEES = { from: 22, rows: 2 };
+
+const ARMS: Record<Exclude<BodyPose, 'crouch'>, Drawing> = {
   rest: [15,
     '................tt......',
     '................tt......',
@@ -91,16 +94,22 @@ export function bodyCells(avatar: Avatar, pose: BodyPose): Cells {
   const colors = colorsOf(avatar);
   const body = { ...colors, p: '#6E5044', P: '#5A4037', o: '#9A7462' };
   const { back, front } = headDrawings(avatar);
-  const arm = ARMS[pose];
+  const arm = ARMS[pose === 'crouch' ? 'rest' : pose];
+  const raised = pose === 'waveOut' || pose === 'waveIn';
   // Dungarees have the sleeves of the shirt under them.
   const sleeve = avatar.top === 4 ? colors.w! : colors.t!;
   stamp(cells, back, colors, HEAD_LEFT);
   stamp(cells, BODY_ROWS, body);
   stamp(cells, CLOTHES[avatar.top]!, { ...body, S: colors.S! });
-  if (pose === 'rest') stamp(cells, arm, { ...body, t: sleeve });
+  if (!raised) stamp(cells, arm, { ...body, t: sleeve });
   for (const drawing of front) stamp(cells, drawing, colors, HEAD_LEFT);
   // A raised arm is in front of any hair beside it.
-  if (pose !== 'rest') stamp(cells, arm, { ...body, t: sleeve });
+  if (raised) stamp(cells, arm, { ...body, t: sleeve });
+  // The shoes stay where they are.
+  if (pose === 'crouch') {
+    cells.splice(KNEES.from, KNEES.rows);
+    cells.unshift(...Array.from({ length: KNEES.rows }, () => Array<string | null>(COLUMNS).fill(null)));
+  }
   outline(cells);
   return cells;
 }

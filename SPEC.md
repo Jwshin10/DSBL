@@ -325,7 +325,7 @@ This is the heart of the app. When a place is open or within 100 m, the main but
 4. Small arrows and a faint glow at the screen edge point toward memories out of view.
 5. Tap a card to bring it forward full screen, with its date, how long ago it was, and the note. Videos play with sound, following the silent switch.
 6. Show at most 8 cards at once, with a control for the next set.
-7. Opening the orb of a friend's memory makes a little pixel character of them, drawn from their avatar from head to toe, hop out of it and land beside the card with their name (on the left if there is only room there). It waves once it has landed and whenever it comes back into view, then bobs gently. With Reduce Motion on it stands there still. Until the orb is opened, the avatar on it is all there is of them. Tapping the character makes it hop and opens the memory. This isn't where they are now: nothing about their position is sent or stored.
+7. Opening the orb of a friend's memory makes a little pixel character of them, drawn from their avatar from head to toe, crouch for a moment, hop out of it and land beside the card with their name (on the left if there is only room there). It squashes briefly on landing and stands up, and the card unfolds as it lands. The crouch and squash are poses drawn in pixels, never a stretched picture. It waves once it has stood up and whenever it comes back into view, then bobs gently. With Reduce Motion on it stands there still. Until the orb is opened, the avatar on it is all there is of them. Tapping the character makes it hop and opens the memory. This isn't where they are now: nothing about their position is sent or stored.
 
 **Details**
 

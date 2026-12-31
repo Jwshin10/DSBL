@@ -21,14 +21,16 @@ const HOP_MS = 140;
 
 /**
  * A friend as a little pixel person, beside what they left once its orb is opened. It waves on
- * coming into view, then bobs. Tapping it makes it hop, and opens the memory.
+ * coming into view, then bobs. Tapping it makes it hop, and opens the memory. While `crouching`
+ * its knees are bent, as before and after its jump out of the orb.
  */
 export function Character({
-  name, avatar, inView, onOpen,
+  name, avatar, inView, crouching, onOpen,
 }: {
   name: string;
   avatar: Looks;
   inView: SharedValue<boolean>;
+  crouching: SharedValue<boolean>;
   onOpen: () => void;
 }) {
   const still = useReducedMotion();
@@ -74,7 +76,9 @@ export function Character({
       style={styles.target}
     >
       <Animated.View style={[BODY, moving]}>
-        {BODY_POSES.map((pose) => <Pose key={pose} pose={pose} avatar={avatar} wave={wave} />)}
+        {BODY_POSES.map((pose) => (
+          <Pose key={pose} pose={pose} avatar={avatar} wave={wave} crouching={crouching} />
+        ))}
       </Animated.View>
       <View style={styles.tag}>
         <PixelFrame fill={darkTheme.surface} line={darkTheme.line} />
@@ -85,10 +89,13 @@ export function Character({
 }
 
 /** Every pose is drawn once and only one shows, so a wave redraws nothing. */
-function Pose({ pose, avatar, wave }: { pose: BodyPose; avatar: Looks; wave: SharedValue<number> }) {
+function Pose({
+  pose, avatar, wave, crouching,
+}: { pose: BodyPose; avatar: Looks; wave: SharedValue<number>; crouching: SharedValue<boolean> }) {
   const style = useAnimatedStyle(() => {
     const swing = wave.get();
-    const shown = swing >= SWINGS ? 'rest' : Math.floor(swing) % 2 === 0 ? 'waveOut' : 'waveIn';
+    const arm = swing >= SWINGS ? 'rest' : Math.floor(swing) % 2 === 0 ? 'waveOut' : 'waveIn';
+    const shown = crouching.get() ? 'crouch' : arm;
     return { opacity: shown === pose ? 1 : 0 };
   });
   return (
