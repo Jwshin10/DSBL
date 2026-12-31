@@ -395,6 +395,7 @@ export const strings = {
 
   settings: {
     title: 'Settings',
+    tutorial: 'Tutorial',
     appearance: 'Appearance',
     appearances: { auto: 'Automatic', light: 'Light', dark: 'Dark' },
     appearanceBody: 'Automatic follows your iPhone. The camera view is always dark.',

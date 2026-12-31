@@ -75,6 +75,9 @@ export function SettingsScreen() {
 
   return (
     <Screen>
+      {/* First, so someone who is lost finds it without scrolling. */}
+      <Button icon="play" label={s.tutorial} onPress={() => router.push('/tutorial')} />
+
       <Section title={s.appearance}>
         <AppearanceChoice />
       </Section>
