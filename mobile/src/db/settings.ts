@@ -9,6 +9,8 @@ export type AppearanceMode = 'auto' | 'light' | 'dark';
 
 export type Settings = {
   onboarded: boolean;
+  /** From the end of onboarding until the tutorial is finished or skipped. */
+  tutorialDue: boolean;
   /** Oldest capture date to suggest; null until the user has chosen. */
   lookBackFrom: number | null;
   /** Time of the last scan that finished. */
@@ -44,6 +46,7 @@ export type Settings = {
 
 export const defaultSettings: Settings = {
   onboarded: false,
+  tutorialDue: false,
   lookBackFrom: null,
   lastScanAt: null,
   scannedWith: null,

@@ -398,6 +398,7 @@ Without these limits, a memory saved at home would notify every evening.
 | Screen | Contents |
 | --- | --- |
 | **Onboarding** | Three short pages explaining the idea, then Photos permission and the look-back choice |
+| **Tutorial** | A tour of every page for new users, one part at a time, with Skip on every step |
 | **Map** (home) | Pins for all places, open ones glowing, or glows for far ones if chosen in Settings. A bottom card shows the nearest place and its distance (tap it to centre the map there), or **Look around** when one is open. Tapping a place more than 100 m away also zooms in on it, as closely as the arrow button does on the user; a glow zooms to its rough area, or to fit every place it stands for. An eye button chooses which pins show: all, only mine, only friends' or none; hidden memories still open on arrival. Clouds drift slowly around the edges, thickest at the very edge, never reaching far into the map, and still with Reduce Motion on, and a faint glow there points toward the nearest shown places out of view. Two dashed, see-through rings around the user show how near a place must be to open and to be seen. A beam on the user's dot shows which way the phone points, wider when the compass is less sure and absent when it doesn't know. Pins and the user's dot have one size close up and shrink with the map when it is zoomed out, down to small dots, with the glow around open pins drawn in to a narrow rim. Open pins with their glow keep to just under half the width of the 10 m ring, so they don't hide it, and stay small dots once the ring is too small to draw. The app draws them on top of the map, because the map's own markers can't do that. The map can't be turned or tilted. A Friends button shows waiting requests |
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
@@ -498,6 +499,13 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - There is also a sign-in with a password, for accounts given one by hand in Supabase, such as the one for Apple's reviewer, who can't receive a code.
 - **Sign out my other phones**, under Account, is for a lost or sold phone. The server stops renewing every other sign-in, so those phones lose the account within about an hour. Memories saved on them stay.
 - Arrival alerts cover only the user's own places.
+
+### Tutorial
+
+- Shown once, right after onboarding. Someone who chose **Add friends** there sees it when they come back from the Friends screen.
+- It goes through every page with one part lit at a time and a few words about it. The pages are made up, so no permission is asked and no real memory is shown.
+- It can be skipped at any step. Finished or skipped, it counts as done and doesn't come back by itself. Closing the app halfway doesn't count, so it starts again next time.
+- People who already used the app before it was added don't get it by themselves. Anyone can open it again from Settings, and it returns there.
 
 ## 12. Privacy
 

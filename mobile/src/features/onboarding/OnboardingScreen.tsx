@@ -34,6 +34,7 @@ export function OnboardingScreen() {
   }
 
   function leave() {
+    if (startAt !== 'photos') settings.set('tutorialDue', true);
     settings.set('onboarded', true);
     if (router.canGoBack()) router.back();
     else router.replace('/');
