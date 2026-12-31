@@ -43,7 +43,12 @@ export function MemoryPage({
   const shown = drawing && hidden !== memory.doodle ? drawing : null;
   const dateRow = (
     <View pointerEvents="box-none" style={styles.dateRow}>
-      <T variant="label" color={darkTheme.text} style={[styles.shadow, styles.date]}>{caption}</T>
+      <View style={styles.date}>
+        <T variant="label" color={darkTheme.text} style={styles.shadow}>{caption}</T>
+        {memory.from && (
+          <T variant="small" color={darkTheme.text} style={styles.shadow}>{strings.look.noScreenshots}</T>
+        )}
+      </View>
       {drawing && (
         <RoundButton
           icon={shown ? 'eyeOff' : 'eye'} size={44} theme={darkTheme} background={darkTheme.raised}

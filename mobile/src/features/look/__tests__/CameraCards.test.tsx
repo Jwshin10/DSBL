@@ -30,6 +30,8 @@ jest.mock('@/services/app', () => ({ cardSpots: { get: () => new Map(), keep: ()
 const mockFrame = { reliable: true, declination: 0, facing: 0 };
 jest.mock('../useCardFrame', () => ({ useCardFrame: () => mockFrame }));
 const mockDrawn = jest.fn();
+const mockBlocking = jest.fn();
+jest.mock('../useCaptureBlock', () => ({ useCaptureBlock: (on: boolean) => mockBlocking(on) }));
 jest.mock('../Character', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { CHARACTER_WIDTH: 92, Character: ({ name }: { name: string }) => <Text>{`${name} stands`}</Text> };
@@ -95,4 +97,19 @@ test('a friend appears only beside what has been opened, and nobody else does', 
   await rerender(view(new Set(['m', 'a'])));
   expect(screen.getAllByText(/ stands$/)).toHaveLength(1);
   expect(screen.getByText('sam stands')).toBeTruthy();
+});
+
+test('capture is blocked only while a friend’s card is open and in view', async () => {
+  const theirs: OpenMemory = { ...memories[0]!, id: 'a', from: { id: 's', username: 'sam' } };
+  const view = (revealed: ReadonlySet<string>, paused = false) => (
+    <CameraCards
+      memories={[...memories, theirs]} near={[]} revealed={revealed} paused={paused} onReveal={nothing} onOpen={nothing}
+    />
+  );
+  const { rerender } = await render(view(new Set(['m'])));
+  expect(mockBlocking).toHaveBeenLastCalledWith(false);
+  await rerender(view(new Set(['m', 'a'])));
+  expect(mockBlocking).toHaveBeenLastCalledWith(true);
+  await rerender(view(new Set(['m', 'a']), true));
+  expect(mockBlocking).toHaveBeenLastCalledWith(false);
 });

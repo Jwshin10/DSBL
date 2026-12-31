@@ -1,5 +1,8 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, useWindowDimensions, View, type ListViewToken } from 'react-native';
+import {
+  FlatList, StyleSheet, useWindowDimensions, View,
+  type ListViewToken, type NativeScrollEvent, type NativeSyntheticEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { oldestFirst } from '@/core/dates';
@@ -11,6 +14,7 @@ import { CameraOff } from './CameraOff';
 import { CaptionBacking } from './CaptionBacking';
 import { MemoryActions } from './MemoryActions';
 import { MemoryPage } from './MemoryPage';
+import { useCaptureBlock } from './useCaptureBlock';
 
 const MOSTLY_VISIBLE = { itemVisiblePercentThreshold: 60 };
 const nothing = () => undefined;
@@ -34,6 +38,17 @@ export const Gallery = memo(function Gallery({
     const index = viewableItems[0]?.index;
     if (typeof index === 'number') setCurrent(index);
   }, []);
+  // The pages with any part on screen: two of them in the middle of a swipe.
+  const [first, setFirst] = useState(0);
+  const [last, setLast] = useState(0);
+  const onScroll = useCallback(({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const at = nativeEvent.contentOffset.x / width;
+    // Rounding in the offset mustn't count as a sliver of the next page.
+    setFirst(Math.max(0, Math.floor(at + 0.01)));
+    setLast(Math.max(0, Math.ceil(at - 0.01)));
+  }, [width]);
+  // The list may have shrunk since it last scrolled.
+  useCaptureBlock([first, last].some((i) => !!pages[Math.min(i, pages.length - 1)]?.from));
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -44,6 +59,8 @@ export const Gallery = memo(function Gallery({
         // Dragging a zoomed photo moves around it instead of turning the page.
         scrollEnabled={zoomed === null || zoomed !== pages[current]?.id}
         showsHorizontalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         keyExtractor={(m) => m.id}
         getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
         onViewableItemsChanged={onViewable}
