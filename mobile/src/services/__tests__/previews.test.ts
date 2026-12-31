@@ -74,3 +74,16 @@ test('after clearing, pictures are made again, including ones that were being ma
   expect(started).toEqual(['a', 'b', 'a']);
   expect(previews.ready('a')).toBe('new-a');
 });
+
+test('one that would not show is discarded and made again', async () => {
+  const discard = jest.fn();
+  const make = jest.fn(async () => 'small');
+  const previews = createPreviews(make, { discard });
+  previews.request('a', 'photo', () => undefined);
+  await settle();
+  previews.forget('a');
+  expect(discard).toHaveBeenCalledWith('a');
+  expect(previews.ready('a')).toBeNull();
+  previews.request('a', 'photo', () => undefined);
+  expect(make).toHaveBeenCalledTimes(2);
+});

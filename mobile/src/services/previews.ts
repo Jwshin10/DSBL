@@ -10,7 +10,7 @@ type Job = { uri: string; kind: PreviewKind; listeners: Set<(preview: string | n
  * Small pictures for lists of photos and videos, made a few at a time. Ones that scrolled away
  * before their turn are dropped.
  */
-export function createPreviews(make: MakePreview, { limit = 3, timeout = 20_000 } = {}) {
+export function createPreviews(make: MakePreview, { limit = 3, timeout = 20_000, discard = (_uri: string) => {} } = {}) {
   const ready = new Map<string, string>();
   const jobs = new Map<string, Job>();
   const queue: Job[] = [];
@@ -54,6 +54,11 @@ export function createPreviews(make: MakePreview, { limit = 3, timeout = 20_000 
     clear() {
       cleared++;
       ready.clear();
+    },
+    /** Forgets one that would not show, so the next request makes it again. */
+    forget(uri: string) {
+      ready.delete(uri);
+      discard(uri);
     },
     /** The picture, if it was made before. */
     ready: (uri: string) => ready.get(uri) ?? null,

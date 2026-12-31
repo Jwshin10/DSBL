@@ -18,7 +18,7 @@ import { appleGeocoder } from './native/geocoder';
 import { location } from './native/location';
 import { mediaFiles } from './native/media';
 import { photoLibrary } from './native/photos';
-import { clearPreviews } from './native/previews';
+import { clearPreviews, tidyPreviews } from './native/previews';
 import { makeID, systemClock } from './native/system';
 import { oneAtATime } from './oneAtATime';
 import { createPending } from './pending';
@@ -230,7 +230,7 @@ export async function fillNames() {
 export function tidyUp() {
   removeStrayFiles(db, mediaFiles);
   supabaseBackend.clearDownloads();
-  clearPreviews();
+  tidyPreviews();
 }
 
 let foreground = false;
