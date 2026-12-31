@@ -170,3 +170,12 @@ test('says how many will be left out, only when some are picked', async () => {
   await fireEvent.press(screen.getAllByRole('checkbox')[2]!);
   expect(line()).toBeNull();
 });
+
+test('changes the date from the date row', async () => {
+  const moment = { key: 'k', assets: [asset('one', 'photo')], coordinate: null, startsAt: null, missingLocation: [] } as unknown as Moment;
+  const onChangeDate = jest.fn();
+  const nothing = () => undefined;
+  await render(<MomentCard moment={moment} onSave={nothing} onSkip={nothing} onNotNow={nothing} onChangeDate={onChangeDate} />);
+  await fireEvent.press(screen.getByText(strings.suggestions.unknownDate));
+  expect(onChangeDate).toHaveBeenCalledTimes(1);
+});
