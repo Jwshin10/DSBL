@@ -100,8 +100,8 @@ These builds get the server's address from Expo, not from GitHub. Once, on [expo
 Before the App Store:
 
 - Choose the final bundle ID in `app.config.ts`.
-- Fill in `operator` there: the legal name, country and public email address of whoever runs Linger. They show in the privacy policy, the terms and Settings. A `production` build stops without them.
-- Put the privacy policy from `src/legal.ts` on a public web page too. App Store Connect asks for its address.
+- Check `operator` there: the legal name, country and public email address of whoever runs Linger. They show in the privacy policy, the terms and Settings. A `production` build stops without them.
+- App Store Connect asks for the address of the privacy policy: `https://github.com/Jwshin10/DSBL/blob/main/docs/privacy.md`.
 - The licences in the app cover its JavaScript packages. A full build also has native libraries, such as SDWebImage. Add theirs from `Pods-…-acknowledgements` in `ios/Pods/Target Support Files` after the first full build.
 
 ## Commands
@@ -111,5 +111,6 @@ Before the App Store:
 | `npm run check` | Types, lint and tests, as CI does |
 | `npm test` | The app's tests |
 | `npm run test:server` | Tests of the server's rules, in a database inside Node |
+| `npm run legal` | Write the public privacy policy and terms in `docs/` again, after changing `src/legal.ts` |
 | `npm run licences` | Collect the licences shown in Settings again, after adding or removing a package |
 | `npm start` | Start the development server |

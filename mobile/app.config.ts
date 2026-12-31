@@ -11,9 +11,13 @@ const projectId = process.env.EXPO_PROJECT_ID ?? '52478788-ab17-4033-aae8-3932a4
 
 /**
  * Who runs Linger, shown in the privacy policy, the terms and Settings: a legal name, a country and
- * an email address anyone may see, like { name: '…', country: '…', email: '…' }.
+ * an email address anyone may see. After a change, run `npm run legal`.
  */
-const operator: { name: string; country: string; email: string } | null = null;
+const operator: { name: string; country: string; email: string } | null = {
+  name: 'Junwoo Shin',
+  country: 'South Korea',
+  email: 'LingerSupportSystem@gmail.com',
+};
 
 /**
  * Stops a build for the App Store that would quietly lack friends and backup, or let people fake

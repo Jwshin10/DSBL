@@ -9,6 +9,6 @@
 - Nothing leaves the phone unless the user shared it or turned on backup. Only `services/native/backend.ts` talks to the server.
 - The server's rules are in `../supabase/schema.sql`, `profiles.sql`, `doodles.sql` and `limits.sql`, run in that order and tested by `npm run test:server`. Once a server is running, change it with a new SQL file, not by editing those. The app never holds the secret key.
 - Database changes are a new numbered migration in `db/migrations.ts`. Never edit a merged one.
-- All text lives in `src/strings.ts`, except the privacy policy and terms in `src/legal.ts`. When what is sent, kept or shown to others changes, change the policy too. After adding or removing a package, run `npm run licences`. All distances, times and limits live in `src/core/tuning.ts`.
+- All text lives in `src/strings.ts`, except the privacy policy and terms in `src/legal.ts`. When what is sent, kept or shown to others changes, change the policy too and run `npm run legal`. After adding or removing a package, run `npm run licences`. All distances, times and limits live in `src/core/tuning.ts`.
 - Commands must work in PowerShell and on a Mac. Don't commit `ios/`.
 - The phone parts can't be tested here. Say what hasn't been tried on an iPhone, and keep [`TESTING.md`](TESTING.md) up to date.
