@@ -57,6 +57,7 @@ function Screens() {
         <Stack.Screen name="capture" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
         <Stack.Screen name="look" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="settings" options={{ title: strings.settings.title }} />
+        <Stack.Screen name="legal" options={{ title: strings.settings.privacy }} />
         <Stack.Screen name="friends" options={{ title: strings.friends.title }} />
         <Stack.Screen name="profile" options={{ title: strings.profile.title }} />
         <Stack.Screen name="avatar" options={{ title: strings.avatar.title }} />

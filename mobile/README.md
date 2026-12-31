@@ -97,7 +97,12 @@ It runs without the computer and includes the developer screen. `preview` is the
 
 These builds get the server's address from Expo, not from GitHub. Once, on [expo.dev](https://expo.dev), open the project's **Project settings → Environment variables** and choose **Add Variables**. Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY`, with the same values as `SUPABASE_URL` and `SUPABASE_KEY` on GitHub, as **Plain text** for all three environments. Without them a `production` build stops with an error, and the others have friends and backup switched off.
 
-Before the App Store, choose the final bundle ID in `app.config.ts`.
+Before the App Store:
+
+- Choose the final bundle ID in `app.config.ts`.
+- Fill in `operator` there: the legal name, country and public email address of whoever runs Linger. They show in the privacy policy, the terms and Settings. A `production` build stops without them.
+- Put the privacy policy from `src/legal.ts` on a public web page too. App Store Connect asks for its address.
+- The licences in the app cover its JavaScript packages. A full build also has native libraries, such as SDWebImage. Add theirs from `Pods-…-acknowledgements` in `ios/Pods/Target Support Files` after the first full build.
 
 ## Commands
 
@@ -106,4 +111,5 @@ Before the App Store, choose the final bundle ID in `app.config.ts`.
 | `npm run check` | Types, lint and tests, as CI does |
 | `npm test` | The app's tests |
 | `npm run test:server` | Tests of the server's rules, in a database inside Node |
+| `npm run licences` | Collect the licences shown in Settings again, after adding or removing a package |
 | `npm start` | Start the development server |

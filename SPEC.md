@@ -403,7 +403,7 @@ Without these limits, a memory saved at home would notify every evening.
 | **Suggestions** | Moments waiting for an answer, with a badge showing the count |
 | **Look around** | The camera view, or the gallery |
 | **Capture** | Photo, video or note |
-| **Settings** | Tutorial (starts it again from the beginning), light, dark or automatic appearance, permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, delete everything |
+| **Settings** | Tutorial (starts it again from the beginning), light, dark or automatic appearance, permissions and their status, notifications, which memories the map shows, whether far ones show as pins or a glow, backup, ignored areas, save captures to Photos, storage used, the privacy policy, terms, contact and licences, delete everything |
 | **Friends** | Sign in, username, the first avatar, adding by username, requests, friends with their avatars, blocked people, account |
 | **Profile** | The user's own: avatar, username, a short bio, and how many memories and friends they have. A friend's: avatar, username, bio, since when they are friends, the places they shared, removing and blocking |
 | **Nearby** | People within about 150 m who have this screen open |
@@ -481,6 +481,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 
 ### Friends and sharing
 
+- Before signing in, people switch on that they are 14 or older and agree to the terms and the privacy policy, which can be read right there. It is never switched on for them. Both texts are in `mobile/src/legal.ts` and in Settings.
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
 - Leaving the sign-in screen or closing the app after a code was sent comes back to typing it, for an hour (`signInCodeLife`). If the server says too many were sent, **I already have a code** opens that step too.
 - Someone who isn't a friend can be blocked straight from their request or from Nearby, after a confirmation, without seeing anything more of the user.

@@ -614,10 +614,11 @@ export const strings = {
     privacy: 'Privacy',
     privacyBody:
       'Your memories stay on this iPhone. They are sent to Linger’s server, with where they happened, only if you share them or turn on backup. Friends can open only what you share with them. Whoever runs the server could see what is on it. A photo or video a friend reports is kept there until it has been reviewed, even if you delete it. There is no tracking. Apple Maps receives map positions and search text to draw maps and find names. An iPhone backup may include your memories.\n\nThe lock is part of the experience, not security: your originals are still in Photos.',
+    about: 'About Linger',
     deleteAll: 'Delete everything',
     deleteAllTitle: 'Delete everything?',
     deleteAllBody:
-      'All memories, places and settings are removed from Linger for good, including your backup and what you shared with friends. Your photos in Photos are not affected.',
+      'All memories, places and settings are removed from Linger for good, including your backup and what you shared with friends. Only what someone reported is kept on the server until it has been reviewed. Your photos in Photos are not affected.',
     deleteAllSignedOutBody:
       'All memories, places and settings are removed from this iPhone for good. Your photos in Photos are not affected.\n\nYou’re signed out, so your backup and what you shared with friends stay on Linger’s server. To remove those too, sign in first.',
     deleteAllSignIn: 'Sign in first',
@@ -696,7 +697,7 @@ export const strings = {
     signOutOthers: 'Sign out my other phones',
     signOutOthersBody: 'Any other iPhone signed in to your account is signed out. It can take about an hour. Memories already saved on it stay on it.',
     deleteAccount: 'Delete account',
-    deleteAccountBody: 'Your username, profile, friends, backup and everything you shared are removed from the server for good. Your own memories stay on this iPhone.',
+    deleteAccountBody: 'Your username, profile, friends, backup and everything you shared are removed from the server for good. Only what someone reported is kept until it has been reviewed. Your own memories stay on this iPhone.',
     onboardingTitle: 'Add your friends',
     onboardingBody: 'Leave memories for each other to find. If you’ve used Linger before, signing in can also bring back your backup. You can do this later from the map.',
     onboardingYes: 'Add friends',
@@ -775,6 +776,19 @@ export const strings = {
     report: 'Report',
     reportTitle: 'Report this memory?',
     reportBody: 'It’s sent to Linger for review and removed from your map.',
+  },
+
+  /** The privacy policy and the terms themselves are in `legal.ts`. */
+  legal: {
+    privacy: 'Privacy policy',
+    terms: 'Terms of use',
+    contact: 'Contact us',
+    updated: (date: string) => `Last changed on ${date}`,
+    licences: 'Licences',
+    licencesBody: 'Linger is built with the work of others. These are the licences they share it under.',
+    showLicence: 'Show licence',
+    hideLicence: 'Hide licence',
+    agree: (age: number) => `I’m ${age} or older, and I agree to the terms of use and the privacy policy.`,
   },
 
   developer: {

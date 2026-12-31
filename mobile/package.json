@@ -62,6 +62,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:server",
+    "licences": "node scripts/licences.mjs",
     "test:server": "node --test server/schema.check.mts"
   },
   "private": true,
