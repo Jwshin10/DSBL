@@ -52,6 +52,7 @@ export function AddFromPhotosScreen() {
       setDrafts(next);
       setChosen(new Set(next.map((d) => d.key)));
     } catch {
+      // One item that can't be read, such as one only in iCloud with no signal, fails the whole pick.
       setFailed(true);
     }
   }, [router]);
@@ -74,8 +75,9 @@ export function AddFromPhotosScreen() {
   if (failed) {
     return (
       <Screen center>
-        <Message title={strings.common.somethingWrong}>
-          <Button kind="primary" label={strings.add.fromPhotos} onPress={() => void pick()} />
+        <Message title={strings.add.failedTitle} body={strings.add.failedBody}>
+          <Button kind="primary" label={strings.add.chooseAgain} onPress={() => void pick()} />
+          <Button kind="plain" label={strings.common.cancel} onPress={() => router.back()} />
         </Message>
       </Screen>
     );

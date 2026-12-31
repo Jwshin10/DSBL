@@ -162,6 +162,10 @@ export const strings = {
     fromPhotos: 'Add from Photos',
     reviewTitle: 'Add from Photos',
     loading: 'Getting your photos…',
+    failedTitle: 'Couldn’t get those from Photos',
+    failedBody:
+      'Some may be stored only in iCloud. Connect to the internet and try again, or choose ones that are on this iPhone. Nothing was saved.',
+    chooseAgain: 'Choose again',
   },
 
   suggestions: {
