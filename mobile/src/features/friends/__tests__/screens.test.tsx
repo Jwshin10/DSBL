@@ -18,6 +18,8 @@ import { ProfileScreen } from '../ProfileScreen';
 const ANA = { id: 'ana', username: 'ana' };
 const BEN = { id: 'ben', username: 'ben' };
 const s = strings.friends;
+const agree = strings.legal.agree(14);
+const flip = () => act(async () => void fireEvent.press(screen.getByRole('switch', { name: agree })));
 
 const mockFriends = {
   state: null as unknown as FriendsState,
@@ -26,6 +28,7 @@ const mockFriends = {
   awaitCode: jest.fn(),
   verifyCode: jest.fn(async () => false),
   signInWithPassword: jest.fn(async () => false),
+  deleteAccount: jest.fn(async () => undefined),
   signOutOthers: jest.fn(async () => undefined),
   setUsername: jest.fn(async () => 'taken'),
   setAvatar: jest.fn(async () => undefined),
@@ -108,6 +111,11 @@ describe('friends screen', () => {
     mockFriends.state = { ...signedIn(), accountID: null, overview: null };
     await render(<FriendsScreen />);
     await type(s.email, ' me@example.com ');
+    // Not before saying how old they are and agreeing, which is never switched on for them.
+    expect(screen.getByRole('switch', { name: agree }).props.accessibilityState).toMatchObject({ checked: false });
+    await press(s.sendCode);
+    expect(mockFriends.sendCode).not.toHaveBeenCalled();
+    await flip();
     await press(s.sendCode);
     expect(mockFriends.sendCode).toHaveBeenCalledWith('me@example.com');
     await type(s.code, '123 456');
@@ -132,6 +140,7 @@ describe('friends screen', () => {
     await render(<FriendsScreen />);
     await type(s.email, 'me@example.com');
     expect(screen.queryByRole('button', { name: s.haveCode })).toBeNull();
+    await flip();
     await press(s.sendCode);
     expect(screen.getByText(s.tooManyCodes)).toBeTruthy();
     await press(s.haveCode);
@@ -142,12 +151,34 @@ describe('friends screen', () => {
     expect(mockFriends.verifyCode).toHaveBeenCalledWith('me@example.com', '123456');
   });
 
+  test('shows the terms and the privacy policy before signing in', async () => {
+    mockFriends.state = { ...signedIn(), accountID: null, overview: null };
+    await render(<FriendsScreen />);
+    await press(strings.legal.terms);
+    await press(strings.legal.privacy);
+    expect(mockPush.mock.calls).toEqual([['/legal?page=terms'], ['/legal?page=privacy']]);
+  });
+
+  test('lets someone delete an account that has no username yet', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockFriends.state = { ...signedIn(), overview: { ...signedIn().overview!, username: null } };
+    await render(<FriendsScreen />);
+    await press(s.deleteAccount);
+    expect(mockFriends.deleteAccount).not.toHaveBeenCalled();
+    await act(async () => alert.mock.calls.at(-1)![2]![1]!.onPress!());
+    expect(mockFriends.deleteAccount).toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
   test('signs in with a password and says when it is wrong', async () => {
     mockFriends.state = { ...signedIn(), accountID: null, overview: null };
     await render(<FriendsScreen />);
     await press(s.usePassword);
     await type(s.email, ' me@example.com ');
     await type(s.password, 'secret');
+    await press(s.signIn);
+    expect(mockFriends.signInWithPassword).not.toHaveBeenCalled();
+    await flip();
     await press(s.signIn);
     expect(mockFriends.signInWithPassword).toHaveBeenCalledWith('me@example.com', 'secret');
     expect(screen.getByText(s.wrongPassword)).toBeTruthy();

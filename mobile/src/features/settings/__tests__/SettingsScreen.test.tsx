@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { strings } from '@/strings';
+
 import { SettingsScreen } from '../SettingsScreen';
 
 const mockPush = jest.fn();
@@ -31,11 +33,20 @@ jest.mock('@/services/app', () => ({
   storageUsed: () => 0,
 }));
 jest.mock('@/services/native/location', () => ({ location: {} }));
-jest.mock('@/services/native/system', () => ({ developerTools: false, inExpoGo: true }));
+jest.mock('@/services/native/system', () => ({ developerTools: false, inExpoGo: true, operator: null }));
 
 test('Tutorial opens the tutorial and changes no settings', async () => {
   await render(<SettingsScreen />);
   await act(async () => void fireEvent.press(screen.getByRole('button', { name: 'Tutorial' })));
   expect(mockPush.mock.calls).toEqual([['/tutorial']]);
   expect(mockSet).not.toHaveBeenCalled();
+});
+
+test('the privacy policy, terms and licences can be read from here', async () => {
+  mockPush.mockClear();
+  await render(<SettingsScreen />);
+  for (const name of [strings.legal.privacy, strings.legal.terms, strings.legal.licences]) {
+    await act(async () => void fireEvent.press(screen.getByRole('button', { name })));
+  }
+  expect(mockPush.mock.calls).toEqual([['/legal?page=privacy'], ['/legal?page=terms'], ['/legal?page=licences']]);
 });

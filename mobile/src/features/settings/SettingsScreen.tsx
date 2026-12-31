@@ -15,7 +15,7 @@ import {
   clock, eraseEverything, friends, geocoder, ignored, photos, refreshArrivals, scan, settings, storageUsed,
 } from '@/services/app';
 import { location } from '@/services/native/location';
-import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/system';
+import { developerTools, inExpoGo, openPhoneSettings, operator, writeTo } from '@/services/native/system';
 import { strings } from '@/strings';
 import { Button, Icon, Screen, Section, Sheet, space, T, Toggle, useTheme } from '@/ui';
 import { formatBytes, formatDate, formatDistance } from '@/ui/format';
@@ -142,6 +142,13 @@ export function SettingsScreen() {
 
       <Section title={s.privacy}>
         <T dim>{s.privacyBody}</T>
+        <Row label={strings.legal.privacy} onPress={() => router.push('/legal?page=privacy')} />
+      </Section>
+
+      <Section title={s.about}>
+        <Row label={strings.legal.terms} onPress={() => router.push('/legal?page=terms')} />
+        {operator && <Row label={strings.legal.contact} value={operator.email} onPress={() => writeTo(operator!.email)} />}
+        <Row label={strings.legal.licences} onPress={() => router.push('/legal?page=licences')} />
       </Section>
 
       <Button kind="danger" icon="trash" label={s.deleteAll} busy={busy} onPress={confirmErase} />

@@ -10,12 +10,21 @@ const bundleIdentifier = process.env.DSBL_BUNDLE_ID ?? 'com.dsbl.app.dev';
 const projectId = process.env.EXPO_PROJECT_ID ?? '52478788-ab17-4033-aae8-3932a4d82efa';
 
 /**
+ * Who runs Linger, shown in the privacy policy, the terms and Settings: a legal name, a country and
+ * an email address anyone may see, like { name: '…', country: '…', email: '…' }.
+ */
+const operator: { name: string; country: string; email: string } | null = null;
+
+/**
  * Stops a build for the App Store that would quietly lack friends and backup, or let people fake
  * their location. The values come from the "production" environment on expo.dev: see the README.
  */
 if (process.env.EAS_BUILD_PROFILE === 'production') {
   if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_KEY) {
     throw new Error('EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY are missing. See "Full builds" in mobile/README.md.');
+  }
+  if (!operator) {
+    throw new Error('Fill in `operator` in mobile/app.config.ts: Apple wants to see who runs the app and how to reach them.');
   }
   if (process.env.EXPO_PUBLIC_DEVELOPER) {
     throw new Error('EXPO_PUBLIC_DEVELOPER must not be set for the App Store: it lets people fake their location.');
@@ -108,7 +117,7 @@ const config: ExpoConfig = {
   // Expo Go accepts only updates made for its own SDK version.
   runtimeVersion: { policy: 'sdkVersion' },
   updates: forExpoGo ? { url: `https://u.expo.dev/${projectId}` } : { enabled: false },
-  extra: { eas: { projectId } },
+  extra: { eas: { projectId }, operator },
   experiments: { typedRoutes: true },
 };
 

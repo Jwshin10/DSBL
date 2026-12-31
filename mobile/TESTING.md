@@ -76,6 +76,9 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] With the camera denied, the gallery opens instead.
 
 **Friends** (two iPhones, once the server is set up)
+- [ ] Signing in, by code or password, can't go on until the switch about age and the terms is on. It starts switched off. The terms and the privacy policy open from there, and going back keeps the address and the switch.
+- [ ] Signed in without a username yet, the account can be signed out or deleted from that screen.
+- [ ] Settings shows the privacy policy, terms and licences, readable with the largest text and with VoiceOver. "Contact us" starts an email.
 - [ ] A code arrives by email for a new and a returning address, and signs in. A wrong code says so.
 - [ ] An account with a password (see the README) signs in with **Sign in with a password**. A wrong one says so, and the iPhone's saved passwords are offered.
 - [ ] A rude username or bio is refused with a reason. A rude word in a shared note or place name shows as stars on the friend's phone, and unchanged on yours.
