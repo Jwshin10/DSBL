@@ -110,7 +110,7 @@ describe('friends screen', () => {
 
   test('shows which email is signed in, under Account and while choosing a username', async () => {
     const line = s.signedInAs('me@example.com');
-    mockFriends.state = { ...signedIn(), overview: { ...signedIn().overview!, avatar: avatarCode(avatarOf({ id: 'me', username: 'me' })) } };
+    mockFriends.state = { ...signedIn(), overview: { ...signedIn().overview!, avatar: avatarCode(avatarOf({ id: 'me' })) } };
     mockFriends.email.mockResolvedValueOnce('me@example.com');
     const account = await render(<FriendsScreen />);
     expect(await screen.findByText(line)).toBeTruthy();
