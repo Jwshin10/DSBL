@@ -588,7 +588,7 @@ export class Office {
     const { pitches, jobs } = this.state
     const why = (note) => (note ? `. The owner said: ${note}` : '')
     return [
-      ...jobs.slice(0, 40).map((j) => `[${{ merged: 'kept', binned: 'turned down', ready: 'finished, waiting for the owner' }[j.status] ?? j.status}] ${j.title}${why(j.verdict)}`),
+      ...jobs.map((j) => `[${{ merged: 'kept', binned: 'turned down', ready: 'finished, waiting for the owner' }[j.status] ?? j.status}] ${j.title} (asked for on ${dayKey(j.at)}${j.pr?.number ? `, pull request ${j.pr.number}` : ''})${why(j.verdict)}`),
       ...pitches.filter((p) => p.status !== 'approved').slice(0, 20).map((p) => `[${p.status === 'dismissed' ? 'turned down' : 'waiting for the owner'}] ${p.title}${why(p.note)}`),
     ]
   }

@@ -224,7 +224,7 @@ export class Conference {
         prompt: prompts.meetingPrompt({
           people: this.present(), message, proposal, again: Boolean(resume), most: TURNS.words,
           coming: meeting.people.filter((p) => !p.here).map((p) => office.person(p.id)?.name).filter(Boolean),
-          said: resume ? [] : this.transcript(), waiting: this.proposals(), past: resume ? [] : office.past().slice(0, 25), mode: settings.mode,
+          said: resume ? [] : this.transcript(), waiting: this.proposals(), past: resume ? [] : office.past(), mode: settings.mode,
         }),
         officeTools: {
           say_in_meeting: {

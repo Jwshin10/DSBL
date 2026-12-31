@@ -15,6 +15,7 @@ Linger is a private iPhone app made with Expo and React Native. It ties your own
 - All text lives in `src/strings.ts`. All distances, times and limits live in `src/core/tuning.ts`. Colours live in `src/ui/theme.ts`, icons in `src/ui/pixel/icons.ts`.
 - Strict TypeScript. Tests sit in `__tests__` beside the code. Commands must work in PowerShell and on a Mac.
 - The look is retro pixel art in creams, browns and faded pastels. Anything to tap is at least 44 points. Nothing is shown by colour alone.
+- A merged change to the app reaches Expo Go by itself within minutes. To see it, the owner closes Linger fully in Expo Go and opens it again. Never send them to git pull or expo start.
 - Nothing here can be tried on a real iPhone. Say what still needs that.
 
 ## Where SPEC.md says more

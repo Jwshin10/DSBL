@@ -366,8 +366,8 @@ test('what the owner did with a pull request, and why, reaches the next plan', a
   const other = ask(office, { title: 'Other one' })
   await until(() => other.status === 'ready', 'ready')
   await office.act({ type: 'bin', id: other.id, note: 'Too busy' })
-  assert.ok(office.past().includes('[kept] Kept one'))
-  assert.ok(office.past().includes('[turned down] Other one. The owner said: Too busy'))
+  assert.ok(office.past().some((l) => /^\[kept\] Kept one \(asked for on \d{4}-\d\d-\d\d, pull request 1\)$/.test(l)))
+  assert.ok(office.past().some((l) => /^\[turned down\] Other one \(.+\)\. The owner said: Too busy$/.test(l)))
 })
 
 test('work is only called merged when GitHub agrees', async () => {
