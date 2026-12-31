@@ -52,6 +52,170 @@ export const strings = {
     start: 'Start',
   },
 
+  /**
+   * The tour of the app. What stands between “ ” is the name of a button, exactly as it is
+   * elsewhere in this file.
+   */
+  tutorial: {
+    title: 'Tutorial',
+    skip: 'Skip',
+    back: 'Back',
+    start: 'Show me around',
+    progress: (step: number, total: number) => `Step ${step} of ${total}`,
+    pages: {
+      welcome: 'Welcome',
+      map: 'The map',
+      add: 'Adding a memory',
+      capture: 'The camera',
+      saved: 'After saving',
+      editor: 'Editing',
+      place: 'A place',
+      look: 'Looking around',
+      memory: 'An open memory',
+      suggestions: 'Suggestions',
+      friends: 'Friends',
+      profile: 'Your profile',
+      settings: 'Settings',
+      finish: 'All set',
+    },
+    steps: {
+      welcome: {
+        title: 'Welcome to Linger',
+        body: 'Here’s a quick tour of every page and what the buttons do. Skip it whenever you like.',
+      },
+      pins: {
+        title: 'Pins are your memories',
+        body: 'A pin with a lock stays closed until you’re back there. A glowing pin is open right now.',
+      },
+      rings: {
+        title: 'The rings show how close',
+        body: (see: string, open: string) =>
+          `Inside the big ring, ${see} around you, a memory shows up in the camera. Inside the small one, ${open}, it opens.`,
+      },
+      card: {
+        title: 'The card says what’s here',
+        body: 'At or near a memory, it has a “Look around” button. Anywhere else, it shows the nearest place and how far it is.',
+      },
+      tools: {
+        title: 'Find your way',
+        body: 'The eye chooses whose memories the map shows. The arrow brings the map back to you.',
+      },
+      top: {
+        title: 'The other pages',
+        body: 'On the left, suggestions from your photos. On the right, your friends and Settings.',
+      },
+      topAlone: {
+        title: 'The other pages',
+        body: 'On the left, suggestions from your photos. On the right, Settings.',
+      },
+      plus: {
+        title: 'The plus adds a memory',
+        body: 'Tap it wherever you are to leave something at that spot.',
+      },
+      choices: {
+        title: 'Four ways to add',
+        body: 'Take a photo or video, or write a note, and it’s kept right here. “Add from Photos” puts older ones where they were taken.',
+      },
+      shutter: {
+        title: 'Take a photo or video',
+        body: 'Choose “Photo” or “Video”, then press the big round button. The arrows beside it switch cameras. Pinch to zoom.',
+      },
+      flash: {
+        title: 'Flash and close',
+        body: 'The bolt changes the flash, or the light for a video. The cross takes you back to the map.',
+      },
+      seal: {
+        title: 'Stamp it with a seal',
+        body: 'Pick a small picture for the place, if you like. It shows on the pin.',
+      },
+      pencil: {
+        title: 'Make it yours',
+        body: 'The pencil opens the editor, where you can write and draw on a memory.',
+      },
+      done: {
+        title: 'Keep it or not',
+        body: '“Done” keeps the memory and closes this page. “Discard” throws away what you just saved.',
+      },
+      draw: {
+        title: 'Text, drawings and stickers',
+        body: 'Pick one of these, then drag things where you want them. Undo takes back one step. Your original is never changed.',
+      },
+      directions: {
+        title: 'Tap a pin to see the place',
+        body: '“Directions” shows you the way in Apple Maps. Once you’re near, “Look around” takes its place.',
+      },
+      change: {
+        title: 'Change the place',
+        body: 'Give it another name or seal, or delete it with everything in it. You can do this from anywhere.',
+      },
+      lockedOrb: {
+        title: 'Follow the light',
+        body: 'Look around with the camera. A dim light is a memory that’s still locked, and says how much closer to go.',
+      },
+      openOrb: {
+        title: 'Tap the light to open it',
+        body: 'Once you’re there it shines. Tap it to see what it is, then tap the card to see it full screen.',
+      },
+      gallery: {
+        title: 'Without the camera',
+        body: 'This button shows open memories as a gallery instead. Tap it again to go back to the camera.',
+      },
+      actions: {
+        title: 'Change an open memory',
+        body: 'While you’re there, the pencil edits it, the marker renames the place or moves the memory, and the bin deletes it.',
+      },
+      pick: {
+        title: 'Memories from your photos',
+        body: 'Linger groups photos you’ve taken. Tap the ones to keep, or hold one to see it larger. Tap the date if it’s wrong.',
+      },
+      answer: {
+        title: 'You decide',
+        body: '“Save” keeps the ones you picked. “Ask later” brings them back another time, and “Never suggest” doesn’t.',
+      },
+      addFriend: {
+        title: 'Add your friends',
+        body: 'Sign in, then send a request to their username. “Find people nearby” works when you both have it open.',
+      },
+      people: {
+        title: 'Leave things for each other',
+        body: 'When you save a memory, choose who can open it once they’re there. Tap a friend to see what you share.',
+      },
+      you: {
+        title: 'This is you',
+        body: 'Change your avatar, bio and username here. Only friends can open your profile.',
+      },
+      arrivals: {
+        title: 'Be told when you’re back',
+        body: 'Turn this on and Linger lets you know when you return to a memory, even when it’s closed.',
+      },
+      memories: {
+        title: 'Memories your way',
+        body: 'Choose what the map shows, or skip the camera. Saved in the wrong spot? “Fix a recent location” works for 24 hours.',
+      },
+      backup: {
+        title: 'Keep a copy',
+        body: 'Backup is off until you turn it on. With it, you can get your memories back on a new iPhone.',
+      },
+      finish: {
+        title: 'That’s the tour',
+        body: 'Go and leave a memory somewhere. To see this again, open Settings and tap “Tutorial”.',
+      },
+    },
+    /** Made-up things on the pages the tour shows. */
+    sample: {
+      place: 'The old pier',
+      otherPlace: 'Corner café',
+      area: 'Harbour Park',
+      friend: 'mina',
+      otherFriend: 'theo',
+      newFriend: 'ines',
+      you: 'you',
+      about: 'Collecting sunsets',
+      note: 'We watched the boats until it got dark.',
+      caption: 'Best day',
+    },
+  },
+
   map: {
     title: 'Map',
     suggestions: 'Suggestions',

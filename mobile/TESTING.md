@@ -140,6 +140,16 @@ Tests cover the logic: distance, locking, grouping, geofence choice, card direct
 - [ ] Sheets slide up with stepped corners at the top, and long ones scroll.
 - [ ] In the camera, photos and videos look like prints and notes like paper. Orbs are drawn in large pixels, their light in steps, and can be seen against a bright sky as well as in the dark.
 
+**Tutorial**
+- [ ] On a new install, or after deleting Expo Go's data, the tutorial starts right after onboarding. Finishing it shows the map, and it doesn't come back after closing and reopening Linger.
+- [ ] Skip works from the first step and from one in the middle, and shows the map at once. Closing Linger halfway shows the tutorial again next time.
+- [ ] Choosing "Add friends" at the end of onboarding opens Friends first. Going back from there starts the tutorial.
+- [ ] The frame sits exactly around each lit part, on a small and a large iPhone, and the words never cover it.
+- [ ] At the largest text size every step can still be read, and Skip and Next can be reached. Light and dark mode both look right.
+- [ ] With Reduce Motion on, nothing slides or pulses, and every step still works.
+- [ ] VoiceOver reads each step when it appears, and can reach Back, Next and Skip.
+- [ ] Opened from Settings, finishing and skipping both return to Settings, also with a quick double tap.
+
 **Accessibility**
 - [ ] The whole app at the largest text size, and with VoiceOver.
 - [ ] Reduce Motion: no expanding rings, orbs don't pulse, clouds hang still, the rest still works.

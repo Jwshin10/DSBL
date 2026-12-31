@@ -6,5 +6,7 @@ import { settings } from '@/services/app';
 
 export default function Home() {
   const onboarded = useData(() => settings.get('onboarded'));
-  return onboarded ? <MapScreen /> : <Redirect href="/onboarding" />;
+  const tutorialDue = useData(() => settings.get('tutorialDue'));
+  if (!onboarded) return <Redirect href="/onboarding" />;
+  return tutorialDue ? <Redirect href="/tutorial" /> : <MapScreen />;
 }
