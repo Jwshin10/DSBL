@@ -8,6 +8,8 @@ export const tuning = {
   retryEvery: 30_000,
   /** The wait doubles while it keeps failing, up to this (ms). */
   retryAtMost: 4 * MINUTE,
+  /** How long the sign-in screen waits for an emailed code (ms). Supabase's default life of a code. */
+  signInCodeLife: HOUR,
   /** Characters in a note. The server accepts no more. */
   noteMaxLength: 20_000,
   /** Cells along the longer side of a picture that can be drawn on. */

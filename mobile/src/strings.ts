@@ -473,6 +473,7 @@ export const strings = {
     email: 'Email address',
     sendCode: 'Email me a code',
     codeSent: (email: string) => `Enter the code sent to ${email}. It can take a minute, and may be in your junk mail.`,
+    haveCode: 'I already have a code',
     code: 'Code',
     signIn: 'Sign in',
     otherEmail: 'Use another email',

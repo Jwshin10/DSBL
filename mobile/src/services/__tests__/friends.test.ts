@@ -1,5 +1,6 @@
 import type { Friend, FriendPin } from '@/core/friends';
 import { friendPlaceID } from '@/core/friends';
+import { tuning } from '@/core/tuning';
 import { migrate, migrations } from '@/db/migrations';
 import { getSetting } from '@/db/settings';
 import { memoryDb } from '@/db/testing';
@@ -97,7 +98,7 @@ function setup(server = newServer()) {
     clearDownloads: () => undefined,
   };
   const friends = createFriends({
-    db: f.db, backend, media: f.media, onPlaces: () => gate.reload(), onRestored: () => gate.reload(),
+    db: f.db, clock: f.clock, backend, media: f.media, onPlaces: () => gate.reload(), onRestored: () => gate.reload(),
   });
   const gate = createUnlockGate({ ...f, friendContent: friends.friendContent });
   gate.onFriendOpened((id) => void friends.load(id, HERE));
@@ -927,15 +928,43 @@ test('hiding memories on the map survives the update to four choices', () => {
   expect(getSetting(db, 'mapFilter')).toBe('none');
 });
 
+describe('waiting for a sign-in code', () => {
+  test('remembers the address until the code is too old', async () => {
+    const { friends, clock } = setup();
+    expect(friends.codeSentTo()).toBeNull();
+    await friends.sendCode('me@example.com');
+    clock.at += tuning.signInCodeLife - 1;
+    expect(friends.codeSentTo()).toBe('me@example.com');
+    clock.at += 1;
+    expect(friends.codeSentTo()).toBeNull();
+  });
+
+  test('remembers nothing when no code was sent', async () => {
+    const { friends, backend } = setup();
+    backend.sendCode = async () => 'tooMany';
+    await friends.sendCode('me@example.com');
+    expect(friends.codeSentTo()).toBeNull();
+  });
+
+  test('forgets it after signing in, not after a wrong code', async () => {
+    const { friends } = setup();
+    await friends.sendCode('me@example.com');
+    await friends.verifyCode('me@example.com', '000000');
+    expect(friends.codeSentTo()).toBe('me@example.com');
+    await friends.verifyCode('me@example.com', '123456');
+    expect(friends.codeSentTo()).toBeNull();
+  });
+});
+
 describe('keeping count', () => {
   type Phone = ReturnType<typeof setup>;
 
   /** Every state screens were told of is what counting everything afresh would have said. */
-  function watch({ db, backend, media, friends }: Phone) {
+  function watch({ db, clock, backend, media, friends }: Phone) {
     const told = { times: 0 };
     friends.subscribe(() => {
       told.times++;
-      const fresh = createFriends({ db, backend, media, onPlaces: () => undefined, onRestored: () => undefined });
+      const fresh = createFriends({ db, clock, backend, media, onPlaces: () => undefined, onRestored: () => undefined });
       const now = friends.getSnapshot();
       // Only the phone that is restoring knows how many are still to come.
       expect(now).toEqual({ ...fresh.getSnapshot(), backup: { ...fresh.getSnapshot().backup, restoring: now.backup.restoring } });

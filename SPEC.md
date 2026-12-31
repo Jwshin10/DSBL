@@ -479,6 +479,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 ### Friends and sharing
 
 - People sign in with a code sent by email and choose a username. They add each other by exact username or through **Nearby**, and a request must be accepted.
+- Leaving the sign-in screen or closing the app after a code was sent comes back to typing it, for an hour (`signInCodeLife`). If the server says too many were sent, **I already have a code** opens that step too.
 - Someone who isn't a friend can be blocked straight from their request or from Nearby, after a confirmation, without seeing anything more of the user.
 - Everyone with an account has a pixel avatar. After choosing a username they get one made for them, to keep, shuffle or change part by part, and they can change it later. Until they choose, it is worked out from their account's ID, so it is the same on every phone. The choice is saved as a short code (`core/avatar.ts`) and drawn by the app (`ui/pixel/avatarParts.ts`); no pictures are uploaded.
 - Friends also see each other's bio (160 characters) and since when they are friends. People with an open request, or in Nearby, see only the avatar and username. How many memories someone has is shown to nobody else.

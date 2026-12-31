@@ -22,6 +22,8 @@ const s = strings.friends;
 const mockFriends = {
   state: null as unknown as FriendsState,
   sendCode: jest.fn(async () => 'sent'),
+  codeSentTo: jest.fn((): string | null => null),
+  awaitCode: jest.fn(),
   verifyCode: jest.fn(async () => false),
   signInWithPassword: jest.fn(async () => false),
   setUsername: jest.fn(async () => 'taken'),
@@ -111,6 +113,32 @@ describe('friends screen', () => {
     await press(s.signIn);
     expect(mockFriends.verifyCode).toHaveBeenCalledWith('me@example.com', '123456');
     expect(screen.getByText(s.wrongCode)).toBeTruthy();
+  });
+
+  test('comes back to typing a code that was sent, or to the address to change it', async () => {
+    mockFriends.state = { ...signedIn(), accountID: null, overview: null };
+    mockFriends.codeSentTo.mockReturnValueOnce('me@example.com');
+    await render(<FriendsScreen />);
+    expect(screen.getByText(s.codeSent('me@example.com'))).toBeTruthy();
+    await press(s.otherEmail);
+    expect(mockFriends.awaitCode).toHaveBeenCalledWith(null);
+    expect(screen.getByLabelText(s.email).props.value).toBe('me@example.com');
+  });
+
+  test('lets a code be typed when no more are sent', async () => {
+    mockFriends.state = { ...signedIn(), accountID: null, overview: null };
+    mockFriends.sendCode.mockResolvedValueOnce('tooMany');
+    await render(<FriendsScreen />);
+    await type(s.email, 'me@example.com');
+    expect(screen.queryByRole('button', { name: s.haveCode })).toBeNull();
+    await press(s.sendCode);
+    expect(screen.getByText(s.tooManyCodes)).toBeTruthy();
+    await press(s.haveCode);
+    expect(mockFriends.awaitCode).toHaveBeenCalledWith('me@example.com');
+    expect(screen.queryByText(s.tooManyCodes)).toBeNull();
+    await type(s.code, '123456');
+    await press(s.signIn);
+    expect(mockFriends.verifyCode).toHaveBeenCalledWith('me@example.com', '123456');
   });
 
   test('signs in with a password and says when it is wrong', async () => {

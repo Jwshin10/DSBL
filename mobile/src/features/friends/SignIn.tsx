@@ -11,8 +11,9 @@ const s = strings.friends;
 
 /** Signing in with a code sent by email. A new address makes a new account. */
 export function SignIn() {
-  const [email, setEmail] = useState('');
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  // Leaving to read the email, even if iOS closes the app, comes back to typing the code.
+  const [sentTo, setSentTo] = useState(() => friends.codeSentTo());
+  const [email, setEmail] = useState(sentTo ?? '');
   const [code, setCode] = useState('');
   /** Null unless signing in with one. */
   const [password, setPassword] = useState<string | null>(null);
@@ -28,6 +29,16 @@ export function SignIn() {
       setCode('');
       setSentTo(address);
     });
+  const typeCode = () =>
+    run(async () => {
+      friends.awaitCode(address);
+      setCode('');
+      setSentTo(address);
+    });
+  const useOtherEmail = () => {
+    friends.awaitCode(null);
+    setSentTo(null);
+  };
 
   if (password !== null) {
     return (
@@ -86,6 +97,9 @@ export function SignIn() {
         />
         {message && <T dim accessibilityLiveRegion="polite">{message}</T>}
         <Button kind="primary" label={s.sendCode} busy={busy} disabled={!validAddress} onPress={() => void send()} />
+        {message === s.tooManyCodes && (
+          <Button kind="plain" label={s.haveCode} disabled={busy || !validAddress} onPress={() => void typeCode()} />
+        )}
         <Button kind="plain" label={s.usePassword} disabled={busy} onPress={() => setPassword('')} />
       </Screen>
     );
@@ -113,7 +127,7 @@ export function SignIn() {
         disabled={code.length < 6}
         onPress={() => void run(async () => ((await friends.verifyCode(sentTo, code)) ? null : s.wrongCode))}
       />
-      <Button kind="plain" label={s.otherEmail} onPress={() => setSentTo(null)} />
+      <Button kind="plain" label={s.otherEmail} onPress={useOtherEmail} />
     </Screen>
   );
 }

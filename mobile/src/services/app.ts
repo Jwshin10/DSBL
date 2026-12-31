@@ -37,7 +37,7 @@ export const photos = photoLibrary;
 export const geocoder = appleGeocoder;
 
 export const friends = createFriends({
-  db, backend: supabaseBackend, media: mediaFiles,
+  db, clock, backend: supabaseBackend, media: mediaFiles,
   onPlaces: () => gate.reload(),
   onRestored: () => {
     gate.reload();
