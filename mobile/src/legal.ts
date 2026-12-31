@@ -1,6 +1,7 @@
 /**
  * The privacy policy and the terms, shown inside the app. The privacy policy has to match what the
- * app and the server really do: change it together with them, and with the copy on the web.
+ * app and the server really do: change it together with them. Then change its date and run
+ * `npm run legal`, which writes the public copies in `docs/`.
  */
 
 /** Who runs Linger. In `app.config.ts`, which stops App Store builds until it is filled in. */
@@ -143,3 +144,15 @@ export const terms = (by: Operator | null): LegalText => ({
     },
   ],
 });
+
+/** The same text as a web page. */
+export const asMarkdown = ({ title, updated, sections }: LegalText) =>
+  [
+    `# Linger: ${title.toLowerCase()}`,
+    `Last changed on ${updated}`,
+    ...sections.flatMap(({ heading, body, points }) => [
+      heading && `## ${heading}`,
+      body,
+      points?.map((point) => `- ${point}`).join('\n'),
+    ]),
+  ].filter(Boolean).join('\n\n') + '\n';

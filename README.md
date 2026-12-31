@@ -44,6 +44,8 @@ An iPhone app that ties photos, videos and notes to the places they were made.<b
 - There are no feeds, no followers and no analytics.
 - The app never edits or deletes anything in your photo library.
 
+The details are in the [privacy policy](docs/privacy.md) and the [terms of use](docs/terms.md).
+
 ## Where it stands
 
 Linger is in development and not on the App Store yet. It runs today through [Expo Go](https://expo.dev/go). Alerts when you come back to a place need a full build of the app.

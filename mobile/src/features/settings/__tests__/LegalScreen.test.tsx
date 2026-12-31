@@ -1,9 +1,13 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { privacyPolicy, terms } from '@/legal';
+import { asMarkdown, privacyPolicy, terms } from '@/legal';
 import licences from '@/licences.json';
 import { strings } from '@/strings';
 
+import config from '../../../../app.config';
 import { dependencies } from '../../../../package.json';
 import { LegalScreen } from '../LegalScreen';
 
@@ -50,4 +54,10 @@ test('opens a licence', async () => {
 test('every package has its licence listed: if not, run `npm run licences`', () => {
   const listed = licences.flatMap((l) => l.names);
   expect(Object.keys(dependencies).filter((name) => !listed.includes(name))).toEqual([]);
+});
+
+test('the public pages say the same as the app: if not, run `npm run legal`', () => {
+  const page = (name: string) => readFileSync(join(__dirname, '../../../../../docs', name), 'utf8').replace(/\r\n/g, '\n');
+  expect(page('privacy.md')).toBe(asMarkdown(privacyPolicy(config.extra!.operator)));
+  expect(page('terms.md')).toBe(asMarkdown(terms(config.extra!.operator)));
 });
