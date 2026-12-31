@@ -1,13 +1,14 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { FlatList, useWindowDimensions, View, type ListViewToken } from 'react-native';
+import { FlatList, StyleSheet, useWindowDimensions, View, type ListViewToken } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { oldestFirst } from '@/core/dates';
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { space, T } from '@/ui';
+import { darkTheme, space, T } from '@/ui';
 
 import { CameraOff } from './CameraOff';
+import { CaptionBacking } from './CaptionBacking';
 import { MemoryActions } from './MemoryActions';
 import { MemoryPage } from './MemoryPage';
 
@@ -66,15 +67,19 @@ export const Gallery = memo(function Gallery({
         )}
       />
       {memories.length > 1 && (
-        <T
-          variant="label"
-          color="#fff"
-          center
-          style={{ position: 'absolute', top: insets.top + space.m + 4, left: 70, right: 70 }}
-        >
-          {strings.look.page(Math.min(current, memories.length - 1) + 1, memories.length)}
-        </T>
+        <View pointerEvents="none" style={[styles.counter, { top: insets.top + space.s }]}>
+          <CaptionBacking>
+            <T variant="label" color={darkTheme.text} center>
+              {strings.look.page(Math.min(current, memories.length - 1) + 1, memories.length)}
+            </T>
+          </CaptionBacking>
+        </View>
       )}
     </View>
   );
+});
+
+const styles = StyleSheet.create({
+  // Between the round buttons, and as high as they are.
+  counter: { position: 'absolute', left: 70, right: 70, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });

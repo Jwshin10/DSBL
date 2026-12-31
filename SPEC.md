@@ -456,7 +456,7 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 
 **Style.** Retro pixel art in faded pastels: creams and browns, with caramel for the main action, and a little blush and sage. It should feel like finding old photos.
 
-- Colours are in `src/ui/theme.ts`. Screens use those, not their own. Text needs a contrast of 4.5 to 1 against what is behind it, outlines 3 to 1.
+- Colours are in `src/ui/theme.ts`. Screens use those, not their own. Text needs a contrast of 4.5 to 1 against what is behind it, outlines 3 to 1. Words over the camera or a picture sit on a dark label.
 - Icons are drawn as text in `src/ui/pixel/icons.ts`, 16 by 16. Add new ones there.
 - Buttons, cards and fields have stepped corners and an outline of one pixel, which is 2 points (`PixelFrame`, `PixelDisc`). A button has a darker lower edge and moves down when pressed.
 - Headings and buttons use the pixel font, Jersey 10. Anything longer uses the system font, which is easier to read.

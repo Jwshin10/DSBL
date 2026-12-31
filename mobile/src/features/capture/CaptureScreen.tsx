@@ -13,6 +13,7 @@ import { tuning } from '@/core/tuning';
 import type { Fix } from '@/core/types';
 import { MemoryEditor } from '@/features/editor/MemoryEditor';
 import { useAppActive, useAskForLocation } from '@/features/hooks';
+import { CaptionBacking } from '@/features/look/CaptionBacking';
 import type { Draft } from '@/features/saving/drafts';
 import { SaveFlow, type SaveOutcome } from '@/features/saving/SaveFlow';
 import { clock } from '@/services/app';
@@ -339,8 +340,14 @@ function Camera({
             <T variant="label" color={darkTheme.text}>{strings.capture.zoomed(percent)}</T>
           </Pressable>
         )}
-        {failed && <T color="#fff" center>{strings.capture.failed}</T>}
-        {muted && <T variant="small" color="#fff" center>{strings.capture.microphoneDenied}</T>}
+        {(failed || muted) && (
+          <View pointerEvents="none">
+            <CaptionBacking>
+              {failed && <T color={darkTheme.text} center accessibilityLiveRegion="polite">{strings.capture.failed}</T>}
+              {muted && <T color={darkTheme.text} center accessibilityLiveRegion="polite">{strings.capture.microphoneDenied}</T>}
+            </CaptionBacking>
+          </View>
+        )}
         {!busy && (
           <View style={styles.modes}>
             {(['photo', 'video'] as const).map((choice) => (

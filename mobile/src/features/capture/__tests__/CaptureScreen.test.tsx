@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler/jestSetup';
 
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { Alert, StyleSheet, type AlertButton } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -25,7 +25,8 @@ jest.mock('expo-router', () => ({
   }),
 }));
 let mockActive = true;
-let mockCamera: { zoom: number; flash: string; enableTorch: boolean };
+let mockMicrophone = true;
+let mockCamera: { zoom: number; flash: string; enableTorch: boolean; onMountError: () => void };
 let mockShot = { width: 3, height: 4 };
 let mockFinishRecording: (video: { uri: string }) => void;
 jest.mock('expo-camera', () => {
@@ -33,8 +34,9 @@ jest.mock('expo-camera', () => {
   const granted = () => [{ granted: true, status: 'granted' }, jest.fn()];
   return {
     useCameraPermissions: granted,
-    useMicrophonePermissions: granted,
-    CameraView: (props: { ref: import('react').Ref<object>; onCameraReady: () => void } & typeof mockCamera) => {
+    useMicrophonePermissions: () =>
+      [{ granted: mockMicrophone, status: mockMicrophone ? 'granted' : 'denied' }, jest.fn()],
+    CameraView: (props: { ref: import('react').Ref<object>; onCameraReady: () => void; onMountError: () => void } & typeof mockCamera) => {
       const { ref, onCameraReady } = props;
       mockCamera = props;
       useImperativeHandle(ref, () => ({
@@ -85,7 +87,7 @@ jest.mock('@/ui', () => {
     Input: TextInput,
     Screen: ({ children, footer }: { children: React.ReactNode; footer: React.ReactNode }) => <View>{children}{footer}</View>,
     PixelBox: View, PixelDisc: () => null, PixelFrame: () => null, Message: View, T: Text,
-    darkTheme: {}, paperTheme: {}, space: {}, useTheme: () => ({}),
+    captionBacking: {}, darkTheme: {}, paperTheme: {}, space: {}, useTheme: () => ({}),
   };
 });
 
@@ -99,6 +101,7 @@ const wait = () => act(async () => void jest.advanceTimersByTime(tuning.torchDel
 
 beforeEach(() => {
   mockActive = true;
+  mockMicrophone = true;
   jest.clearAllMocks();
   mockAccuracy = null;
 });
@@ -420,4 +423,19 @@ test('a sideways photo is reviewed in its own wide shape', async () => {
   await tap(strings.capture.takePhoto);
   expect(StyleSheet.flatten(screen.getByTestId('review-photo').props.style)).toMatchObject({ aspectRatio: 4 / 3 });
   mockShot = { width: 3, height: 4 };
+});
+
+test('warnings over the camera sit on a dark label that pinches pass through', async () => {
+  mockMode = 'video';
+  await render(<CaptureScreen />);
+  expect(screen.queryByTestId('caption-backing')).toBeNull();
+  await screen.unmount();
+
+  mockMicrophone = false;
+  await render(<CaptureScreen />);
+  await act(async () => mockCamera.onMountError());
+  const label = screen.getByTestId('caption-backing');
+  expect(within(label).getByText(strings.capture.microphoneDenied)).toHaveProp('accessibilityLiveRegion', 'polite');
+  expect(within(label).getByText(strings.capture.failed)).toBeTruthy();
+  expect(label.parent).toHaveProp('pointerEvents', 'none');
 });
