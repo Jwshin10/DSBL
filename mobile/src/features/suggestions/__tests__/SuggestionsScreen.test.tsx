@@ -17,9 +17,14 @@ jest.mock('@/features/saving/SaveFlow', () => ({ SaveFlow: () => null }));
 jest.mock('@/features/saving/WhenStep', () => ({ WhenStep: () => null }));
 jest.mock('../MomentCard', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { MomentCard: ({ onSkip }: { onSkip: () => void }) => <Text onPress={onSkip}>card</Text> };
+  return {
+    MomentCard: ({ onSkip, onNotNow }: { onSkip: () => void; onNotNow: () => void }) => (
+      <><Text onPress={onSkip}>card</Text><Text onPress={onNotNow}>later</Text></>
+    ),
+  };
 });
-jest.mock('../moments', () => ({ useMoments: () => mockMoments, skippedOftenAt: () => false, skipMoment: () => () => undefined, putOff: jest.fn() }));
+jest.mock('../moments', () => ({ useMoments: () => mockMoments, skippedOftenAt: () => false, skipMoment: () => () => undefined, putOff: () => mockUndoLater }));
+const mockUndoLater = jest.fn();
 jest.mock('@/services/native/system', () => ({ openPhoneSettings: jest.fn() }));
 jest.mock('@/services/app', () => ({
   isScanning: () => false, scan: jest.fn(), suggestions: {},
@@ -57,4 +62,15 @@ test.each([false, true])('keeps Undo past 6 seconds only with VoiceOver on: %s',
   await act(async () => void jest.advanceTimersByTime(6000));
   expect(screen.queryByText(strings.suggestions.skipped) !== null).toBe(on);
   jest.useRealTimers();
+});
+
+test('says where a moment put off went, and can undo it', async () => {
+  mockLookBack = 0;
+  mockMoments = [{ key: 'k' }];
+  await open();
+  await act(async () => void fireEvent.press(screen.getByText('later')));
+  expect(screen.getByText(strings.suggestions.putOff)).toBeTruthy();
+  await act(async () => void fireEvent.press(screen.getByRole('button', { name: strings.common.undo })));
+  expect(mockUndoLater).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(strings.suggestions.putOff)).toBeNull();
 });

@@ -33,7 +33,7 @@ export function SuggestionsScreen() {
   const [dating, setDating] = useState<Moment | null>(null);
   /** Corrected capture times, by asset. Applied when saving. */
   const [shifts, setShifts] = useState<Record<string, number>>({});
-  const [undo, setUndo] = useState<{ moment: Moment; run: () => void } | null>(null);
+  const [undo, setUndo] = useState<{ moment: Moment; putOff: boolean; run: () => void } | null>(null);
 
   // Access can change in iPhone Settings while the app is away.
   useEffect(() => {
@@ -41,7 +41,7 @@ export function SuggestionsScreen() {
   }, [active]);
 
   const screenReader = useScreenReader();
-  // VoiceOver takes longer to reach Undo, so there it stays until the next skip.
+  // VoiceOver takes longer to reach Undo, so there it stays until the next skip or "Ask later".
   useEffect(() => {
     if (!undo || screenReader) return;
     const timer = setTimeout(() => setUndo(null), UNDO_FOR);
@@ -49,7 +49,11 @@ export function SuggestionsScreen() {
   }, [undo, screenReader]);
 
   function skip(moment: Moment) {
-    setUndo({ moment, run: skipMoment(moment) });
+    setUndo({ moment, putOff: false, run: skipMoment(moment) });
+  }
+
+  function askLater(moment: Moment) {
+    setUndo({ moment, putOff: true, run: putOff(moment) });
   }
 
   function ignore(moment: Moment, name: string | null) {
@@ -165,7 +169,7 @@ export function SuggestionsScreen() {
             }
             onSave={(chosen) => save(item, chosen)}
             onSkip={() => skip(item)}
-            onNotNow={() => putOff(item)}
+            onNotNow={() => askLater(item)}
             onIgnore={
               skippedOftenAt(item.coordinate, skippedAt) ? (name) => ignore(item, name) : undefined
             }
@@ -177,7 +181,8 @@ export function SuggestionsScreen() {
       {undo && (
         <Undo
           moment={undo.moment}
-          offerIgnore={skippedOftenAt(undo.moment.coordinate, skippedAt)}
+          message={undo.putOff ? strings.suggestions.putOff : strings.suggestions.skipped}
+          offerIgnore={!undo.putOff && skippedOftenAt(undo.moment.coordinate, skippedAt)}
           onIgnore={(name) => ignore(undo.moment, name)}
           onUndo={() => {
             undo.run();
@@ -214,9 +219,10 @@ export function SuggestionsScreen() {
 }
 
 function Undo({
-  moment, offerIgnore, onIgnore, onUndo,
+  moment, message, offerIgnore, onIgnore, onUndo,
 }: {
   moment: Moment;
+  message: string;
   offerIgnore: boolean;
   onIgnore: (name: string | null) => void;
   onUndo: () => void;
@@ -230,7 +236,7 @@ function Undo({
       style={[styles.undo, { bottom: insets.bottom + space.m, }]}
     >
       <PixelFrame corner="large" fill={theme.surface} line={theme.line} />
-      <T style={{ flexGrow: 1 }}>{strings.suggestions.skipped}</T>
+      <T style={{ flexGrow: 1, flexShrink: 1 }}>{message}</T>
       {offerIgnore && (
         <Button kind="plain" label={strings.suggestions.ignoreHere} onPress={() => onIgnore(name)} />
       )}

@@ -192,6 +192,7 @@ export const strings = {
       n === 1 ? 'The 1 you didn’t pick won’t be suggested again.' : `The ${n} you didn’t pick won’t be suggested again.`,
     changeDate: 'Change date',
     skipped: 'Won’t be suggested again',
+    putOff: 'Put off. It comes back when Linger restarts.',
     ignoreHere: 'Don’t suggest from here',
     ignoreOffer: (name: string) => `Stop suggesting photos from ${name}?`,
     showAll: (n: number) => `Show all ${n}`,
