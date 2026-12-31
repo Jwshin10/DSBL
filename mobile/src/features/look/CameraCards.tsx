@@ -27,6 +27,7 @@ import { AVATAR_CELL } from '@/ui/pixel/PixelOrb';
 import { CARD, CardFace, LockedOrb } from './CardFace';
 import { Character, CHARACTER_WIDTH } from './Character';
 import { JUMP_MS, jumpAt } from './jump';
+import { useCaptureBlock } from './useCaptureBlock';
 import { useCardFrame } from './useCardFrame';
 
 const EDGE_GLOW = 340;
@@ -82,6 +83,8 @@ export const CameraCards = memo(function CameraCards({
   const me = people.overview?.username ?? strings.look.you;
   const target = useSharedValue<Matrix | null>(null);
   const current = useSharedValue<Matrix | null>(null);
+  // An orb shows nothing a friend left; its card does. While paused, the viewer on top decides.
+  useCaptureBlock(!paused && memories.some((m) => m.from && revealed.has(m.id)));
   const onMatrix = useCallback((matrix: Matrix) => target.set(matrix), [target]);
   const frame = useCardFrame(paused, onMatrix);
 

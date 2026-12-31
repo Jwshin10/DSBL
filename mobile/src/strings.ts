@@ -513,6 +513,7 @@ export const strings = {
     lockedTitle: 'This place has locked',
     lockedBody: 'Come back to open it again.',
     from: (name: string) => `From ${name}`,
+    noScreenshots: 'Screenshots are off for what friends share.',
     fetching: 'Getting what your friend left here',
     fetchFailed: 'Couldn’t get what your friend left',
     fetchFailedBody: 'It needs an internet connection the first time.',

@@ -8,6 +8,7 @@ import { darkTheme, RoundButton, space } from '@/ui';
 
 import { MemoryActions } from './MemoryActions';
 import { MemoryPage } from './MemoryPage';
+import { useCaptureBlock } from './useCaptureBlock';
 
 /**
  * One memory brought forward. It holds its own copy, so if the place locks while someone is
@@ -23,6 +24,7 @@ export const Viewer = memo(function Viewer({
 }) {
   const insets = useSafeAreaInsets();
   const [memory, setMemory] = useState(initial);
+  useCaptureBlock(!!memory.from);
   return (
     <Modal visible animationType="fade" onRequestClose={onClose}>
       <MemoryPage memory={memory} active>

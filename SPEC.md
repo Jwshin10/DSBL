@@ -515,7 +515,8 @@ Quiet and personal. Dark-friendly, large imagery, little text, no streaks or sco
 - The exception to disclose: Apple Maps receives coordinates and search text to draw maps and look up names. iOS device backups may also include the app's files.
 - Set plain-language permission reasons through the package plugins in `app.config.ts`: photo library access, saving to the library, location while in use, location always, camera, microphone and motion.
 - Declare the "required reason" APIs the app and its packages use under `ios.privacyManifests` in `app.config.ts`.
-- The app switcher shows a blurred card, not what was on screen. The blur also appears behind Control Centre and permission prompts, which still lock nothing. Screenshots aren't blocked.
+- The app switcher shows a blurred card, not what was on screen. The blur also appears behind Control Centre and permission prompts, which still lock nothing. Your own memories can be screenshotted.
+- While something a friend shared is on screen (an opened card in the camera, a gallery page or the large view), screenshots and screen recordings come out blank, and the page says screenshots are off. This can't stop a photo taken with another phone, so the app never promises that.
 - **Delete everything** removes all records, files, geofences and pending notifications, removes everything from the server except reported files, and never touches Photos. Signed out, it can only clear the phone: it says so and offers to sign in first.
 
 ### Later: iCloud sync
