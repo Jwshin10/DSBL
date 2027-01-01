@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing, FadeOut, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming, ZoomIn,
 } from 'react-native-reanimated';
@@ -15,6 +15,10 @@ import { AVATAR_ORB, AvatarOrb, ORB, ORB_LIGHT, PixelLight, PixelOrb } from '@/u
 import { LANDING_MS } from './jump';
 
 export const CARD = { width: 156, height: 208 };
+const NOTE_PADDING = 14;
+/** The body text's line height, and how far the card lets it grow. */
+const NOTE_LINE = 23;
+const NOTE_GROWS = 1.4;
 /** Wider than the card, so long names fit. */
 const LABEL_WIDTH = CARD.width + 48;
 
@@ -59,6 +63,9 @@ function OpenCard({ memory, wait, onOpen }: { memory: OpenMemory; wait: number; 
     const timer = setTimeout(() => setWaiting(false), delay);
     return () => clearTimeout(timer);
   }, [delay]);
+  const { fontScale } = useWindowDimensions();
+  // Only whole lines, so a long note ends in "…" rather than being cut off.
+  const lines = Math.floor((CARD.height - NOTE_PADDING * 2) / (NOTE_LINE * Math.min(fontScale, NOTE_GROWS)));
   const label = { photo: strings.look.photo, video: strings.look.video, note: strings.look.note }[memory.kind];
   return (
     <Animated.View
@@ -72,7 +79,7 @@ function OpenCard({ memory, wait, onOpen }: { memory: OpenMemory; wait: number; 
         <PixelFrame fill={paperTheme.surface} line={paperTheme.line} />
         {memory.kind === 'note' ? (
           <View style={styles.note}>
-            <T color={paperTheme.text} numberOfLines={7} maxFontSizeMultiplier={1.4}>{memory.note}</T>
+            <T color={paperTheme.text} numberOfLines={lines} maxFontSizeMultiplier={NOTE_GROWS}>{memory.note}</T>
           </View>
         ) : (
           <View style={styles.picture}>
@@ -165,7 +172,7 @@ const styles = StyleSheet.create({
     flex: 1, margin: 10, marginBottom: 32, overflow: 'hidden', alignItems: 'center', justifyContent: 'center',
     backgroundColor: paperTheme.raised, borderWidth: 2, borderColor: paperTheme.line,
   },
-  note: { flex: 1, padding: 14, justifyContent: 'center', alignItems: 'center' },
+  note: { flex: 1, padding: NOTE_PADDING, justifyContent: 'center', alignItems: 'center' },
   play: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   orbBox: { ...CARD, alignItems: 'center', justifyContent: 'center' },
   orbTarget: { width: ORB_LIGHT, height: ORB_LIGHT, alignItems: 'center', justifyContent: 'center' },

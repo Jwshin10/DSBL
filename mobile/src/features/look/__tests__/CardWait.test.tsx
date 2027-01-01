@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
 import { avatarOf } from '@/core/avatar';
 import type { OpenMemory } from '@/services/unlockGate';
@@ -8,6 +9,7 @@ import { LANDING_MS } from '../jump';
 
 let mockStill = false;
 const mockDelay = jest.fn();
+const mockLines = jest.fn();
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
@@ -20,7 +22,10 @@ jest.mock('react-native-reanimated', () => {
 });
 jest.mock('expo-haptics', () => ({}));
 jest.mock('expo-image', () => ({ Image: () => null }));
-jest.mock('@/ui', () => ({ darkTheme: {}, paperTheme: {}, space: {}, Icon: () => null, PixelFrame: () => null, T: () => null }));
+jest.mock('@/ui', () => ({ darkTheme: {}, paperTheme: {}, space: {}, Icon: () => null, PixelFrame: () => null, T: ({ numberOfLines }: { numberOfLines?: number }) => {
+  mockLines(numberOfLines);
+  return null;
+} }));
 jest.mock('@/ui/pixel/PixelOrb', () => ({ ORB_LIGHT: 100 }));
 
 const own: OpenMemory = {
@@ -59,3 +64,9 @@ test.each([['your own', own, false], ['with Reduce Motion on', theirs, true]])(
     expect(button()).toBeTruthy();
   },
 );
+
+test.each([[1, 7], [1.4, 5], [3, 5]])('at %s times the text size a note on a card shows %s lines', async (fontScale, lines) => {
+  jest.spyOn(Dimensions, 'get').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale });
+  await render(card(own));
+  expect(mockLines).toHaveBeenLastCalledWith(lines);
+});

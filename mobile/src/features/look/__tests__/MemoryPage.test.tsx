@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { OpenMemory } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { captionBacking, darkTheme } from '@/ui/theme';
+import { captionBacking, darkTheme, space } from '@/ui/theme';
 
 import { MemoryPage } from '../MemoryPage';
 
@@ -85,4 +85,10 @@ test('the label over white leaves the text at 4.5:1 or better', () => {
   for (const text of [darkTheme.text, '#FFFFFF']) {
     expect((luminance(channels(text)) + 0.05) / (behind + 0.05)).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+test('a long note scrolls clear of whatever lies over the bottom of it', async () => {
+  await render(<MemoryPage memory={{ ...memory, kind: 'note' }} active />);
+  await fireEvent(screen.getByTestId('over-page'), 'layout', { nativeEvent: { layout: { height: 300 } } });
+  expect(screen.getByTestId('note').props.contentContainerStyle).toContainEqual({ paddingBottom: 300 + space.m });
 });
