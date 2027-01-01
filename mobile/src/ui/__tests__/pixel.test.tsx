@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { avatarOf, choicesOf } from '@/core/avatar';
-import { Button, Toggle } from '@/ui';
+import { Button, T, Toggle } from '@/ui';
 import { icons } from '@/ui/pixel/icons';
 import { LINE, outline } from '@/ui/pixel/avatarParts';
 import { bodyCells, bodyPaths, BODY_POSES } from '@/ui/pixel/PixelBody';
@@ -99,4 +99,17 @@ test.each(BODY_POSES)('the paths of the figure paint its pixels and no others (%
     }
   }
   expect(painted).toEqual(bodyCells(avatar, pose));
+});
+
+test('large text enlarges the pixel font only so far, and other text freely', async () => {
+  await render(
+    <>
+      <T variant="heading">Heading</T>
+      <T>Body</T>
+      <T variant="label" maxFontSizeMultiplier={1.4}>Label</T>
+    </>,
+  );
+  expect(screen.getByText('Heading').props.maxFontSizeMultiplier).toBe(1.6);
+  expect(screen.getByText('Body').props.maxFontSizeMultiplier).toBeUndefined();
+  expect(screen.getByText('Label').props.maxFontSizeMultiplier).toBe(1.4);
 });

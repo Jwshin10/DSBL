@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 
 import { approximate } from '@/core/glows';
 import { strings } from '@/strings';
@@ -8,6 +9,7 @@ import { MapScreen } from '../MapScreen';
 const mockMoveTo = jest.fn();
 const mockSettings: Record<string, unknown> = {};
 let mockPlaces: object[] = [];
+let mockStatus = 'ready';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), ImpactFeedbackStyle: { Light: 'light' } }));
@@ -18,7 +20,7 @@ jest.mock('react-native-maps', () => ({ __esModule: true, default: () => null })
 jest.mock('@/features/hooks', () => ({
   useData: (read: () => unknown) => read(),
   useFriends: () => ({ configured: false, overview: null }),
-  useGate: () => ({ places: mockPlaces, status: 'ready', fix: null }),
+  useGate: () => ({ places: mockPlaces, status: mockStatus, fix: null }),
   useLocationState: () => ({ permission: 'granted', servicesOn: true, fake: false }),
 }));
 jest.mock('@/features/suggestions/moments', () => ({ useMoments: () => [] }));
@@ -52,6 +54,7 @@ const place = (id: string, latitude: number, friend: object | null = null) => ({
 
 beforeEach(() => {
   mockMoveTo.mockClear();
+  mockStatus = 'ready';
   Object.assign(mockSettings, { mapFilter: 'all', glowFar: false, arrivalOffered: true });
   mockPlaces = [place('Pier', 40.01), place('Library', 40.02)];
 });
@@ -72,6 +75,28 @@ test('goes to the place the card names, not one hidden from the map', async () =
   await render(<MapScreen />);
   await tapNearest();
   expect(mockMoveTo.mock.calls[0][0]).toMatchObject({ latitude: 40.02 });
+});
+
+test('with large text the card stops short of half the screen, its words scrolling', async () => {
+  mockPlaces = [];
+  await render(<MapScreen />);
+  const words = screen.getByText(strings.map.emptyBody);
+  let node = words.parent;
+  let limit: number | undefined;
+  while (node && limit === undefined) {
+    limit = StyleSheet.flatten(node.props.style)?.maxHeight as number | undefined;
+    node = node.parent;
+  }
+  expect(limit).toBeLessThan(Dimensions.get('window').height / 2);
+});
+
+test('offers the iPhone settings when the location is only approximate, not when there is nothing yet', async () => {
+  mockStatus = 'approximate';
+  await render(<MapScreen />);
+  expect(screen.getByText(strings.common.openSettings)).toBeTruthy();
+  mockPlaces = [];
+  await render(<MapScreen />);
+  expect(screen.queryByText(strings.common.openSettings)).toBeNull();
 });
 
 test('says no more about where a far place is than the map does', async () => {

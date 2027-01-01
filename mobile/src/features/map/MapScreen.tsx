@@ -19,7 +19,7 @@ import { developerTools, inExpoGo, openPhoneSettings } from '@/services/native/s
 import { createSignal } from '@/services/signal';
 import type { PlaceView } from '@/services/unlockGate';
 import { strings } from '@/strings';
-import { Button, Card, PIXEL, RoundButton, Sheet, space, T, useTheme } from '@/ui';
+import { Button, PIXEL, RoundButton, Sheet, space, T, useTheme } from '@/ui';
 import { formatDistance, formatToGo } from '@/ui/format';
 
 import { AreaGlows } from './AreaGlows';
@@ -27,6 +27,7 @@ import { AreaSheet } from './AreaSheet';
 import { ArrivalOffer } from './ArrivalOffer';
 import { mapFocus } from './focus';
 import { Fog } from './Fog';
+import { MapCard } from './MapCard';
 import { MapFilterSheet } from './MapFilterSheet';
 import { LiveMap, MapIcons, MapTint, NO_ZOOM_LIMIT } from './MapIcons';
 import { MemoryHints } from './MemoryHints';
@@ -316,64 +317,69 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
   if (open.length > 0) {
     const friend = open.every((p) => p.friend) ? open[0]!.friend : null;
     return (
-      <Card>
+      <MapCard
+        actions={<Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />}
+      >
         <View style={{ gap: 2 }}>
           <T variant="heading">
             {strings.map.openHere(open.map((p) => p.name ?? strings.common.unnamedPlace))}
           </T>
           <T dim>{friend ? strings.map.openHintFriend(friend.username) : strings.map.openHint}</T>
         </View>
-        <Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />
-      </Card>
+      </MapCard>
     );
   }
   const close = places.find((p) => p.near);
   if (close) {
     // Says nothing about which place, which may be hidden from the map.
     return (
-      <Card>
+      <MapCard
+        actions={<Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />}
+      >
         <View style={{ gap: 2 }}>
           <T variant="heading">{strings.map.closeTitle}</T>
           <T dim>{atSpot(close) ? strings.look.checking : strings.map.closeBody(formatToGo(close.distance!))}</T>
         </View>
-        <Button kind="primary" icon="camera" label={strings.map.lookAround} onPress={() => router.push('/look')} />
-      </Card>
+      </MapCard>
     );
   }
   if (!fake && permission === 'undetermined') {
     return (
-      <Card>
+      <MapCard
+        actions={<Button kind="primary" icon="here" label={strings.map.allowLocation} onPress={() => void allowLocation()} />}
+      >
         <T variant="heading">{strings.map.askTitle}</T>
         <T dim>{strings.map.askBody}</T>
-        <Button kind="primary" icon="here" label={strings.map.allowLocation} onPress={() => void allowLocation()} />
-      </Card>
+      </MapCard>
     );
   }
   if (!fake && (permission === 'denied' || !servicesOn)) {
     return (
-      <Card>
+      <MapCard
+        actions={<Button label={strings.common.openSettings} onPress={openPhoneSettings} />}
+      >
         <T variant="heading">{strings.map.deniedTitle}</T>
         <T dim>{strings.map.deniedBody}</T>
-        <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
-      </Card>
+      </MapCard>
     );
   }
   if (places.length === 0) {
     return (
-      <Card>
+      <MapCard>
         <T variant="heading">{strings.map.emptyTitle}</T>
         <T dim>{strings.map.emptyBody}</T>
-      </Card>
+      </MapCard>
     );
   }
   if (!offered && !inExpoGo) return <ArrivalOffer />;
   if (status === 'approximate') {
     return (
-      <Card>
+      <MapCard
+        actions={<Button label={strings.common.openSettings} onPress={openPhoneSettings} />}
+      >
         <T variant="heading">{strings.map.approximateTitle}</T>
         <T dim>{strings.map.approximateBody}</T>
-        <Button label={strings.common.openSettings} onPress={openPhoneSettings} />
-      </Card>
+      </MapCard>
     );
   }
   const nearest = places[0]!;
@@ -382,33 +388,35 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
     fix !== null && nearest.distance !== null && nearest.distance - fix.accuracy <= tuning.viewRadius;
   if (status === 'inaccurate' && maybeHere) {
     return (
-      <Card>
+      <MapCard>
         <T variant="heading">{strings.map.inaccurateTitle}</T>
         <T dim>{strings.map.inaccurateBody}</T>
-      </Card>
+      </MapCard>
     );
   }
   if (nearest.distance === null || (status === 'searching' && maybeHere)) {
     return (
-      <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <ActivityIndicator />
-        <View style={{ flex: 1 }}>
-          <T variant="heading">{strings.map.findingTitle}</T>
-          <T dim>{strings.map.findingBody}</T>
+      <MapCard>
+        <View style={styles.finding}>
+          <ActivityIndicator />
+          <View style={{ flex: 1 }}>
+            <T variant="heading">{strings.map.findingTitle}</T>
+            <T dim>{strings.map.findingBody}</T>
+          </View>
         </View>
-      </Card>
+      </MapCard>
     );
   }
   // A hidden place's name and distance would give its location away.
   const next = places.find((p) => isShown(filter, p.friend !== null));
   if (!next || next.distance === null) {
     return (
-      <Card>
+      <MapCard>
         <T variant="heading">
           {filter === 'mine' || filter === 'friends' ? strings.map.noneShownTitle[filter] : strings.map.hiddenTitle}
         </T>
         <T dim>{filter === 'none' ? strings.map.hiddenBody : strings.map.noneShownBody}</T>
-      </Card>
+      </MapCard>
     );
   }
   return (
@@ -418,7 +426,7 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
       onPress={() => onShow(next.id)}
       style={({ pressed }) => pressed && styles.pressed}
     >
-      <Card>
+      <MapCard>
         <View style={{ gap: 2 }}>
           <T dim variant="small">{strings.map.nearest}</T>
           <T variant="heading">{next.name ?? strings.common.unnamedPlace}</T>
@@ -428,7 +436,7 @@ function StatusCard({ onShow }: { onShow: (placeID: string) => void }) {
               : strings.map.away(formatDistance(next.distance))}
           </T>
         </View>
-      </Card>
+      </MapCard>
     </Pressable>
   );
 }
@@ -443,5 +451,6 @@ const styles = StyleSheet.create({
   top: { position: 'absolute', left: space.m, right: space.m, flexDirection: 'row', justifyContent: 'space-between' },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.m, gap: space.m },
   tools: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  finding: { flexDirection: 'row', alignItems: 'center', gap: space.s + 4 },
   pressed: { transform: [{ translateY: PIXEL }] },
 });

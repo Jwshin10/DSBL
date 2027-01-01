@@ -25,6 +25,9 @@ const variants = {
   small: { fontSize: 14, lineHeight: 19 },
 } as const;
 
+/** How far the iPhone's text size may enlarge the pixel font, which is large already. Other text grows freely. */
+const PIXEL_FONT_MOST = 1.6;
+
 export function T({
   variant = 'body', dim, color, center, style, ...props
 }: TextProps & { variant?: keyof typeof variants; dim?: boolean; color?: string; center?: boolean }) {
@@ -32,6 +35,7 @@ export function T({
   return (
     <Text
       accessibilityRole={variant === 'title' || variant === 'heading' ? 'header' : undefined}
+      maxFontSizeMultiplier={'fontFamily' in variants[variant] ? PIXEL_FONT_MOST : undefined}
       {...props}
       style={[
         variants[variant],
