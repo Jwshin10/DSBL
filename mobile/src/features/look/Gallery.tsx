@@ -80,7 +80,8 @@ export const Gallery = memo(function Gallery({
       {memories.length > 1 && (
         <View pointerEvents="none" style={[styles.counter, { top: insets.top + space.s }]}>
           <CaptionBacking>
-            <T variant="label" color={darkTheme.text} center>
+            {/* Kept small enough to stay above the top of a note. */}
+            <T variant="label" color={darkTheme.text} center maxFontSizeMultiplier={1.4}>
               {strings.look.page(Math.min(current, memories.length - 1) + 1, memories.length)}
             </T>
           </CaptionBacking>

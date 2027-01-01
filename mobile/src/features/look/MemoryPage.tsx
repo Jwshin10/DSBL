@@ -27,7 +27,7 @@ export function MemoryPage({
   active: boolean;
   onZoom?: (zoomed: boolean) => void;
   children?: React.ReactNode;
-  /** Shown under everything else at the bottom, and given room below a long note. */
+  /** Shown under everything else at the bottom, which a long note scrolls clear of. */
   notice?: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -41,6 +41,8 @@ export function MemoryPage({
   // The drawing that was hidden, so one that has since been changed shows again.
   const [hidden, setHidden] = useState<string | null>(null);
   const shown = drawing && hidden !== memory.doodle ? drawing : null;
+  // How much of the page the date and buttons lie over, which a long note has to scroll clear of.
+  const [covered, setCovered] = useState(0);
   const dateRow = (
     <View pointerEvents="box-none" style={styles.dateRow}>
       <View style={styles.date}>
@@ -84,13 +86,19 @@ export function MemoryPage({
         </>
       )}
       {isNote && (
-        <ScrollView contentContainerStyle={[styles.note, !!notice && styles.aboveNotice]} style={{ marginTop: insets.top + 60 }}>
+        <ScrollView
+          testID="note"
+          contentContainerStyle={[styles.note, { paddingBottom: covered + space.m }]}
+          style={{ marginTop: insets.top + 60 }}
+        >
           <T style={styles.noteText} color={darkTheme.text}>{memory.note}</T>
           {shown && <DoodlePaper doodle={shown} style={styles.paper} />}
         </ScrollView>
       )}
       <View
+        testID="over-page"
         pointerEvents="box-none"
+        onLayout={({ nativeEvent }) => setCovered(nativeEvent.layout.height)}
         style={[
           styles.caption,
           { paddingBottom: insets.bottom + space.m },
@@ -149,7 +157,6 @@ const styles = StyleSheet.create({
   date: { flex: 1 },
   paper: { marginTop: space.l },
   shadow: { textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 8 },
-  note: { flexGrow: 1, justifyContent: 'center', padding: space.l, paddingBottom: 240 },
-  aboveNotice: { paddingBottom: 330 },
+  note: { flexGrow: 1, justifyContent: 'center', padding: space.l },
   noteText: { fontSize: 24, lineHeight: 33 },
 });
