@@ -6,7 +6,9 @@ import { requestNotifications } from '@/services/native/arrivals';
 import { location } from '@/services/native/location';
 import { openPhoneSettings } from '@/services/native/system';
 import { strings } from '@/strings';
-import { Button, Card, T } from '@/ui';
+import { Button, T } from '@/ui';
+
+import { MapCard } from './MapCard';
 
 /** Asks for notifications, then Always location. Returns whether alerts are now on. */
 export async function turnOnArrivals(): Promise<boolean> {
@@ -33,24 +35,29 @@ export async function turnOnArrivals(): Promise<boolean> {
 export function ArrivalOffer() {
   const [busy, setBusy] = useState(false);
   return (
-    <Card>
+    <MapCard
+      actions={
+        <>
+          <Button
+            kind="primary"
+            icon="bell"
+            label={strings.arrival.offerYes}
+            busy={busy}
+            onPress={() => {
+              setBusy(true);
+              void turnOnArrivals().finally(() => setBusy(false));
+            }}
+          />
+          <Button
+            kind="plain"
+            label={strings.arrival.offerNo}
+            onPress={() => settings.set('arrivalOffered', true)}
+          />
+        </>
+      }
+    >
       <T variant="heading">{strings.arrival.offerTitle}</T>
       <T dim>{strings.arrival.offerBody}</T>
-      <Button
-        kind="primary"
-        icon="bell"
-        label={strings.arrival.offerYes}
-        busy={busy}
-        onPress={() => {
-          setBusy(true);
-          void turnOnArrivals().finally(() => setBusy(false));
-        }}
-      />
-      <Button
-        kind="plain"
-        label={strings.arrival.offerNo}
-        onPress={() => settings.set('arrivalOffered', true)}
-      />
-    </Card>
+    </MapCard>
   );
 }
