@@ -226,6 +226,14 @@ export function mapCaptions(code: string, change: (text: string) => string): str
     .join(';');
 }
 
+/** The words typed on a drawing, top to bottom, for reading aloud. */
+export const captionWords = (doodle: Doodle | null): string[] =>
+  (doodle?.marks ?? [])
+    .filter((mark) => mark.kind === 'text')
+    .sort((a, b) => a.at.y - b.at.y || a.at.x - b.at.x)
+    .map((mark) => mark.text.trim())
+    .filter(Boolean);
+
 /** The text to store, or null if there is nothing drawn. */
 export const writeDoodle = (doodle: Doodle): string | null => (doodle.marks.length > 0 ? write(doodle) : null);
 

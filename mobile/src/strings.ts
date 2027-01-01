@@ -523,6 +523,7 @@ export const strings = {
     note: 'Note',
     /** On the user's own memories, before they have a username. */
     you: 'You',
+    textOnPicture: (words: string) => `Text on the picture: ${words}`,
     orb: (name: string) => `Memory from ${name}`,
     orbHint: 'Shows what it is',
     character: (name: string) => `${name}, waving`,

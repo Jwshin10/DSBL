@@ -86,3 +86,12 @@ test('the label over white leaves the text at 4.5:1 or better', () => {
     expect((luminance(channels(text)) + 0.05) / (behind + 0.05)).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test("a photo's label has the words written on it, until the edits are hidden", async () => {
+  await render(<MemoryPage memory={{ ...memory, doodle: '1.1c.1c;x0100002s00:Our bench!' }} active />);
+  const read = () => screen.queryByLabelText(/Text on the picture: Our bench!$/);
+  expect(read()).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: strings.doodle.hide }));
+  expect(read()).toBeNull();
+  expect(screen.getByLabelText(new RegExp(`^${strings.look.photo}, `))).toBeTruthy();
+});

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle 
 import Svg, { G, Path } from 'react-native-svg';
 
 import {
-  readDoodle, strokeCells, strokeTracer,
+  captionWords, readDoodle, strokeCells, strokeTracer,
   type Brush, type Caption, type Cell, type Doodle, type Grid, type Stamp, type Stroke,
 } from '@/core/doodle';
 import { strings } from '@/strings';
@@ -229,7 +229,7 @@ export function DoodlePaper({ doodle, style }: { doodle: string | Doodle | null 
   const theme = useTheme();
   const drawing = useMemo(() => (typeof doodle === 'string' ? readDoodle(doodle) : doodle), [doodle]);
   if (!doodle) return null;
-  const words = drawing?.marks.flatMap((mark) => (mark.kind === 'text' ? [mark.text] : [])) ?? [];
+  const words = captionWords(drawing ?? null);
   return (
     <PixelBox fill={kraft} line={theme.line} style={[styles.paper, style]}>
       <View

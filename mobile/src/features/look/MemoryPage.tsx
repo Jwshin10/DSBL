@@ -5,7 +5,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { howLongAgo } from '@/core/dates';
-import { readDoodle } from '@/core/doodle';
+import { captionWords, readDoodle } from '@/core/doodle';
 import { useAppActive } from '@/features/hooks';
 import { clock } from '@/services/app';
 import type { OpenMemory } from '@/services/unlockGate';
@@ -41,6 +41,9 @@ export function MemoryPage({
   // The drawing that was hidden, so one that has since been changed shows again.
   const [hidden, setHidden] = useState<string | null>(null);
   const shown = drawing && hidden !== memory.doodle ? drawing : null;
+  // Hidden edits aren't read out either.
+  const words = captionWords(shown);
+  const label = (what: string) => [what, ...(words.length ? [strings.look.textOnPicture(words.join(', '))] : [])].join('. ');
   const dateRow = (
     <View pointerEvents="box-none" style={styles.dateRow}>
       <View style={styles.date}>
@@ -67,8 +70,13 @@ export function MemoryPage({
           placeholderContentFit="contain"
           transition={200}
           accessible
-          accessibilityLabel={`${strings.look.photo}, ${caption}`}
-          overlay={<DoodleLayer doodle={shown} />}
+          accessibilityLabel={label(`${strings.look.photo}, ${caption}`)}
+          overlay={
+            // The words are in the photo's label, so they aren't read a second time on their own.
+            <View pointerEvents="none" style={StyleSheet.absoluteFill} accessibilityElementsHidden>
+              <DoodleLayer doodle={shown} />
+            </View>
+          }
           active={active}
           onZoom={(next) => {
             setZoomed(next);
@@ -78,7 +86,7 @@ export function MemoryPage({
       )}
       {memory.kind === 'video' && memory.mediaUri && (
         <>
-          <Video uri={memory.mediaUri} active={active && !held} />
+          <Video uri={memory.mediaUri} active={active && !held} label={label(strings.look.video)} />
           {/* Lets touches through to the player's controls. */}
           <DoodleLayer doodle={shown} />
         </>
@@ -113,7 +121,7 @@ export function MemoryPage({
   );
 }
 
-function Video({ uri, active }: { uri: string; active: boolean }) {
+function Video({ uri, active, label }: { uri: string; active: boolean; label: string }) {
   const inForeground = useAppActive();
   const playing = active && inForeground;
   const player = useVideoPlayer(uri, (p) => {
@@ -133,7 +141,7 @@ function Video({ uri, active }: { uri: string; active: boolean }) {
         contentFit="contain"
         nativeControls={active}
         fullscreenOptions={{ enable: false }}
-        accessibilityLabel={strings.look.video}
+        accessibilityLabel={label}
       />
       {status === 'loading' && <ActivityIndicator style={StyleSheet.absoluteFill} color="#fff" />}
     </>
