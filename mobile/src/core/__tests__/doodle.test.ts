@@ -1,5 +1,5 @@
 import {
-  addPoint, fits, gridFor, mapCaptions, readDoodle, stickers, strokeCells, strokeTracer, writeDoodle,
+  addPoint, captionWords, fits, gridFor, mapCaptions, readDoodle, stickers, strokeCells, strokeTracer, writeDoodle,
   type Brush, type Cell, type Doodle, type Stamp,
 } from '../doodle';
 import { tuning } from '../tuning';
@@ -181,4 +181,13 @@ test('text counts towards how much fits', () => {
 test('only the words of typed text are changed', () => {
   const code = '1.3k.3k;s000101;x000101002s00:one%3B two;z-unknown';
   expect(mapCaptions(code, (text) => text.toUpperCase())).toBe('1.3k.3k;s000101;x000101002s00:ONE%3B TWO;z-unknown');
+});
+
+test('the words on a drawing are read top to bottom', () => {
+  const words = (text: string, x: number, y: number) =>
+    ({ kind: 'text', text, style: 'big', colour: 0, at: { x, y }, size: 100, turn: 0 }) as const;
+  const marks = [words('below', 1, 90), words('right', 50, 10), words('  ', 0, 0), words('left', 2, 10)];
+  expect(captionWords({ ...drawing, marks: [...drawing.marks, ...marks] })).toEqual(['left', 'right', 'below']);
+  expect(captionWords(drawing)).toEqual([]);
+  expect(captionWords(null)).toEqual([]);
 });
